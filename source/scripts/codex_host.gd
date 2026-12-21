@@ -118,6 +118,7 @@ func locate() -> String:
 	for c in candidates:
 		if c != "" and FileAccess.file_exists(c):
 			binary = c
+			OS.set_environment("CODEX_SELF_EXE", binary)
 			break
 	if binary == "":
 		detail = "此安装包未内置 Codex CLI" if OS.get_name() == "Android" else "未找到 codex 可执行文件"

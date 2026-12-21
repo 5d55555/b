@@ -23,8 +23,13 @@ var voice_on:= true
 var kit:= "gojo"
 var auto_level:= -1
 var render_scale_override:= 0.0
+const CodexHostScript:= preload("res://scripts/codex_host.gd")
+var codex: CodexHostScript
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	codex = CodexHostScript.new()
+	codex.name = "CodexHost"
+	add_child(codex)
 	_load()
 	_setup_input()
 	apply_engine()
@@ -144,7 +149,7 @@ func route(id: String) -> Dictionary:
 	var strength:= int(d.get("effort",0))
 	return {"source":via,"model":model,"effort":ai_effort if strength==0 else ["low","high","max"][clampi(strength-1,0,2)],"notes":str(d.get("notes","")).left(2000)}
 func codex_ready() -> bool:
-	return CodexHost.usable() if codex_via==0 else pairing!=""
+	return codex.usable() if codex_via==0 else pairing!=""
 func active(id: String) -> bool:
 	var via:=int(route(id).source)
 	return ai_on and ((via==1 and ai_key!="") or (via==2 and codex_ready()))
@@ -159,13 +164,13 @@ func send_model(h: HTTPRequest,id: String,payload: Dictionary,url: String) -> in
 		return ERR_UNAVAILABLE
 	var local:= int(route(id).source)==2
 	if local and codex_via==0:
-		return CodexHost.send(h,id,payload)
+		return codex.send(h,id,payload)
 	var auth:=pairing if local else ai_key
 	var address:= BRIDGE+id if local else url
 	return h.request(address,PackedStringArray(["Content-Type: application/json","Authorization: Bearer "+auth]),HTTPClient.METHOD_POST,JSON.stringify(payload))
 func cancel_model(h: HTTPRequest) -> void:
 	if is_instance_valid(h):
 		h.cancel_request()
-		CodexHost.cancel(h)
+		codex.cancel(h)
 func model_busy(h: HTTPRequest) -> bool:
-	return is_instance_valid(h) and (h.get_http_client_status()!=HTTPClient.STATUS_DISCONNECTED or CodexHost.pending(h))
+	return is_instance_valid(h) and (h.get_http_client_status()!=HTTPClient.STATUS_DISCONNECTED or codex.pending(h))

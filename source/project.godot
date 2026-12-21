@@ -28,7 +28,6 @@ driver/enable_input=true
 Settings="*res://scripts/settings.gd"
 Sfx="*res://scripts/sfx.gd"
 Voice="*res://scripts/voice.gd"
-CodexHost="*res://scripts/codex_host.gd"
 
 [display]
 

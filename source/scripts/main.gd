@@ -6590,8 +6590,8 @@ func _open_ai() -> void:
 	models.select(idx)
 	efforts.select(maxi(0,KingAPI.EFFORT.find(Settings.ai_effort)))
 	_refresh_codex_ui()
-	if Settings.codex_via==0 and CodexHost.available() and CodexHost.login=="unknown":
-		CodexHost.check()
+	if Settings.codex_via==0 and Settings.codex.available() and Settings.codex.login=="unknown":
+		Settings.codex.check()
 	api_info.text="默认每 5 秒更新战术。下滑可选独立模型及提示词。内置 Codex 可在软件内直接登录 ChatGPT，模型名留空时使用 CLI 默认值。"
 	_show_panel("ai")
 func _valid_key() -> bool:
@@ -6645,10 +6645,10 @@ func _enable_ai() -> void:
 	var cvia:=codex_mode_pick.selected
 	if 2 in via:
 		if cvia==0:
-			if not CodexHost.available():
-				api_info.text=CodexHost.status_text()+"。可切到 Termux 备用方式或改用 DeepSeek。"
+			if not Settings.codex.available():
+				api_info.text=Settings.codex.status_text()+"。可切到 Termux 备用方式或改用 DeepSeek。"
 				return
-			if not CodexHost.usable():
+			if not Settings.codex.usable():
 				api_info.text="请先在上方登录 ChatGPT 账号，完成后再点「启用并返回」。"
 				return
 		elif pair_box.text.strip_edges().length()!=12 or not pair_box.text.strip_edges().is_valid_hex_number():
@@ -6671,7 +6671,7 @@ func _disable_ai() -> void:
 	_cancel_ai()
 func _cancel_ai() -> void:
 	model_request.cancel_request()
-	CodexHost.cancel_login()
+	Settings.codex.cancel_login()
 	ask_key = ""
 	keybox.release_focus()
 	keybox.clear()
@@ -7634,24 +7634,24 @@ func _refresh_codex_ui() -> void:
 	var builtin:=codex_mode_pick.selected==0
 	codex_box.visible=builtin
 	bridge_box.visible=not builtin
-	codex_state_lbl.text="Codex 状态 · "+CodexHost.status_text()
-	var ok:=CodexHost.available()
+	codex_state_lbl.text="Codex 状态 · "+Settings.codex.status_text()
+	var ok: bool = Settings.codex.available()
 	codex_dev_btn.disabled=not ok
 	codex_web_btn.disabled=not ok
-	codex_out_btn.disabled=not ok and CodexHost.login=="none"
-	var show_code:=CodexHost.login_running and (CodexHost.device_url!="" or CodexHost.device_code!="")
+	codex_out_btn.disabled=not ok and Settings.codex.login=="none"
+	var show_code: bool = Settings.codex.login_running and (Settings.codex.device_url!="" or Settings.codex.device_code!="")
 	codex_code_box.visible=show_code
 	if show_code:
 		var lines:=PackedStringArray()
-		if CodexHost.device_code!="":
-			lines.append("一次性代码：  "+CodexHost.device_code)
-		if CodexHost.device_url!="":
-			lines.append("登录链接："+CodexHost.device_url)
+		if Settings.codex.device_code!="":
+			lines.append("一次性代码：  "+Settings.codex.device_code)
+		if Settings.codex.device_url!="":
+			lines.append("登录链接："+Settings.codex.device_url)
 		codex_code_lbl.text="\n".join(lines)
-		codex_copy_btn.visible=CodexHost.device_code!=""
-	codex_diag_lbl.visible=not CodexHost.history.is_empty()
+		codex_copy_btn.visible=Settings.codex.device_code!=""
+	codex_diag_lbl.visible=not Settings.codex.history.is_empty()
 	if codex_diag_lbl.visible:
-		codex_diag_lbl.text="最近 Codex 请求记录：\n"+CodexHost.diagnostics()
+		codex_diag_lbl.text="最近 Codex 请求记录：\n"+Settings.codex.diagnostics()
 func _source_controls(v:Control)->void:
 	source_pick=_choice(v,"默认服务",["DeepSeek","Codex CLI"])
 	codex_mode_pick=_choice(v,"Codex 方式",["软件内置（无需脚本）","Termux 本机服务（备用）"])
@@ -7665,16 +7665,16 @@ func _source_controls(v:Control)->void:
 	acts.add_theme_constant_override("separation",8)
 	codex_box.add_child(acts)
 	codex_dev_btn=_button("设备码登录",func():
-		CodexHost.start_login(true)
+		Settings.codex.start_login(true)
 		api_info.text="正在获取 ChatGPT 设备登录代码…")
 	codex_web_btn=_button("浏览器登录",func():
-		CodexHost.start_login(false)
+		Settings.codex.start_login(false)
 		api_info.text="正在启动 ChatGPT 浏览器登录…")
 	var chk_btn:=_button("刷新状态",func():
-		CodexHost.locate()
-		CodexHost.check())
+		Settings.codex.locate()
+		Settings.codex.check())
 	codex_out_btn=_button("退出登录",func():
-		CodexHost.logout()
+		Settings.codex.logout()
 		api_info.text="已清除本机 Codex 登录状态。")
 	for bt in [codex_dev_btn,codex_web_btn,chk_btn,codex_out_btn]:
 		bt.custom_minimum_size=Vector2(180,48)
@@ -7689,14 +7689,14 @@ func _source_controls(v:Control)->void:
 	cacts.add_theme_constant_override("separation",8)
 	codex_code_box.add_child(cacts)
 	var open_btn:=_button("打开登录页",func():
-		if CodexHost.device_url!="" and DisplayServer.get_name()!="headless":
-			OS.shell_open(CodexHost.device_url))
+		if Settings.codex.device_url!="" and DisplayServer.get_name()!="headless":
+			OS.shell_open(Settings.codex.device_url))
 	codex_copy_btn=_button("复制代码",func():
-		if CodexHost.device_code!="":
-			DisplayServer.clipboard_set(CodexHost.device_code)
-			api_info.text="已复制一次性代码："+CodexHost.device_code)
+		if Settings.codex.device_code!="":
+			DisplayServer.clipboard_set(Settings.codex.device_code)
+			api_info.text="已复制一次性代码："+Settings.codex.device_code)
 	var stop_btn:=_button("取消登录",func():
-		CodexHost.cancel_login()
+		Settings.codex.cancel_login()
 		_refresh_codex_ui())
 	for bt in [open_btn,codex_copy_btn,stop_btn]:
 		bt.custom_minimum_size=Vector2(200,46)
@@ -7704,7 +7704,7 @@ func _source_controls(v:Control)->void:
 		cacts.add_child(bt)
 	codex_diag_lbl=_small(codex_box,"",17,"9ec2d4")
 	codex_diag_lbl.visible=false
-	CodexHost.state_changed.connect(_refresh_codex_ui)
+	Settings.codex.state_changed.connect(_refresh_codex_ui)
 	bridge_box=VBoxContainer.new()
 	bridge_box.add_theme_constant_override("separation",8)
 	bridge_box.visible=false
@@ -8027,15 +8027,15 @@ exit 1
 	mf.close()
 	OS.execute("/bin/chmod", PackedStringArray(["+x", mock_bin]))
 	OS.set_environment("OPENAI_API_KEY", "should-be-cleared")
-	CodexHost.override_binary = mock_bin
-	CodexHost.setup()
+	Settings.codex.override_binary = mock_bin
+	Settings.codex.setup()
 	ck.call("env sanitized", OS.get_environment("OPENAI_API_KEY") == "")
-	ck.call("mock binary located", CodexHost.available() and CodexHost.binary == mock_bin)
-	CodexHost.check()
-	await _codex_wait(func(): return CodexHost.login != "checking" and CodexHost.login != "unknown")
-	ck.call("version and logged out", CodexHost.version == "Codex 0.172.0-mock" and CodexHost.login == "none" and not CodexHost.usable())
-	ck.call("flags probed", CodexHost.flags.ephemeral and CodexHost.flags.ignore_user_config and CodexHost.flags.disable)
-	var url_only:= CodexHost.parse_login("Open https://auth.openai.com/oauth/authorize?state=ABCD-9999")
+	ck.call("mock binary located", Settings.codex.available() and Settings.codex.binary == mock_bin)
+	Settings.codex.check()
+	await _codex_wait(func(): return Settings.codex.login != "checking" and Settings.codex.login != "unknown")
+	ck.call("version and logged out", Settings.codex.version == "Codex 0.172.0-mock" and Settings.codex.login == "none" and not Settings.codex.usable())
+	ck.call("flags probed", Settings.codex.flags.ephemeral and Settings.codex.flags.ignore_user_config and Settings.codex.flags.disable)
+	var url_only: Dictionary = Settings.codex.parse_login("Open https://auth.openai.com/oauth/authorize?state=ABCD-9999")
 	ck.call("url query not parsed as device code", url_only.url.begins_with("https://auth.openai.com/") and url_only.code == "")
 	_open_select()
 	_open_ai()
@@ -8046,11 +8046,11 @@ exit 1
 	_refresh_codex_ui()
 	_enable_ai()
 	ck.call("blocks enable before login", not Settings.ai_on and "登录" in api_info.text)
-	CodexHost.start_login(true)
-	var saw_code:= await _codex_wait(func(): return CodexHost.device_code == "SHIN-2026" and codex_code_box.visible, 3.0)
-	ck.call("device code shown in UI", saw_code and CodexHost.device_url == "https://auth.openai.com/codex/device")
-	var logged_in:= await _codex_wait(func(): return CodexHost.login == "chatgpt" and not CodexHost.login_running, 4.0)
-	ck.call("device login completes", logged_in and CodexHost.usable() and not codex_code_box.visible)
+	Settings.codex.start_login(true)
+	var saw_code:= await _codex_wait(func(): return Settings.codex.device_code == "SHIN-2026" and codex_code_box.visible, 3.0)
+	ck.call("device code shown in UI", saw_code and Settings.codex.device_url == "https://auth.openai.com/codex/device")
+	var logged_in:= await _codex_wait(func(): return Settings.codex.login == "chatgpt" and not Settings.codex.login_running, 4.0)
+	ck.call("device login completes", logged_in and Settings.codex.usable() and not codex_code_box.visible)
 	_enable_ai()
 	ck.call("enable builtin codex without pairing", Settings.ai_on and Settings.ai_base == 2 and Settings.codex_via == 0 and Settings.pairing == "" and Settings.active("combat"))
 	Settings.profiles = {
@@ -8122,26 +8122,26 @@ exit 1
 		add_child(ph)
 		var got:= [-1]
 		ph.request_completed.connect(func(_res, code, _h, _body): got[0] = code)
-		CodexHost.send(ph, "combat", {"model": bad_model, "reasoning_effort": "low", "messages": [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}]})
+		Settings.codex.send(ph, "combat", {"model": bad_model, "reasoning_effort": "low", "messages": [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}]})
 		await _codex_wait(func(): return got[0] >= 0, 4.0)
 		probe_codes.append(got[0])
 		ph.queue_free()
-	ck.call("error classification 404/429/504/401", probe_codes == [404, 429, 504, 401] and CodexHost.login == "none")
+	ck.call("error classification 404/429/504/401", probe_codes == [404, 429, 504, 401] and Settings.codex.login == "none")
 	# Re-login to test cancellation
-	CodexHost.login = "chatgpt"
+	Settings.codex.login = "chatgpt"
 	var ch:= HTTPRequest.new()
 	ch.timeout = 10.0
 	add_child(ch)
-	CodexHost.send(ch, "combat", {"model": "slow-timeout", "reasoning_effort": "low", "messages": [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}]})
+	Settings.codex.send(ch, "combat", {"model": "slow-timeout", "reasoning_effort": "low", "messages": [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}]})
 	ck.call("busy while running", Settings.model_busy(ch))
 	Settings.cancel_model(ch)
 	ck.call("cancel kills codex job", not Settings.model_busy(ch))
 	ch.queue_free()
-	ck.call("diagnostics recorded", CodexHost.history.size() >= 5 and "退出码" in CodexHost.diagnostics())
+	ck.call("diagnostics recorded", Settings.codex.history.size() >= 5 and "退出码" in Settings.codex.diagnostics())
 	# 7. Logout + Termux fallback toggle
-	CodexHost.logout()
-	await _codex_wait(func(): return CodexHost.login == "none" and not FileAccess.file_exists(CodexHost.home + "/auth.json"), 3.0)
-	ck.call("logout clears auth.json", CodexHost.login == "none" and not FileAccess.file_exists(CodexHost.home + "/auth.json") and not Settings.active("combat"))
+	Settings.codex.logout()
+	await _codex_wait(func(): return Settings.codex.login == "none" and not FileAccess.file_exists(Settings.codex.home + "/auth.json"), 3.0)
+	ck.call("logout clears auth.json", Settings.codex.login == "none" and not FileAccess.file_exists(Settings.codex.home + "/auth.json") and not Settings.active("combat"))
 	_open_ai()
 	codex_mode_pick.select(1)
 	_refresh_codex_ui()
@@ -8155,7 +8155,7 @@ exit 1
 			if not font.has_char(sample.unicode_at(idx)):
 				miss += 1
 	ck.call("font covers all new UI glyphs", font != null and miss == 0)
-	CodexHost.shutdown()
+	Settings.codex.shutdown()
 	hud.unbind()
 	battle.queue_free()
 	battle = null

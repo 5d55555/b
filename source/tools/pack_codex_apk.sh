@@ -14,15 +14,18 @@ usage() {
   --debug                                     使用调试密钥（仅用于独立包名测试，无法覆盖正式包）
 
 其他选项：
+  --patch-scripts <scripts目录>               将内置 Codex 改动脚本直接打入基础 APK 的 assets/scripts/
   --extra-lib <path.so>                       附带额外依赖库到 lib/arm64-v8a/（可重复）
   --cacert <cacert.pem>                       额外写入 assets/addons/codex/cacert.pem（若 APK 中尚未包含）
   --allow-non-bionic                          跳过对 musl/ET_EXEC 的强制拦截（仅排障用）
 
 示例：
   tools/pack_codex_apk.sh \
-    --apk ../shinjuku_work.apk \
-    --codex ./codex-android-arm64 \
-    --out ../shinjuku_v20_1_codex.apk \
+    --apk ../shinjuku_showdown_v20_0.apk \
+    --codex ./codex.bin \
+    --patch-scripts ./scripts \
+    --cacert ./addons/codex/cacert.pem \
+    --out ../shinjuku_showdown_v20_1.apk \
     --debug
 EOF
 }
@@ -37,6 +40,7 @@ KS_ALIAS=""
 KS_PASS=""
 DEBUG_SIGN=0
 CACERT=""
+PATCH_SCRIPTS=""
 ALLOW_NON_BIONIC=0
 EXTRA_LIBS=()
 
@@ -53,6 +57,7 @@ while [[ $# -gt 0 ]]; do
     --debug) DEBUG_SIGN=1; shift ;;
     --extra-lib) EXTRA_LIBS+=("$2"); shift 2 ;;
     --cacert) CACERT="$2"; shift 2 ;;
+    --patch-scripts) PATCH_SCRIPTS="$2"; shift 2 ;;
     --allow-non-bionic) ALLOW_NON_BIONIC=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "未知参数：$1" >&2; usage >&2; exit 2 ;;
@@ -140,18 +145,26 @@ for extra in "${EXTRA_LIBS[@]}"; do
   chmod 0755 "$WORK/stage/lib/arm64-v8a/$(basename "$extra")"
 done
 
+if [[ -n "$PATCH_SCRIPTS" ]]; then
+  mkdir -p "$WORK/stage/assets/scripts"
+  for gd in codex_host.gd settings.gd main.gd king.gd battle.gd match_book.gd; do
+    [[ -f "$PATCH_SCRIPTS/$gd" ]] || { echo "缺少脚本：$PATCH_SCRIPTS/$gd" >&2; exit 1; }
+    cp "$PATCH_SCRIPTS/$gd" "$WORK/stage/assets/scripts/$gd"
+  done
+fi
+
 if [[ -n "$CACERT" ]]; then
   [[ -f "$CACERT" ]] || { echo "找不到 CA 证书：$CACERT" >&2; exit 1; }
   mkdir -p "$WORK/stage/assets/addons/codex"
   cp "$CACERT" "$WORK/stage/assets/addons/codex/cacert.pem"
 fi
 
-echo "[3/5] 注入 lib/arm64-v8a/libcodex.so 并清理旧签名..."
+echo "[3/5] 注入 lib/arm64-v8a/libcodex.so 与更新资源并清理旧签名..."
 zip -q -d "$WORK/work.apk" 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/MANIFEST.MF' 2>/dev/null || true
 (
   cd "$WORK/stage"
-  # .so 采用无压缩存储，配合 zipalign -p 4 满足现代安卓页对齐要求
-  zip -q -0 "$WORK/work.apk" lib/arm64-v8a/*
+  # 与原 APK 保持一致：extractNativeLibs=true 下压缩 .so 显著缩小包体，安装时自动解压至 nativeLibraryDir
+  zip -q -r "$WORK/work.apk" lib
   if [[ -d assets ]]; then
     zip -q -r "$WORK/work.apk" assets
   fi
