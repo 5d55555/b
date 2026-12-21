@@ -859,6 +859,7 @@ func player_melee(g: Gojo, m: Dictionary, bf: bool) -> bool:
 				_black_flash(g, e, hp_pos)
 		else:
 			fx.ring(hp_pos, Color(1, 0.25, 0.3, 0.9), 0.15, 0.7, 0.14, cam.global_position - hp_pos)
+			fx.impact_star(hp_pos, Color(0.85, 0.95, 1.0, 0.95), 0.55 if not big else 0.95, 0.14)
 			fx.sparks(hp_pos, Color(0.8, 0.9, 1.0), 0.8)
 			fx.flash(hp_pos, Color(0.7, 0.85, 1.0, 0.7), 0.35 if not big else 0.6, 0.12)
 			Sfx.play("heavy" if big else "hit", -2.0)
@@ -891,17 +892,21 @@ func _black_flash(g: Gojo, e: Fighter, p: Vector3) -> void:
 		var a:= Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.6, 1.0), rng.randf_range(-1, 1)).normalized()
 		fx.bolt(p, p + a * rng.randf_range(0.8, 1.6) * (1.0 + 0.15 * g.bf_chain), Color(0.02, 0.0, 0.02, 0.95), 0.3, 1.0 + 0.2 * mini(g.bf_chain, 4), true)
 		fx.bolt(p, p + a.rotated(Vector3.UP, 0.4) * rng.randf_range(0.7, 1.4), Color(1.0, 0.1, 0.12, 1.0), 0.26, 0.6)
-	fx.flash(p, Color(0.05, 0.0, 0.05, 0.85), 1.1 + 0.2 * mini(g.bf_chain, 4), 0.18)
-	fx.burst(p, Color(1, 0.15, 0.2, 0.55), 0.2, 1.3 + 0.3 * mini(g.bf_chain, 4), 0.25)
-	fx.ring(p, Color(0.05, 0.0, 0.05, 0.8), 0.3, 2.6 + 0.4 * mini(g.bf_chain, 4), 0.3, cam.global_position - p)
+	var chain_k:= mini(g.bf_chain, 4)
+	fx.impact_star(p, Color(0.02, 0.0, 0.03, 0.95), 1.6 + 0.25 * chain_k, 0.24, true)
+	fx.impact_star(p, Color(1.0, 0.12, 0.18, 1.0), 1.35 + 0.25 * chain_k, 0.22)
+	fx.flash(p, Color(0.05, 0.0, 0.05, 0.85), 1.1 + 0.2 * chain_k, 0.18)
+	fx.burst(p, Color(1, 0.15, 0.2, 0.55), 0.2, 1.3 + 0.3 * chain_k, 0.25)
+	fx.ring(p, Color(0.05, 0.0, 0.05, 0.8), 0.3, 2.6 + 0.4 * chain_k, 0.3, cam.global_position - p)
+	fx.ring(p, Color(1.0, 0.12, 0.18, 0.92), 0.2, 2.2 + 0.35 * chain_k, 0.26, cam.global_position - p)
 	fx.sparks(p, Color(1, 0.2, 0.25), 1.6)
 	var title:= "黑闪！" if g.bf_chain <= 1 else "黑闪 × %d" % g.bf_chain
-	hud.announce(title, Color(1, 0.2, 0.25), 72 + 4 * mini(g.bf_chain, 4), 1.1)
-	hud.screen_flash(Color(0, 0, 0, 0.35 + 0.05 * mini(g.bf_chain, 4)), 0.16)
+	hud.announce(title, Color(1, 0.2, 0.25), 72 + 4 * chain_k, 1.1)
+	hud.screen_flash(Color(0, 0, 0, 0.35 + 0.05 * chain_k), 0.16)
 	_fov_kick = maxf(_fov_kick, 0.6)
 	Sfx.play("blackflash", 2.0 + mini(g.bf_chain, 3))
 	Settings.buzz(45 + 10 * mini(g.bf_chain, 3))
-	shake = maxf(shake, 0.7 + 0.1 * mini(g.bf_chain, 4))
+	shake = maxf(shake, 0.7 + 0.1 * chain_k)
 func enemy_melee(src: Fighter, h: Dictionary) -> void:
 	if not gojo.alive:
 		return
@@ -920,6 +925,7 @@ func enemy_melee(src: Fighter, h: Dictionary) -> void:
 	_hit_player(src, h, src.flat_dir_to(gojo.position))
 func enemy_aoe(src: Fighter, pos: Vector3, r: float, h: Dictionary) -> void:
 	fx.ring(pos + Vector3(0, 0.15, 0), Color(1, 0.9, 0.8, 0.8), 0.5, r, 0.45)
+	fx.ring(pos + Vector3(0, 0.22, 0), Color(1.0, 0.95, 0.85, 0.9), 0.3, r * 0.72, 0.3)
 	fx.dust(pos + Vector3(0, 0.2, 0))
 	fx.dust(pos + Vector3(1.5, 0.2, 0.5))
 	Sfx.play("slam")
@@ -1147,6 +1153,8 @@ func sukuna_cleave(s: Sukuna) -> void:
 	stats["buildings"] = int(stats.get("buildings", 0)) + n
 	arena.wreck_props_along(s.position, s.position + s.forward() * 7.5, 2.5)
 	fx.slash(s.center() + s.forward() * 2.0, s.forward().rotated(Vector3.UP, 1.2), Color(1, 0.85, 0.85, 0.9), 5.0, 0.12, 0.18)
+	fx.slash(s.center() + s.forward() * 2.0, s.forward().rotated(Vector3.UP, -1.0), Color(1, 0.45, 0.45, 0.9), 4.2, 0.10, 0.18, 0.6)
+	fx.sparks(s.center() + s.forward() * 2.0, Color(1, 0.8, 0.8), 1.0)
 	var frac:= 0.25 if gojo.is_gojo() else 0.15
 	enemy_melee(s, {"dmg": gojo.max_hp * frac, "raw": true, "range": 3.6, "angle": 110.0, "kind": "cleave", "knock": 10.0, "stun": 0.7,
 		"pierce": player_exposed()})
@@ -2033,6 +2041,8 @@ func world_slash(s: Sukuna, dir: Vector3, instant:= false) -> void:
 	var mid:= from + dir * 40.0
 	fx.slash(mid, dir, Color(1, 1, 1, 1), 95.0, 1.6, 0.45)
 	fx.slash(mid + Vector3(0, 0.05, 0), dir, Color(1, 0.2, 0.2, 0.9), 95.0, 3.0, 0.6)
+	fx.impact_star(from + dir * 1.5, Color(1.0, 0.85, 0.85, 1.0), 2.4, 0.28)
+	fx.ring(from + dir * 1.5, Color(1.0, 0.22, 0.22, 0.95), 0.5, 4.5, 0.35, dir)
 	hud.screen_flash(Color(1, 1, 1, 0.5), 0.2)
 	hud.announce("世界斩", Color(1, 0.95, 0.95), 70, 1.2)
 	Sfx.play("world_slash", 4.0)
@@ -3129,6 +3139,8 @@ func on_takeoff(g: Gojo) -> void:
 func on_player_healed() -> void:
 	hud.screen_flash(Color(0.55, 1.0, 0.7, 0.3), 0.5)
 	fx.ring(gojo.position + Vector3(0, 0.1, 0), Color(0.6, 1.0, 0.8, 0.8), 0.6, 3.2, 0.6)
+	fx.ring(gojo.center(), Color(0.45, 1.0, 0.85, 0.85), 0.35, 2.4, 0.48)
+	fx.sparks(gojo.center(), Color(0.55, 1.0, 0.8), 0.9)
 	hud.announce("反转术式", Color(0.7, 1.0, 0.85), 44, 1.0)
 	vm.wound("l", 0.0)
 	vm.wound("r", 0.0)
@@ -3468,7 +3480,9 @@ func _parry(ev: Dictionary) -> bool:
 		var broken: bool = ours.seal or theirs.seal
 		var mid:= (gojo.center()+sukuna.center())*0.5
 		fx.sparks(mid, Color("fff6b3"),1.25)
+		fx.impact_star(mid, Color(1.0, 0.96, 0.75, 1.0), 1.2, 0.18)
 		fx.ring(mid,Color("ccf9ff"),0.2,2.25,0.17,gojo.center()-mid)
+		fx.ring(mid, Color("ffe899"), 0.15, 1.8, 0.16)
 		sukuna.rig.pose("guard",50)
 		Sfx.play("heavy",1.0,1.22)
 		if broken:

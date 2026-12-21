@@ -14,7 +14,8 @@ usage() {
   --debug                                     使用调试密钥（仅用于独立包名测试，无法覆盖正式包）
 
 其他选项：
-  --patch-scripts <scripts目录>               将内置 Codex 改动脚本直接打入基础 APK 的 assets/scripts/
+  --patch-scripts <scripts目录>               将内置 Codex 与画质改动脚本直接打入基础 APK 的 assets/scripts/
+  --patch-baked <baked目录>                   将重新烘焙的 *.res 网格打入基础 APK 的 assets/baked/（Stored）
   --extra-lib <path.so>                       附带额外依赖库到 lib/arm64-v8a/（可重复）
   --cacert <cacert.pem>                       额外写入 assets/addons/codex/cacert.pem（若 APK 中尚未包含）
   --allow-non-bionic                          跳过对 musl/ET_EXEC 的强制拦截（仅排障用）
@@ -24,6 +25,7 @@ usage() {
     --apk ../shinjuku_showdown_v20_0.apk \
     --codex ./codex.bin \
     --patch-scripts ./scripts \
+    --patch-baked ./baked \
     --cacert ./addons/codex/cacert.pem \
     --out ../shinjuku_showdown_v20_1.apk \
     --debug
@@ -41,6 +43,7 @@ KS_PASS=""
 DEBUG_SIGN=0
 CACERT=""
 PATCH_SCRIPTS=""
+PATCH_BAKED=""
 ALLOW_NON_BIONIC=0
 EXTRA_LIBS=()
 
@@ -58,6 +61,7 @@ while [[ $# -gt 0 ]]; do
     --extra-lib) EXTRA_LIBS+=("$2"); shift 2 ;;
     --cacert) CACERT="$2"; shift 2 ;;
     --patch-scripts) PATCH_SCRIPTS="$2"; shift 2 ;;
+    --patch-baked) PATCH_BAKED="$2"; shift 2 ;;
     --allow-non-bionic) ALLOW_NON_BIONIC=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "未知参数：$1" >&2; usage >&2; exit 2 ;;
@@ -147,10 +151,17 @@ done
 
 if [[ -n "$PATCH_SCRIPTS" ]]; then
   mkdir -p "$WORK/stage/assets/scripts"
-  for gd in codex_host.gd settings.gd main.gd king.gd battle.gd match_book.gd; do
+  # 注意：不要覆盖基础 APK 中的 sfx.gd（原 APK 使用 .wav，源码目录使用 .sample）
+  for gd in codex_host.gd settings.gd main.gd king.gd battle.gd match_book.gd meshkit.gd rig.gd viewmodel.gd fx.gd roster.gd; do
     [[ -f "$PATCH_SCRIPTS/$gd" ]] || { echo "缺少脚本：$PATCH_SCRIPTS/$gd" >&2; exit 1; }
     cp "$PATCH_SCRIPTS/$gd" "$WORK/stage/assets/scripts/$gd"
   done
+fi
+
+if [[ -n "$PATCH_BAKED" ]]; then
+  [[ -d "$PATCH_BAKED" ]] || { echo "找不到 baked 目录：$PATCH_BAKED" >&2; exit 1; }
+  mkdir -p "$WORK/stage_stored/assets/baked"
+  cp "$PATCH_BAKED"/*.res "$WORK/stage_stored/assets/baked/"
 fi
 
 if [[ -n "$CACERT" ]]; then
@@ -161,6 +172,9 @@ fi
 
 echo "[3/5] 注入 lib/arm64-v8a/libcodex.so 与更新资源并重建 assets.sparsepck..."
 zip -q -d "$WORK/work.apk" 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/MANIFEST.MF' 2>/dev/null || true
+if [[ -n "$PATCH_BAKED" ]]; then
+  zip -q -d "$WORK/work.apk" 'assets/baked/*.res' 2>/dev/null || true
+fi
 (
   cd "$WORK/stage"
   # 与原 APK 保持一致：extractNativeLibs=true 下压缩 .so 显著缩小包体，安装时自动解压至 nativeLibraryDir
@@ -169,9 +183,16 @@ zip -q -d "$WORK/work.apk" 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'ME
     zip -q -r "$WORK/work.apk" assets
   fi
 )
+if [[ -d "$WORK/stage_stored/assets" ]]; then
+  (
+    cd "$WORK/stage_stored"
+    # 与原 APK 保持一致：assets/baked/*.res 无压缩存储（Stored）以便 Godot 直接高效加载
+    zip -q -0 -r "$WORK/work.apk" assets
+  )
+fi
 
 # 若 APK 使用 Godot 4 sparse bundle（assets/assets.sparsepck），同步更新索引里的文件列表、大小和 MD5，
-# 否则 Godot Android 启动时无法定位新增脚本或因旧大小截断脚本导致黑屏！
+# 否则 Godot Android 启动时无法定位新增脚本/网格或因旧大小截断资源导致黑屏！
 if unzip -l "$WORK/work.apk" assets/assets.sparsepck >/dev/null 2>&1; then
   python3 - "$WORK/work.apk" "$WORK/assets.sparsepck" <<'PYEOF'
 import hashlib, struct, sys, zipfile
@@ -208,6 +229,7 @@ with zipfile.ZipFile(apk_path, "r") as z:
     # 扫描 APK 中所有 assets/ 资源（排除 sparsepck 自身、dexopt 与 _cl_）
     skip_prefix = ("dexopt/",)
     skip_exact = {"assets.sparsepck", "_cl_"}
+    apk_rels = set()
     updated = 0
     added = 0
     for info in z.infolist():
@@ -216,6 +238,7 @@ with zipfile.ZipFile(apk_path, "r") as z:
         rel = info.filename[len("assets/"):]
         if rel in skip_exact or rel.startswith(skip_prefix):
             continue
+        apk_rels.add(rel)
         if rel in entries:
             data = z.read(info.filename)
             md5 = hashlib.md5(data).digest()
@@ -223,11 +246,18 @@ with zipfile.ZipFile(apk_path, "r") as z:
                 entries[rel][1] = len(data)
                 entries[rel][2] = md5
                 updated += 1
-        elif rel.startswith(("scripts/", "addons/codex/")):
+        elif rel.startswith(("scripts/", "addons/codex/", "baked/")):
             data = z.read(info.filename)
             entries[rel] = [0, len(data), hashlib.md5(data).digest(), 0]
             order.append(rel)
             added += 1
+
+    removed = 0
+    for path in list(order):
+        if path.startswith("baked/") and path not in apk_rels:
+            order.remove(path)
+            del entries[path]
+            removed += 1
 
     order.sort()
     buf = bytearray(header)
@@ -245,7 +275,7 @@ with zipfile.ZipFile(apk_path, "r") as z:
 
     with open(out_path, "wb") as f:
         f.write(buf)
-    print(f"已更新 assets.sparsepck：共 {len(order)} 项（更新 {updated} 项，新增 {added} 项，{len(buf)} 字节）")
+    print(f"已更新 assets.sparsepck：共 {len(order)} 项（更新 {updated} 项，新增 {added} 项，移除 {removed} 项，{len(buf)} 字节）")
 PYEOF
   mkdir -p "$WORK/pckstage/assets"
   mv "$WORK/assets.sparsepck" "$WORK/pckstage/assets/assets.sparsepck"

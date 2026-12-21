@@ -36,6 +36,8 @@ var _gest_dur:= 0.0
 var _idle_t:= 0.0
 var _burn_t:= 0.0
 var _clock:= 0.0
+var _was_air:= false
+var _land_dip:= 0.0
 var _shape_l:= ""
 var _shape_r:= ""
 var kit:= "gojo"
@@ -130,42 +132,82 @@ func _sword_mesh() -> ArrayMesh:
 	var k:= MeshKit.new()
 	k.smooth_angle = 62.0
 	var d:= Vector3(-0.15, 0.3, -0.94).normalized()
-	Rig._seg(k, - d * 0.16, d * 0.03, 0.017, 0.017, 6, Color("2a2420"))
-	Rig._seg(k, Vector3(-0.09, 0, 0) + d * 0.04, Vector3(0.09, 0, 0) + d * 0.04, 0.012, 0.012, 6, Color("d6b45a"))
-	Rig._seg(k, d * 0.05, d * 1.0, 0.024, 0.006, 4, Color("fff4d8"), true, Color("ffe7a0"), 0.25)
+	var gold:= Color("e0ba56")
+	var beam:= Color(1.18, 1.08, 0.72, 0.0)
+	var core:= Color(1.25, 1.22, 1.05, 0.0)
+	Rig._seg(k, - d * 0.18, d * 0.03, 0.017, 0.018, 8, Color("2a2420"), true, Color("181412"))
+	k.sphere(MeshKit.t(- d * 0.18), 0.022, 8, 6, gold)
+	Rig._seg(k, Vector3(-0.105, 0, 0) + d * 0.04, Vector3(0.105, 0, 0) + d * 0.04, 0.014, 0.014, 8, gold)
+	k.sphere(MeshKit.t(d * 0.04), 0.024, 8, 6, beam)
+	# Luminous Executioner's Sword radiant cross-blade & white-hot core
+	Rig._seg(k, d * 0.05, d * 0.72, 0.030, 0.022, 6, beam, false, core, 0.24)
+	Rig._seg(k, d * 0.72, d * 1.04, 0.022, 0.002, 6, core, true, Color(1.3, 1.25, 1.1, 0.0), 0.22)
+	Rig._seg(k, d * 0.06, d * 0.98, 0.011, 0.002, 6, core, true, Color(1.35, 1.32, 1.15, 0.0), 0.45)
 	return k.commit()
 func _weapon_mesh() -> ArrayMesh:
 	var k:= MeshKit.new()
 	k.smooth_angle = 62.0
 	var d:= Vector3(-0.15, 0.3, -0.94).normalized()
+	var right_b:= d.cross(Vector3.UP).normalized()
+	var up_b:= right_b.cross(d).normalized()
 	match kit:
 		"yuta", "maki":
-			var blade:= Color("e8edf4")
-			Rig._seg(k, - d * 0.17, d * 0.03, 0.014, 0.014, 6, Color("1c1c26") if kit == "yuta" else Color("4a2e2e"))
-			k.cyl(Transform3D(Basis.looking_at(d, Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5), d * 0.04), 0.028, 0.028, 0.01, 10, Color("7a6a3a") if kit == "yuta" else Color("2b2b2b"))
-			Rig._seg(k, d * 0.05, d * 0.74, 0.011, 0.003, 4, blade, true, blade.lightened(0.3), 0.3)
+			var blade:= Color("ecf0f8")
+			var grip_c:= Color("1c1c26") if kit == "yuta" else Color("4a2e2e")
+			var tsuba_c:= Color("8a7640") if kit == "yuta" else Color("2b2b2b")
+			Rig._seg(k, - d * 0.19, d * 0.03, 0.014, 0.015, 8, grip_c, true, grip_c.darkened(0.28))
+			k.sphere(MeshKit.t(- d * 0.19), 0.016, 8, 6, tsuba_c)
+			for ri in 4:
+				var rp:= - d * (0.15 - ri * 0.045)
+				Rig._seg(k, rp, rp + d * 0.014, 0.016, 0.016, 8, grip_c.lightened(0.18), false)
+			if kit == "maki":
+				# Signature white furry/fluffy tsuba guard for Maki's Split Soul Katana
+				var fur:= Color("f4f2ee"); var fur2:= Color("d6d2cc")
+				for fi in 10:
+					var ang:= TAU * fi / 10.0
+					var off:= (right_b * cos(ang) + up_b * sin(ang)) * 0.025
+					k.sphere(MeshKit.t(d * 0.042 + off), 0.016, 7, 5, fur if fi % 2 == 0 else fur2)
+				k.sphere(MeshKit.t(d * 0.042), 0.020, 8, 6, fur2)
+			else:
+				k.cyl(Transform3D(Basis.looking_at(d, Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5), d * 0.04), 0.030, 0.030, 0.010, 12, tsuba_c)
+			Rig._seg(k, d * 0.048, d * 0.072, 0.014, 0.013, 6, Color("cca854"), true, Color("9a7a34"), 0.55)
+			var mid_p:= d * 0.44 + up_b * 0.010
+			var tip_p:= d * 0.78 + up_b * 0.028
+			Rig._seg(k, d * 0.07, mid_p, 0.013, 0.011, 6, blade.darkened(0.14), false, blade, 0.28)
+			Rig._seg(k, mid_p, tip_p, 0.011, 0.002, 6, blade, true, blade.lightened(0.35), 0.25)
+			Rig._seg(k, d * 0.072 - up_b * 0.007, mid_p - up_b * 0.006, 0.0038, 0.0034, 4, Color(1.0, 1.0, 1.05, 0.0), false, Color(1.0, 1.0, 1.05, 0.0), 0.35)
+			Rig._seg(k, mid_p - up_b * 0.006, tip_p, 0.0034, 0.001, 4, Color(1.0, 1.0, 1.05, 0.0), true, Color(1.0, 1.0, 1.05, 0.0), 0.35)
 		"kashimo":
 			var ds:= Vector3(-0.25, 0.12, -0.96).normalized()
-			Rig._seg(k, - ds * 0.25, ds * 1.05, 0.013, 0.013, 8, Color("2a2e38"), true, Color("2a2e38"))
-			for x in [-0.18, 0.4, 0.8]:
-				Rig._seg(k, ds * (x - 0.015), ds * (x + 0.015), 0.016, 0.016, 8, Color("c8a24a"), false)
+			Rig._seg(k, - ds * 0.26, ds * 1.08, 0.0135, 0.0135, 10, Color("242834"), true, Color("323848"))
+			for x in [-0.20, 0.38, 0.82, 1.02]:
+				Rig._seg(k, ds * (x - 0.018), ds * (x + 0.018), 0.017, 0.017, 10, Color("d4ac4c"), false)
+			for x in [-0.24, 1.06]:
+				Rig._seg(k, ds * (x - 0.010), ds * (x + 0.010), 0.0155, 0.0155, 10, Color(0.55, 0.98, 1.15, 0.0), false)
 		"higuruma":
-			var wood:= Color("6b4526")
+			var wood:= Color("6e4424"); var wood2:= Color("472b15"); var brass:= Color("d8b24c")
 			var dg:= Vector3(-0.1, 0.45, -0.89).normalized()
-			Rig._seg(k, - dg * 0.05, dg * 0.26, 0.012, 0.011, 8, wood, true, Color("4a2f18"))
-			k.cyl(Transform3D(Basis(Vector3.FORWARD, PI * 0.5), dg * 0.29 + Vector3(0.085, 0, 0)), 0.042, 0.042, 0.17, 12, wood, true, Color("4a2f18"))
+			Rig._seg(k, - dg * 0.06, dg * 0.28, 0.013, 0.0115, 10, wood, true, wood2)
+			k.sphere(MeshKit.t(- dg * 0.06), 0.016, 8, 6, brass)
+			k.cyl(Transform3D(Basis(Vector3.FORWARD, PI * 0.5), dg * 0.30 + Vector3(0.09, 0, 0)), 0.044, 0.044, 0.18, 14, wood, true, wood2)
+			k.cyl(Transform3D(Basis(Vector3.FORWARD, PI * 0.5), dg * 0.30 + Vector3(0.082, 0, 0)), 0.0465, 0.0465, 0.016, 14, brass, false)
+			k.cyl(Transform3D(Basis(Vector3.FORWARD, PI * 0.5), dg * 0.30 + Vector3(-0.066, 0, 0)), 0.0465, 0.0465, 0.016, 14, brass, false)
 		"toji":
-			var red:= Color("9a2a22")
-			var gold:= Color("c8a24a")
+			var red:= Color("a22820")
+			var gold:= Color("d8b04c")
 			var dt:= Vector3(0.12, 0.3, -0.95).normalized()
 			var p1:= dt * 0.34
 			var p2:= p1 + Vector3(0.1, -0.4, 0.06)
 			var p3:= p2 + Vector3(0.02, -0.34, 0.1)
-			Rig._seg(k, - dt * 0.06, p1, 0.014, 0.014, 8, red, true, red.darkened(0.3))
-			Rig._seg(k, p1, p2, 0.014, 0.014, 8, red, true, red.darkened(0.3))
-			Rig._seg(k, p2, p3, 0.014, 0.014, 8, red, true, red.darkened(0.3))
-			for q: Vector3 in [- dt * 0.06, p1, p2, p3]:
-				k.sphere(MeshKit.t(q), 0.018, 8, 6, gold)
+			var d12:= (p2 - p1).normalized()
+			var d23:= (p3 - p2).normalized()
+			Rig._seg(k, - dt * 0.06, p1 - dt * 0.015, 0.015, 0.015, 10, red, true, red.darkened(0.28))
+			Rig._seg(k, p1 + d12 * 0.03, p2 - d12 * 0.015, 0.015, 0.015, 10, red, true, red.darkened(0.28))
+			Rig._seg(k, p2 + d23 * 0.03, p3, 0.015, 0.015, 10, red, true, red.darkened(0.28))
+			for q: Vector3 in [- dt * 0.06, p1 - dt * 0.01, p1 + d12 * 0.025, p2 - d12 * 0.01, p2 + d23 * 0.025, p3]:
+				k.sphere(MeshKit.t(q), 0.019, 10, 6, gold)
+			Rig._seg(k, p1 - dt * 0.01, p1 + d12 * 0.025, 0.0085, 0.0085, 8, Color("f0cf72"))
+			Rig._seg(k, p2 - d12 * 0.01, p2 + d23 * 0.025, 0.0085, 0.0085, 8, Color("f0cf72"))
 	return k.commit()
 func _arm_node(n: Node3D, m: Material) -> MeshInstance3D:
 	var mi:= MeshInstance3D.new()
@@ -278,12 +320,14 @@ func _vibraslap_arm(skin: Color) -> ArrayMesh:
 	var k:= MeshKit.new()
 	k.smooth_angle = 62.0
 	var to_fwd:= Basis(Vector3.RIGHT, - PI * 0.5)
-	k.cyl(Transform3D(to_fwd, Vector3.ZERO), 0.062, 0.054, 0.33, 12, Color(skin.r, skin.g, skin.b, 0.6))
-	k.cyl(Transform3D(to_fwd, Vector3(0, 0, -0.32)), 0.046, 0.044, 0.05, 12, Color("2b2b2b"))
-	Rig._seg(k, Vector3(0, 0, -0.37), Vector3(0, 0.02, -0.46), 0.006, 0.006, 6, Color("c7c9ce"))
-	Rig._seg(k, Vector3(0, 0.02, -0.46), Vector3(0, 0.07, -0.42), 0.006, 0.006, 6, Color("c7c9ce"))
-	k.sphere(MeshKit.t(Vector3(0, 0.078, -0.415)), 0.02, 10, 7, Color("8a5a2b"))
-	k.box(MeshKit.t(Vector3(0, -0.005, -0.47)), Vector3(0.04, 0.035, 0.06), Color("6b4526"))
+	k.cyl(Transform3D(to_fwd, Vector3.ZERO), 0.062, 0.054, 0.33, 14, Color(skin.r, skin.g, skin.b, 0.6))
+	k.cyl(Transform3D(to_fwd, Vector3(0, 0, -0.32)), 0.048, 0.045, 0.055, 14, Color("242228"))
+	k.cyl(Transform3D(to_fwd, Vector3(0, 0, -0.315)), 0.050, 0.050, 0.012, 14, Color("8a6a42"))
+	Rig._seg(k, Vector3(0, 0, -0.37), Vector3(0, 0.022, -0.465), 0.0068, 0.0068, 8, Color("d4d8e0"))
+	Rig._seg(k, Vector3(0, 0.022, -0.465), Vector3(0, 0.072, -0.42), 0.0068, 0.0068, 8, Color("d4d8e0"))
+	k.sphere(MeshKit.t(Vector3(0, 0.080, -0.415)), 0.022, 12, 8, Color("9a6230"))
+	k.box(MeshKit.t(Vector3(0, -0.006, -0.472)), Vector3(0.044, 0.038, 0.064), Color("6b4526"))
+	k.box(MeshKit.t(Vector3(0, -0.006, -0.506)), Vector3(0.030, 0.024, 0.005), Color("28180e", 0.0))
 	return k.commit()
 func _finger(k: MeshKit, base: Vector3, root: Basis, c: float, l1: float, l2: float, w: float, col: Color, col2: Color) -> void:
 	var b1:= root * Basis(Vector3.RIGHT, - c * 1.45)
@@ -342,9 +386,14 @@ func update(dt: float, g: Gojo) -> void:
 	if not visible:
 		return
 	_clock += dt
+	var in_air:= g.position.y > 0.18 and not g.flying
+	if _was_air and not in_air:
+		_land_dip = 1.0
+	_was_air = in_air
+	_land_dip = maxf(0.0, _land_dip - dt * 5.5)
 	var moving:= g.move_world.length()
-	_bob += dt * (9.0 * moving + 1.5)
-	var bob:= Vector3(sin(_bob) * 0.012 * moving, - absf(cos(_bob)) * 0.016 * moving + sin(_bob * 0.4) * 0.004, 0)
+	_bob += dt * (9.5 * moving + 1.6)
+	var bob:= Vector3(sin(_bob) * 0.014 * moving, (-absf(cos(_bob)) * 0.018 + sin(_bob * 2.0) * 0.004) * moving + sin(_clock * 1.9) * 0.0045 - sin(_land_dip * PI) * 0.028, cos(_bob) * 0.006 * moving)
 	var L:= Vector3(-0.2, -0.25, -0.4)
 	var R:= Vector3(0.2, -0.25, -0.4)
 	var rl:= Vector3(0.25, -0.25, 0.5)
@@ -618,27 +667,36 @@ func update(dt: float, g: Gojo) -> void:
 	var k2:= 1.0 - exp(- speed * dt)
 	_place(arm_l, L + bob + kick + shake, rl, k2)
 	_place(arm_r, R + bob + kick - shake, rr, k2)
+	if lower_l != null:
+		var br:= sin(_clock * 2.1) * 0.012
+		lower_l.position = Vector3(-0.1, -0.11 + br, 0.07)
+		lower_l.rotation = Vector3(0.08 + br * 2.0, 0.22, 0.20 + br * 1.5)
+	if lower_r != null:
+		var br2:= sin(_clock * 2.1 + 0.9) * 0.012
+		lower_r.position = Vector3(0.1, -0.11 + br2, 0.07)
+		lower_r.rotation = Vector3(0.08 + br2 * 2.0, -0.22, -0.20 - br2 * 1.5)
 	_set_shape(true, sl)
 	_set_shape(false, sr)
 	glow_l.position = gl_at
 	glow_r.position = gr_at
-	var heal_col:= Color(0.6, 1.0, 0.75)
-	_gl_mat.albedo_color = Color(0.3, 0.6, 1.0, gl * 0.8) if act != "heal" else Color(heal_col.r, heal_col.g, heal_col.b, 0.5)
-	_gr_mat.albedo_color = Color(1.0, 0.25, 0.15, gr * 0.8) if act != "heal" else Color(heal_col.r, heal_col.g, heal_col.b, 0.5)
+	var heal_col:= Color(0.55, 1.0, 0.78)
+	_gl_mat.albedo_color = Color(0.28, 0.68, 1.0, gl * 0.88) if act != "heal" else Color(heal_col.r, heal_col.g, heal_col.b, 0.58)
+	_gr_mat.albedo_color = Color(1.0, 0.22, 0.16, gr * 0.88) if act != "heal" else Color(heal_col.r, heal_col.g, heal_col.b, 0.58)
 	if kit not in ["gojo","yutajo"]:
 		var gc:= _kit_glow(act, g)
 		if act != "heal":
-			_gl_mat.albedo_color = Color(gc[0].r, gc[0].g, gc[0].b, gl * 0.8)
-			_gr_mat.albedo_color = Color(gc[1].r, gc[1].g, gc[1].b, gr * 0.8)
+			_gl_mat.albedo_color = Color(gc[0].r, gc[0].g, gc[0].b, gl * 0.88)
+			_gr_mat.albedo_color = Color(gc[1].r, gc[1].g, gc[1].b, gr * 0.88)
 	if g.action == "atk" and g.bf_armed:
-		_gr_mat.albedo_color = Color(0.9, 0.05, 0.1, gr * 0.9)
+		_gr_mat.albedo_color = Color(1.0, 0.06, 0.14, gr * 0.95)
 	if act == "repair":
-		_gr_mat.albedo_color = Color(1.0, 0.1, 0.1, gr * 0.7)
-	var gs:= 0.03 + 0.025 * maxf(gl, gr)
+		_gr_mat.albedo_color = Color(1.0, 0.12, 0.12, gr * 0.78)
+	var pulse:= 1.0 + 0.12 * sin(_clock * 22.0)
+	var gs:= (0.032 + 0.028 * maxf(gl, gr)) * pulse
 	if act == "heal":
-		gs = 0.03 + 0.01 * sin(t * 10.0)
+		gs = 0.034 + 0.012 * sin(t * 11.0)
 	elif act == "repair":
-		gs = 0.012 + 0.006 * sin(t * 20.0)
+		gs = 0.014 + 0.007 * sin(t * 22.0)
 	glow_l.scale = Vector3.ONE * gs
 	glow_r.scale = Vector3.ONE * gs
 	glow_l.visible = gl > 0.01 or act == "heal"
@@ -664,15 +722,29 @@ func _swing(i: int, e: float) -> Array:
 func _kit_glow(act: String, g: Gojo) -> Array:
 	match kit:
 		"kashimo":
-			return [Color(0.6, 0.88, 1.0), Color(0.6, 0.88, 1.0)]
+			return [Color(0.55, 0.92, 1.0), Color(0.55, 0.92, 1.0)]
 		"yuta":
-			return [Color(0.8, 0.6, 1.0), Color(1.0, 0.62, 0.85)]
+			return [Color(0.84, 0.62, 1.0), Color(1.0, 0.62, 0.88)]
 		"higuruma":
-			return [Color(1, 0.85, 0.45), Color(1, 0.9, 0.55)]
+			return [Color(1.0, 0.86, 0.44), Color(1.0, 0.92, 0.58)]
+		"maki":
+			return [Color(0.62, 1.0, 0.84), Color(0.82, 1.0, 0.92)]
+		"angel":
+			return [Color(1.0, 0.94, 0.62), Color(1.0, 0.94, 0.62)]
+		"megumi":
+			return [Color(0.38, 0.48, 0.88), Color(0.38, 0.48, 0.88)]
+		"mahoraga":
+			return [Color(1.0, 0.88, 0.52), Color(0.92, 1.0, 0.86)]
+		"shoko":
+			return [Color(0.45, 1.0, 0.82), Color(0.45, 1.0, 0.82)]
+		"inumaki":
+			return [Color(0.76, 0.62, 1.0), Color(0.76, 0.62, 1.0)]
+		"sukuna_yuji", "sukuna_megumi", "sukuna_true":
+			return [Color(1.0, 0.24, 0.28), Color(1.0, 0.52, 0.18)]
 		"yuji":
 			if act == "blood":
-				return [Color(0.85, 0.05, 0.08), Color(0.85, 0.05, 0.08)]
+				return [Color(0.92, 0.06, 0.10), Color(0.92, 0.06, 0.10)]
 			if act == "ydis":
-				return [Color(0.8, 0.7, 1.0), Color(0.8, 0.7, 1.0)]
-			return [Color(0.45, 0.7, 1.0), Color(0.45, 0.7, 1.0)]
-	return [Color(1, 0.8, 0.5), Color(1, 0.8, 0.5)] if g.zone > 0.0 else [Color(0.6, 0.8, 1.0), Color(0.6, 0.8, 1.0)]
+				return [Color(0.84, 0.72, 1.0), Color(0.84, 0.72, 1.0)]
+			return [Color(0.45, 0.75, 1.0), Color(0.45, 0.75, 1.0)]
+	return [Color(1, 0.82, 0.5), Color(1, 0.82, 0.5)] if g.zone > 0.0 else [Color(0.6, 0.82, 1.0), Color(0.6, 0.82, 1.0)]

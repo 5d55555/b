@@ -20,9 +20,60 @@ func _tri(a: Vector3, b: Vector3, d: Vector3, out_dir: Vector3, col: Color) -> v
 	v.append(a); v.append(b); v.append(d)
 	n.append(normal); n.append(normal); n.append(normal)
 	c.append(col); c.append(col); c.append(col)
+func _tri_c(a: Vector3, b: Vector3, d: Vector3, out_dir: Vector3, ca: Color, cb: Color, cd: Color) -> void:
+	var nn:= (b - a).cross(d - a)
+	if nn.length_squared() < 1e-12:
+		return
+	if nn.dot(out_dir) > 0.0:
+		var t:= b; b = d; d = t
+		var tc:= cb; cb = cd; cd = tc
+		nn = - nn
+	var normal:= - nn.normalized()
+	v.append(a); v.append(b); v.append(d)
+	n.append(normal); n.append(normal); n.append(normal)
+	c.append(ca); c.append(cb); c.append(cd)
 func _quad(a: Vector3, b: Vector3, d: Vector3, e: Vector3, out_dir: Vector3, col: Color) -> void:
 	_tri(a, b, d, out_dir, col)
 	_tri(a, d, e, out_dir, col)
+func _quad_c(a: Vector3, b: Vector3, d: Vector3, e: Vector3, out_dir: Vector3, ca: Color, cb: Color, cd: Color, ce: Color) -> void:
+	_tri_c(a, b, d, out_dir, ca, cb, cd)
+	_tri_c(a, d, e, out_dir, ca, cd, ce)
+func loft(xf: Transform3D, sections: Array, seg: int, caps:= true) -> MeshKit:
+	# sections: Array of [y, rx, rz, z_off, Color]
+	if sections.size() < 2 or seg < 3:
+		return self
+	var rings: Array = []
+	var centers: Array[Vector3] = []
+	var cols: Array[Color] = []
+	for s: Array in sections:
+		var y: float = s[0]; var rx: float = s[1]; var rz: float = s[2]; var zo: float = s[3]
+		var col: Color = s[4]
+		var ring: Array[Vector3] = []
+		for i in seg:
+			var a:= TAU * i / float(seg)
+			ring.append(xf * Vector3(cos(a) * rx, y, sin(a) * rz + zo))
+		rings.append(ring)
+		centers.append(xf * Vector3(0.0, y, zo))
+		cols.append(col)
+	for r in rings.size() - 1:
+		var r0: Array[Vector3] = rings[r]; var r1: Array[Vector3] = rings[r + 1]
+		var c0: Color = cols[r]; var c1: Color = cols[r + 1]
+		var cen: Vector3 = (centers[r] + centers[r + 1]) * 0.5
+		for i in seg:
+			var j:= (i + 1) % seg
+			var a: Vector3 = r0[i]; var b: Vector3 = r0[j]; var d: Vector3 = r1[j]; var e: Vector3 = r1[i]
+			var out: Vector3 = (a + b + d + e) * 0.25 - cen
+			_quad_c(a, b, d, e, out, c0, c0, c1, c1)
+	if caps:
+		var first: Array[Vector3] = rings[0]; var last: Array[Vector3] = rings[rings.size() - 1]
+		var axis: Vector3 = (centers[centers.size() - 1] - centers[0]).normalized()
+		if axis.length_squared() < 0.01:
+			axis = Vector3.UP
+		for i in seg:
+			var j:= (i + 1) % seg
+			_tri(centers[0], first[i], first[j], -axis, cols[0])
+			_tri(centers[centers.size() - 1], last[j], last[i], axis, cols[cols.size() - 1])
+	return self
 func box(xf: Transform3D, size: Vector3, col: Color) -> MeshKit:
 	var h:= size * 0.5
 	var p:= []

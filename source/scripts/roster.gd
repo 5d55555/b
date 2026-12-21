@@ -432,8 +432,11 @@ func _beam(dmg: float, w: float, col: Color, cat: String, extra_on:= {}, tag:= "
 	var c0:= from + dir * minf(length * 0.5, 1.5)
 	b.fx.slash((v0 + to) * 0.5, dir, Color(col.r, col.g, col.b, 0.75), v0.distance_to(to), w * 2.2, 0.55)
 	b.fx.slash((c0 + to) * 0.5, dir, Color(1, 1, 1, 0.95), c0.distance_to(to), w * 0.45, 0.4)
+	b.fx.impact_star(c0, Color(1, 1, 1, 1.0), w * 1.4, 0.28)
+	b.fx.ring(c0, Color(col.r, col.g, col.b, 0.9), 0.3, w * 2.2, 0.35, dir)
 	b.fx.flash(c0, Color(col.r, col.g, col.b, 0.9), 0.35, 0.25)
 	b.fx.burst(to, Color(col.r, col.g, col.b, 0.8), 1.0, w * 4.0, 0.5)
+	b.fx.ring(to, Color(col.r, col.g, col.b, 0.9), 0.8, w * 3.8, 0.45)
 	b.hud.screen_flash(Color(col.r, col.g, col.b, 0.4), 0.3)
 	Sfx.play("beam", 6.0)
 	b.shake = maxf(b.shake, 1.0)
@@ -486,6 +489,8 @@ func discharge(_g: Gojo) -> void:
 	for i in 3:
 		b.fx.bolt(from, to + Vector3(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3), randf_range(-0.3, 0.3)), ELEC, 0.22, 1.4 + ch * 0.01)
 	b.fx.bolt(to + Vector3(0, 30, 0), to, Color(0.85, 0.95, 1.0, 1.0), 0.25, 2.0)
+	b.fx.impact_star(to, Color(0.85, 0.96, 1.0, 1.0), 1.3 + ch * 0.012, 0.22)
+	b.fx.ring(to, ELEC, 0.3, 2.4 + ch * 0.02, 0.28, b.cam.global_position - to)
 	b.fx.burst(to, Color(0.6, 0.85, 1.0, 0.7), 0.4, 2.0 + ch * 0.02, 0.3)
 	tgt.invuln = 0.0
 	deal(tgt, dmg, "blue", g.flat_dir_to(tgt.position) * 6.0, 0.5 if ch >= 60.0 else 0.0, -1.0, Vector3.INF, "放电")
@@ -508,6 +513,8 @@ func amber_begin(_g: Gojo) -> void:
 		var a:= Vector3(randf_range(-1, 1), randf_range(0.2, 1.0), randf_range(-1, 1)).normalized()
 		b.fx.bolt(c, c + a * randf_range(3.0, 7.0), ELEC, 0.3, 1.4)
 	b.fx.bolt(c + Vector3(0, 40, 0), c, Color(0.9, 0.97, 1.0, 1.0), 0.3, 3.0)
+	b.fx.impact_star(c, Color(0.82, 0.96, 1.0, 1.0), 2.4, 0.35)
+	b.fx.ring(g.position + Vector3(0, 0.15, 0), ELEC, 0.8, 7.5, 0.45)
 	b.fx.burst(c, Color(0.5, 0.8, 1.0, 0.6), 0.5, 6.0, 0.5)
 	Sfx.play("zap", 6.0, 0.7)
 	Sfx.play("domain", 2.0, 1.4)
@@ -539,6 +546,8 @@ func gavel_smash(_g: Gojo) -> void:
 	b.fx.spawn(b.fx.mesh_box, Transform3D(by, p + Vector3(0, 0.8, 0)), Color(0.5, 0.32, 0.17, 0.95), 0.35, "flash", Vector3(3.0, 1.5, 1.5), Vector3(3.0, 1.5, 1.5), false, true)
 	b.fx.spawn(b.fx.mesh_box, Transform3D(by * Basis(Vector3.RIGHT, -0.55), p + Vector3(0, 2.0, 0) - g.forward() * 1.6), Color(0.42, 0.27, 0.14, 0.95), 0.35, "flash", Vector3(0.3, 0.3, 3.6), Vector3(0.3, 0.3, 3.6), false, true)
 	b.fx.ring(p + Vector3(0, 0.2, 0), Color(1, 0.85, 0.5, 0.8), 0.6, 6.0, 0.4)
+	b.fx.ring(p + Vector3(0, 0.3, 0), Color(1.0, 0.96, 0.78, 0.95), 0.3, 3.8, 0.28)
+	b.fx.impact_star(p + Vector3(0, 0.7, 0), Color(1.0, 0.92, 0.62, 1.0), 1.8, 0.24)
 	b.fx.dust(p + Vector3(0, 0.3, 0))
 	b.fx.dust(p + Vector3(1.5, 0.3, 1.0))
 	b.arena.damage_at(p + Vector3(0, 1.0, 0), 4.5, 700.0)
@@ -585,6 +594,8 @@ func _iai_sweep() -> void:
 			var mm:= melee_mult(e)
 			deal(e, 150.0 * mm, "blue", g.forward() * 4.0, 0.6, -1.0, Vector3.INF, "居合")
 			b.fx.slash(e.center(), g.forward().rotated(Vector3.UP, 0.4), Color(0.85, 1.0, 0.9, 1.0), 4.5, 0.14, 0.22)
+			b.fx.slash(e.center(), g.forward().rotated(Vector3.UP, -0.5), Color(0.55, 1.0, 0.75, 0.9), 3.6, 0.10, 0.20, 0.7)
+			b.fx.impact_star(e.center(), Color(0.82, 1.0, 0.9, 1.0), 1.15, 0.18)
 			Sfx.play("katana", 4.0, 1.1)
 			after_melee(true, [e])
 func iai_end(_g: Gojo) -> void:
@@ -624,6 +635,7 @@ func hidden_end(struck: bool) -> void:
 		b.hud.toast("宿傩重新找到了你")
 func _clap_fx(at: Vector3) -> void:
 	b.fx.ring(at, Color(1, 0.9, 0.6, 0.9), 0.2, 1.6, 0.18, b.cam.global_position - at)
+	b.fx.impact_star(at, Color(1.0, 0.94, 0.72, 1.0), 0.85, 0.16)
 	Sfx.play("clap", 4.0)
 func swap(_g: Gojo) -> void:
 	var e: Fighter = g.aim_target if g.aim_target != null and g.aim_target.alive and g.dist_to(g.aim_target) < 60.0 else null
@@ -804,6 +816,9 @@ func _copy_strike(sk: Sukuna) -> void:
 			deal(sk, 220.0, "domain", Vector3.ZERO, 0.5)
 			confiscated = maxf(confiscated, 1.5)
 			b.fx.spawn(b.fx.mesh_box, Transform3D(Basis(), sk.position + Vector3(0, 15, 0)), Color(1, 0.98, 0.85, 0.7), 0.6, "flash", Vector3(2.4, 30, 2.4), Vector3(2.8, 30, 2.8), false, true)
+			b.fx.ring(sk.position + Vector3(0, 0.2, 0), Color(1.0, 0.95, 0.68, 0.92), 0.6, 5.5, 0.48)
+			b.fx.impact_star(c, Color(1.0, 0.96, 0.75, 1.0), 1.9, 0.30)
+			b.fx.sparks(c, Color(1.0, 0.94, 0.65), 1.2)
 			Sfx.play("perfect", 2.0, 0.8)
 		"granite":
 			deal(sk, 260.0, "domain", g.flat_dir_to(sk.position) * 8.0, 0.6)
@@ -1322,6 +1337,9 @@ func jacobs_ladder(_g: Gojo) -> void:
 	var p:= tgt.position
 	b.fx.spawn(b.fx.mesh_box, Transform3D(Basis(), p + Vector3(0, 30, 0)), Color(1, 0.97, 0.8, 0.75), 0.9, "flash", Vector3(5.0, 60, 5.0), Vector3(6.0, 60, 6.0), false, true)
 	b.fx.ring(p + Vector3(0, 0.2, 0), Color(1, 0.95, 0.7, 0.9), 1.0, 10.0, 0.6)
+	b.fx.ring(p + Vector3(0, 3.4, 0), Color(1.0, 0.96, 0.72, 0.95), 0.8, 6.8, 0.52)
+	b.fx.impact_star(p + Vector3(0, 1.8, 0), Color(1.0, 0.97, 0.78, 1.0), 2.8, 0.36)
+	b.fx.sparks(p + Vector3(0, 1.2, 0), Color(1.0, 0.94, 0.65), 1.6)
 	for e: Fighter in b.enemies:
 		if e.alive and Vector2(e.position.x - p.x, e.position.z - p.z).length() < 5.0 + e.radius:
 			e.invuln = 0.0
