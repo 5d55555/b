@@ -8147,7 +8147,9 @@ exit 1
 	_refresh_codex_ui()
 	ck.call("termux fallback toggle", bridge_box.visible and not codex_box.visible)
 	# 8. Font glyph check on new UI strings
-	var font:= load("res://assets/fonts/game.fontdata") as Font
+	var font: Font = ThemeDB.fallback_font
+	if font == null and ResourceLoader.exists("res://assets/fonts/game.fontdata"):
+		font = load("res://assets/fonts/game.fontdata") as Font
 	var sample:= "软件内置无需脚本设备码登录浏览器登录刷新状态退出登录一次性代码登录链接打开登录页复制代码取消登录最近请求记录登录失效鉴权拒绝模型不可用频率限制请求超时"
 	var miss:= 0
 	if font:
