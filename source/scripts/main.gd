@@ -35,7 +35,9 @@ func _ready() -> void:
 	_build_menus()
 	apply_quality()
 	print("TIMING startup_build_ms=%.1f" % ((Time.get_ticks_usec() - t0) / 1000.0))
-	if _args.has("v20test"):
+	if _args.has("codextest"):
+		_codex_suite.call_deferred()
+	elif _args.has("v20test"):
 		_v20_suite.call_deferred()
 	elif _args.has("v19test"):
 		_v19_suite.call_deferred()
@@ -6574,6 +6576,7 @@ func _open_ai() -> void:
 	current_slot=-1
 	_load_slot(0)
 	source_pick.select(Settings.ai_base-1)
+	codex_mode_pick.select(Settings.codex_via)
 	pair_box.text=Settings.pairing
 	page.scroll_vertical=0
 	keybox.text = Settings.ai_key
@@ -6586,7 +6589,10 @@ func _open_ai() -> void:
 		idx = models.item_count-1
 	models.select(idx)
 	efforts.select(maxi(0,KingAPI.EFFORT.find(Settings.ai_effort)))
-	api_info.text="默认每 5 秒更新战术。下滑可选独立模型及提示词。Codex 在手机 Termux 中登录 ChatGPT，模型名留空时使用 CLI 默认值。"
+	_refresh_codex_ui()
+	if Settings.codex_via==0 and CodexHost.available() and CodexHost.login=="unknown":
+		CodexHost.check()
+	api_info.text="默认每 5 秒更新战术。下滑可选独立模型及提示词。内置 Codex 可在软件内直接登录 ChatGPT，模型名留空时使用 CLI 默认值。"
 	_show_panel("ai")
 func _valid_key() -> bool:
 	var k:= keybox.text.strip_edges()
@@ -6636,12 +6642,22 @@ func _enable_ai() -> void:
 		via.append(base if src==0 else src)
 	if 1 in via and not _valid_key():
 		return
-	if 2 in via and (pair_box.text.strip_edges().length()!=12 or not pair_box.text.strip_edges().is_valid_hex_number()):
-		api_info.text="请填写手机端脚本给出的 12 位配对码。"
-		return
+	var cvia:=codex_mode_pick.selected
+	if 2 in via:
+		if cvia==0:
+			if not CodexHost.available():
+				api_info.text=CodexHost.status_text()+"。可切到 Termux 备用方式或改用 DeepSeek。"
+				return
+			if not CodexHost.usable():
+				api_info.text="请先在上方登录 ChatGPT 账号，完成后再点「启用并返回」。"
+				return
+		elif pair_box.text.strip_edges().length()!=12 or not pair_box.text.strip_edges().is_valid_hex_number():
+			api_info.text="请填写手机端脚本给出的 12 位配对码。"
+			return
 	Settings.ai_base=base
+	Settings.codex_via=cvia
 	Settings.profiles=draft.duplicate(true)
-	Settings.pairing=pair_box.text.strip_edges() if 2 in via else ""
+	Settings.pairing=pair_box.text.strip_edges() if (2 in via and cvia==1) else ""
 	Settings.ai_key = keybox.text.strip_edges() if 1 in via else ""
 	Settings.ai_model = models.get_item_text(models.selected)
 	Settings.ai_effort = KingAPI.EFFORT[efforts.selected]
@@ -6655,6 +6671,7 @@ func _disable_ai() -> void:
 	_cancel_ai()
 func _cancel_ai() -> void:
 	model_request.cancel_request()
+	CodexHost.cancel_login()
 	ask_key = ""
 	keybox.release_focus()
 	keybox.clear()
@@ -7530,7 +7547,7 @@ func _v19_suite() -> void:
 	get_tree().quit(0 if score[1]==0 else 1)
 
 const Paper:=preload("res://scripts/match_book.gd")
-const SERVICE:=["跟随默认","DeepSeek","Codex CLI · 本机","关闭"]
+const SERVICE:=["跟随默认","DeepSeek","Codex CLI","关闭"]
 const JOBS:=[
 "战斗中分析双方距离、咒力、熔断、结印与技能冷却，选择出招、调整数值、指挥式神，决定宿傩自己的束缚。示例：优先保护魔虚罗，等我结印再贴身进攻。",
 "按当前战况和最近对话决定回应及愤怒、欣赏、玩心。保持默认时与战术共用请求。单独指定后，玩家每次说话会触发独立回复。示例：认真回答术式问题，遇到漂亮的配合才称赞。",
@@ -7538,6 +7555,17 @@ const JOBS:=[
 "玩家倒下时请求一次。模型依据本局发言、代价和胜负安排接下来10秒的动作与台词。关闭或超时则保持沉默。示例：先走近我，再说出你记住的那一招。",
 "对局结束后，根据双方真实言行、束缚、终幕和战斗数字作长篇复盘，最后从 D 至 SSS 评级。模型回复前显示本地评价。示例：以解说员口吻，重点分析我的束缚是否划算。"]
 var source_pick:OptionButton
+var codex_mode_pick:OptionButton
+var codex_box:VBoxContainer
+var bridge_box:VBoxContainer
+var codex_state_lbl:Label
+var codex_code_box:VBoxContainer
+var codex_code_lbl:Label
+var codex_copy_btn:Button
+var codex_diag_lbl:Label
+var codex_dev_btn:Button
+var codex_web_btn:Button
+var codex_out_btn:Button
 var pair_box:LineEdit
 var slot_pick:OptionButton
 var provider_pick:OptionButton
@@ -7600,11 +7628,90 @@ func _pair_test() -> void:
 	var err:=test_link.request(Settings.BRIDGE+"ping",PackedStringArray(["Authorization: Bearer "+pair_box.text.strip_edges()]),HTTPClient.METHOD_POST,"{}")
 	if err!=OK:
 		api_info.text="连接失败 · 请保持手机端脚本运行"
+func _refresh_codex_ui() -> void:
+	if not is_instance_valid(codex_box):
+		return
+	var builtin:=codex_mode_pick.selected==0
+	codex_box.visible=builtin
+	bridge_box.visible=not builtin
+	codex_state_lbl.text="Codex 状态 · "+CodexHost.status_text()
+	var ok:=CodexHost.available()
+	codex_dev_btn.disabled=not ok
+	codex_web_btn.disabled=not ok
+	codex_out_btn.disabled=not ok and CodexHost.login=="none"
+	var show_code:=CodexHost.login_running and (CodexHost.device_url!="" or CodexHost.device_code!="")
+	codex_code_box.visible=show_code
+	if show_code:
+		var lines:=PackedStringArray()
+		if CodexHost.device_code!="":
+			lines.append("一次性代码：  "+CodexHost.device_code)
+		if CodexHost.device_url!="":
+			lines.append("登录链接："+CodexHost.device_url)
+		codex_code_lbl.text="\n".join(lines)
+		codex_copy_btn.visible=CodexHost.device_code!=""
+	codex_diag_lbl.visible=not CodexHost.history.is_empty()
+	if codex_diag_lbl.visible:
+		codex_diag_lbl.text="最近 Codex 请求记录：\n"+CodexHost.diagnostics()
 func _source_controls(v:Control)->void:
-	source_pick=_choice(v,"默认服务",["DeepSeek","Codex CLI · 手机本机"])
-	_small(v,"同一部手机在 Termux 登录 ChatGPT，运行 shinjuku_codex_phone.py。填入本次配对码，保持脚本运行。Codex 使用账户额度，DeepSeek 按所选服务计费。",18)
+	source_pick=_choice(v,"默认服务",["DeepSeek","Codex CLI"])
+	codex_mode_pick=_choice(v,"Codex 方式",["软件内置（无需脚本）","Termux 本机服务（备用）"])
+	codex_mode_pick.item_selected.connect(func(_i): _refresh_codex_ui())
+	codex_box=VBoxContainer.new()
+	codex_box.add_theme_constant_override("separation",8)
+	v.add_child(codex_box)
+	_small(codex_box,"软件内置 Codex CLI，可直接在游戏内用 ChatGPT 账号登录并调用，无需安装 Termux 或运行脚本。使用所登录的 ChatGPT 额度。",18)
+	codex_state_lbl=_small(codex_box,"",20,"ffd897")
+	var acts:=HBoxContainer.new()
+	acts.add_theme_constant_override("separation",8)
+	codex_box.add_child(acts)
+	codex_dev_btn=_button("设备码登录",func():
+		CodexHost.start_login(true)
+		api_info.text="正在获取 ChatGPT 设备登录代码…")
+	codex_web_btn=_button("浏览器登录",func():
+		CodexHost.start_login(false)
+		api_info.text="正在启动 ChatGPT 浏览器登录…")
+	var chk_btn:=_button("刷新状态",func():
+		CodexHost.locate()
+		CodexHost.check())
+	codex_out_btn=_button("退出登录",func():
+		CodexHost.logout()
+		api_info.text="已清除本机 Codex 登录状态。")
+	for bt in [codex_dev_btn,codex_web_btn,chk_btn,codex_out_btn]:
+		bt.custom_minimum_size=Vector2(180,48)
+		bt.add_theme_font_size_override("font_size",19)
+		acts.add_child(bt)
+	codex_code_box=VBoxContainer.new()
+	codex_code_box.add_theme_constant_override("separation",6)
+	codex_code_box.visible=false
+	codex_box.add_child(codex_code_box)
+	codex_code_lbl=_small(codex_code_box,"",22,"ffe08a")
+	var cacts:=HBoxContainer.new()
+	cacts.add_theme_constant_override("separation",8)
+	codex_code_box.add_child(cacts)
+	var open_btn:=_button("打开登录页",func():
+		if CodexHost.device_url!="" and DisplayServer.get_name()!="headless":
+			OS.shell_open(CodexHost.device_url))
+	codex_copy_btn=_button("复制代码",func():
+		if CodexHost.device_code!="":
+			DisplayServer.clipboard_set(CodexHost.device_code)
+			api_info.text="已复制一次性代码："+CodexHost.device_code)
+	var stop_btn:=_button("取消登录",func():
+		CodexHost.cancel_login()
+		_refresh_codex_ui())
+	for bt in [open_btn,codex_copy_btn,stop_btn]:
+		bt.custom_minimum_size=Vector2(200,46)
+		bt.add_theme_font_size_override("font_size",19)
+		cacts.add_child(bt)
+	codex_diag_lbl=_small(codex_box,"",17,"9ec2d4")
+	codex_diag_lbl.visible=false
+	CodexHost.state_changed.connect(_refresh_codex_ui)
+	bridge_box=VBoxContainer.new()
+	bridge_box.add_theme_constant_override("separation",8)
+	bridge_box.visible=false
+	v.add_child(bridge_box)
+	_small(bridge_box,"备用方式：同一部手机在 Termux 登录 ChatGPT 并运行 shinjuku_codex_phone.py，填入本次配对码。",18)
 	var line:=HBoxContainer.new()
-	v.add_child(line)
+	bridge_box.add_child(line)
 	pair_box=LineEdit.new()
 	pair_box.placeholder_text="本机配对码 · 仅本次运行"
 	pair_box.secret=true
@@ -7623,6 +7730,7 @@ func _source_controls(v:Control)->void:
 	test_link.body_size_limit=2048
 	test_link.request_completed.connect(func(result,code,_headers,body):
 		api_info.text="本机服务已配对 · 出战时调用 Codex" if result==0 and code==200 and "shinjuku-20" in body.get_string_from_utf8() else ("配对码有误" if code==403 else "请先在本机启动手机端脚本"))
+	_refresh_codex_ui()
 func _role_controls(v:Control)->void:
 	v.add_child(HSeparator.new())
 	_small(v,"分工设置   /   五个角色可分别指定服务、模型、思考强度和提示词",21,"ffd897")
@@ -7812,3 +7920,247 @@ func _v20_suite() -> void:
 	await get_tree().create_timer(0.35).timeout
 	print("V20 DONE ",score)
 	get_tree().quit(0 if score[1]==0 else 1)
+
+func _codex_wait(cond: Callable, limit_s:= 5.0) -> bool:
+	var deadline:= Time.get_ticks_msec() + int(limit_s * 1000.0)
+	while Time.get_ticks_msec() < deadline:
+		if cond.call():
+			return true
+		await get_tree().process_frame
+	return cond.call()
+
+func _codex_suite() -> void:
+	Settings.sfx_volume = 0
+	Settings.ai_on = false
+	Settings.ai_key = ""
+	Settings.pairing = ""
+	Settings.profiles = {}
+	Settings.ai_base = 2
+	Settings.codex_via = 0
+	var score:= [0, 0]
+	var ck:= func(title: String, ok: bool):
+		score[0 if ok else 1] += 1
+		print("CODEX ", "PASS " if ok else "FAIL ", title)
+	var test_root:= ProjectSettings.globalize_path("user://codex_mock")
+	DirAccess.make_dir_recursive_absolute(test_root)
+	var mock_bin:= test_root + "/mock_codex.sh"
+	var mock_script:= """#!/bin/sh
+set -e
+H="${CODEX_HOME:?}"
+case "$1" in
+  --version)
+    echo "codex-cli 0.172.0-mock"
+    exit 0
+    ;;
+  logout)
+    rm -f "$H/auth.json"
+    echo "Logged out"
+    exit 0
+    ;;
+  login)
+    if [ "$2" = "status" ]; then
+      if [ -f "$H/auth.json" ]; then
+        echo "Logged in using ChatGPT"
+        exit 0
+      fi
+      echo "Not logged in"
+      exit 1
+    fi
+    if [ "$2" = "--device-auth" ]; then
+      printf '\\033[36mVisit https://auth.openai.com/codex/device\\033[0m\\nEnter one-time code: SHIN-2026\\n'
+      sleep 0.55
+      echo '{"mode":"chatgpt"}' > "$H/auth.json"
+      echo "Logged in using ChatGPT"
+      exit 0
+    fi
+    echo "Open https://auth.openai.com/oauth/authorize?state=ABCD-9999"
+    sleep 0.3
+    echo '{"mode":"chatgpt"}' > "$H/auth.json"
+    exit 0
+    ;;
+  exec)
+    if [ "$2" = "--help" ]; then
+      echo "Usage: codex exec --skip-git-repo-check --ephemeral --ignore-user-config --sandbox read-only --disable shell_tool -o FILE -"
+      exit 0
+    fi
+    if [ -n "${OPENAI_API_KEY:-}" ] || [ -n "${CODEX_API_KEY:-}" ] || [ -n "${OPENAI_BASE_URL:-}" ]; then
+      echo "ENV LEAK" >&2
+      exit 2
+    fi
+    OUT=""
+    MODEL=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        -o) OUT="$2"; shift 2 ;;
+        -m) MODEL="$2"; shift 2 ;;
+        *) shift ;;
+      esac
+    done
+    PROMPT=$(cat)
+    case "$MODEL" in
+      fail-401) echo "401 Unauthorized: please run codex login" >&2; exit 1 ;;
+      fail-404) echo "Error: model not found" >&2; exit 1 ;;
+      fail-429) echo "429 rate limit exceeded" >&2; exit 1 ;;
+      slow-timeout) sleep 5; exit 0 ;;
+    esac
+    if printf '%s' "$PROMPT" | grep -q "judge_vow"; then
+      printf '{"id":1,"accept":true,"reason":"清空领域换输出+40%%","seconds":12,"code":"pay dom = 0; buff power += 40"}' > "$OUT"
+    elif printf '%s' "$PROMPT" | grep -q "choose_action"; then
+      printf '{"speech":"","calls":[{"name":"change_stat","arguments":{"stat":"power","delta":12}}]}' > "$OUT"
+    elif printf '%s' "$PROMPT" | grep -q "update_mood"; then
+      printf '{"speech":"[“宿傩说”：无需脚本，直接来战。]","calls":[{"name":"update_mood","arguments":{"anger":12,"appreciation":20,"playfulness":10}}]}' > "$OUT"
+    elif printf '%s' "$PROMPT" | grep -q "接下来十秒"; then
+      printf '{"beats":[{"at":0,"action":"approach","speech":"[“宿傩说”：总算站稳了。]"},{"at":4,"action":"watch","speech":""}]}' > "$OUT"
+    elif printf '%s' "$PROMPT" | grep -q "战术评论员"; then
+      printf '{"text":"本局全程由软件内置 Codex 驱动，未依赖外部脚本。你在中段以清空领域换取 40%% 输出增幅，成功改写换血节奏。宿傩回应直接且与战况贴合。下次可保留更多咒力应对反转。","rank":"SS"}' > "$OUT"
+    else
+      printf '{"speech":""}' > "$OUT"
+    fi
+    exit 0
+    ;;
+esac
+echo "unknown subcommand" >&2
+exit 1
+"""
+	var mf:= FileAccess.open(mock_bin, FileAccess.WRITE)
+	mf.store_string(mock_script)
+	mf.close()
+	OS.execute("/bin/chmod", PackedStringArray(["+x", mock_bin]))
+	OS.set_environment("OPENAI_API_KEY", "should-be-cleared")
+	CodexHost.override_binary = mock_bin
+	CodexHost.setup()
+	ck.call("env sanitized", OS.get_environment("OPENAI_API_KEY") == "")
+	ck.call("mock binary located", CodexHost.available() and CodexHost.binary == mock_bin)
+	CodexHost.check()
+	await _codex_wait(func(): return CodexHost.login != "checking" and CodexHost.login != "unknown")
+	ck.call("version and logged out", CodexHost.version == "Codex 0.172.0-mock" and CodexHost.login == "none" and not CodexHost.usable())
+	ck.call("flags probed", CodexHost.flags.ephemeral and CodexHost.flags.ignore_user_config and CodexHost.flags.disable)
+	var url_only:= CodexHost.parse_login("Open https://auth.openai.com/oauth/authorize?state=ABCD-9999")
+	ck.call("url query not parsed as device code", url_only.url.begins_with("https://auth.openai.com/") and url_only.code == "")
+	_open_select()
+	_open_ai()
+	await get_tree().process_frame
+	ck.call("panel fits with codex UI", panels.ai.size.y <= menu_root.size.y and panels.ai.size.x <= menu_root.size.x)
+	source_pick.select(1)
+	codex_mode_pick.select(0)
+	_refresh_codex_ui()
+	_enable_ai()
+	ck.call("blocks enable before login", not Settings.ai_on and "登录" in api_info.text)
+	CodexHost.start_login(true)
+	var saw_code:= await _codex_wait(func(): return CodexHost.device_code == "SHIN-2026" and codex_code_box.visible, 3.0)
+	ck.call("device code shown in UI", saw_code and CodexHost.device_url == "https://auth.openai.com/codex/device")
+	var logged_in:= await _codex_wait(func(): return CodexHost.login == "chatgpt" and not CodexHost.login_running, 4.0)
+	ck.call("device login completes", logged_in and CodexHost.usable() and not codex_code_box.visible)
+	_enable_ai()
+	ck.call("enable builtin codex without pairing", Settings.ai_on and Settings.ai_base == 2 and Settings.codex_via == 0 and Settings.pairing == "" and Settings.active("combat"))
+	Settings.profiles = {
+		"combat": {"source": 2, "model": "", "effort": 1, "notes": ""},
+		"reply": {"source": 2, "model": "", "effort": 2, "notes": "直接作答"},
+		"judge": {"source": 2, "model": "", "effort": 1, "notes": ""},
+		"ending": {"source": 2, "model": "", "effort": 1, "notes": ""},
+		"review": {"source": 2, "model": "", "effort": 1, "notes": ""},
+	}
+	await _v12_fresh("gojo")
+	_v12_face(9)
+	var b:= battle
+	var book = b.book
+	book.model_allowed = true
+	var api = b._channel("combat")
+	var voice = b._channel("reply")
+	var judge = b._channel("judge")
+	b.director = api
+	b.talker = voice
+	b.referee = judge
+	# 1. Combat role via CodexHost
+	api.latest = api.snapshot()
+	api.busy = true
+	api.sent_t = b.stats.time
+	api.issued_ms = Time.get_ticks_msec()
+	var err_c:= Settings.send_model(api.http, "combat", api.payload(api.latest), KingAPI.API)
+	await _codex_wait(func(): return not api.busy, 4.0)
+	ck.call("combat role via builtin codex", err_c == OK and b.ai_boost > 0 and api.status == "在线")
+	# 2. Reply role via CodexHost
+	b.hear("还需要跑脚本吗？")
+	voice.submit_n = 1
+	voice.sent_turn = 1
+	voice.latest = voice.snapshot()
+	voice.busy = true
+	voice.sent_t = b.stats.time
+	voice.issued_ms = Time.get_ticks_msec()
+	var err_r:= Settings.send_model(voice.http, "reply", voice.payload(voice.latest), KingAPI.API)
+	await _codex_wait(func(): return not voice.busy, 4.0)
+	ck.call("reply role via builtin codex", err_r == OK and voice.last_spoken == "无需脚本，直接来战。" and b.respect > 15)
+	# 3. Judge role via CodexHost (bare JSON -> judge_vow -> vow_vm)
+	b.gojo.dom = 100
+	b.submit_words("[束缚：清空领域，换输出提升40%]")
+	judge.judging = b.vow_counter
+	judge.latest = judge.snapshot()
+	judge.busy = true
+	judge.sent_t = b.stats.time
+	judge.issued_ms = Time.get_ticks_msec()
+	var err_j:= Settings.send_model(judge.http, "judge", judge.payload(judge.latest), KingAPI.API)
+	await _codex_wait(func(): return not judge.busy, 4.0)
+	ck.call("judge role applies real vow_vm", err_j == OK and b.gojo.dom == 0 and not b.gojo.pact.is_empty() and b.gojo.pact.has("vm"))
+	# 4. Ending role via CodexHost
+	b.gojo.hp = 0
+	b.gojo.die()
+	b._on_player_killed("melee", b.sukuna)
+	b._check_end()
+	book.request("ending")
+	await _codex_wait(func(): return not book.beats.is_empty(), 4.0)
+	ck.call("ending role via builtin codex", book.beats.size() == 2 and book.beats[0][1] == "approach")
+	# 5. Review role via CodexHost
+	book.finish()
+	book.request("review")
+	await _codex_wait(func(): return not book.tentative and book.grade == "SS", 4.0)
+	ck.call("review role via builtin codex", book.grade == "SS" and book.note == "模型复盘" and "内置 Codex" in book.story)
+	# 6. Error codes, timeout & cancellation
+	var probe_codes:= []
+	for bad_model in ["fail-404", "fail-429", "slow-timeout", "fail-401"]:
+		var ph:= HTTPRequest.new()
+		ph.timeout = 0.55 if bad_model == "slow-timeout" else 5.0
+		add_child(ph)
+		var got:= [-1]
+		ph.request_completed.connect(func(_res, code, _h, _body): got[0] = code)
+		CodexHost.send(ph, "combat", {"model": bad_model, "reasoning_effort": "low", "messages": [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}]})
+		await _codex_wait(func(): return got[0] >= 0, 4.0)
+		probe_codes.append(got[0])
+		ph.queue_free()
+	ck.call("error classification 404/429/504/401", probe_codes == [404, 429, 504, 401] and CodexHost.login == "none")
+	# Re-login to test cancellation
+	CodexHost.login = "chatgpt"
+	var ch:= HTTPRequest.new()
+	ch.timeout = 10.0
+	add_child(ch)
+	CodexHost.send(ch, "combat", {"model": "slow-timeout", "reasoning_effort": "low", "messages": [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}]})
+	ck.call("busy while running", Settings.model_busy(ch))
+	Settings.cancel_model(ch)
+	ck.call("cancel kills codex job", not Settings.model_busy(ch))
+	ch.queue_free()
+	ck.call("diagnostics recorded", CodexHost.history.size() >= 5 and "退出码" in CodexHost.diagnostics())
+	# 7. Logout + Termux fallback toggle
+	CodexHost.logout()
+	await _codex_wait(func(): return CodexHost.login == "none" and not FileAccess.file_exists(CodexHost.home + "/auth.json"), 3.0)
+	ck.call("logout clears auth.json", CodexHost.login == "none" and not FileAccess.file_exists(CodexHost.home + "/auth.json") and not Settings.active("combat"))
+	_open_ai()
+	codex_mode_pick.select(1)
+	_refresh_codex_ui()
+	ck.call("termux fallback toggle", bridge_box.visible and not codex_box.visible)
+	# 8. Font glyph check on new UI strings
+	var font:= load("res://assets/fonts/game.fontdata") as Font
+	var sample:= "软件内置无需脚本设备码登录浏览器登录刷新状态退出登录一次性代码登录链接打开登录页复制代码取消登录最近请求记录登录失效鉴权拒绝模型不可用频率限制请求超时"
+	var miss:= 0
+	if font:
+		for idx in sample.length():
+			if not font.has_char(sample.unicode_at(idx)):
+				miss += 1
+	ck.call("font covers all new UI glyphs", font != null and miss == 0)
+	CodexHost.shutdown()
+	hud.unbind()
+	battle.queue_free()
+	battle = null
+	await get_tree().process_frame
+	Sfx.shutdown()
+	await get_tree().create_timer(0.35).timeout
+	print("CODEX DONE ", score)
+	get_tree().quit(0 if score[1] == 0 else 1)

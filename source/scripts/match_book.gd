@@ -152,9 +152,9 @@ func transcript() -> String:
 func finish() -> void:
 	end_closed=true
 	if is_instance_valid(channel):
-		if channel.get_http_client_status()!=HTTPClient.STATUS_DISCONNECTED:
+		if Settings.model_busy(channel):
 			late=true
-		channel.cancel_request()
+		Settings.cancel_model(channel)
 	result_sent=true
 	grade=final_grade()
 	b.stats.rank=grade

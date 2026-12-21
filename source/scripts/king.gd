@@ -267,11 +267,12 @@ func _failed(code: int) -> void:
 	failures += 1
 	disabled = code in [400,401,402,403,404,422] or failures>=4
 	next = 30.0 if code==429 else minf(24,5.0*failures)
-	status = "本地接管 "+str(code) if code else "本地接管 · 网络"
+	var hint: String = {401: "登录失效", 403: "鉴权拒绝", 404: "模型不可用", 429: "频率限制", 504: "请求超时"}.get(code, "")
+	status = ("本地接管 · " + hint) if hint != "" else ("本地接管 " + str(code) if code else "本地接管 · 网络")
 	if disabled:
 		if (mode=="judge" or (mode=="combat" and b.referee==null)) and not b.vow_request.is_empty():
 			b.verdict(b.vow_request.id,"本局已离线")
-		b.hud.toast(Settings.TITLES[Settings.ROLES.find(mode)]+" · 连接中断，请检查对应服务")
+		b.hud.toast(Settings.TITLES[Settings.ROLES.find(mode)]+" · "+((hint+"，请重新配置") if hint!="" else "连接中断，请检查对应服务"))
 func _response(result: int,code: int,_headers: PackedStringArray,body: PackedByteArray) -> void:
 	if get_tree().paused:
 		saved_response = [result,code,_headers,body]

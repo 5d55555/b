@@ -2305,7 +2305,7 @@ func _finish(win: bool) -> void:
 	state = "end"
 	for ctl in [director,talker,referee]:
 		if ctl:
-			ctl.http.cancel_request()
+			Settings.cancel_model(ctl.http)
 			ctl.disabled=true
 	if not vow_request.is_empty():
 		book.record("待裁决的提议",str(vow_request.terms))

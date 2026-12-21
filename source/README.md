@@ -1,14 +1,25 @@
-# 新宿决战 v20.0
+# 新宿决战 v20.1
 
 这份工程从上传的 v13.1 安卓安装包恢复并修改。主场景为 `main.tscn`。将文件夹里的 `project.godot` 导入 Godot 4.8，等素材导入完成后按 F5 即可启动。桌面端支持鼠标模拟触控。双指操作和完整战斗体验适合在手机上测试。
 
-## v20 手机本机连接
+完整架构与打包交接说明见 [开发交接指南.md](开发交接指南.md)。
 
-在同一部安卓手机上，Termux 运行 Codex CLI，游戏只与本机 127.0.0.1 的 17643 端口配对。CLI 使用 ChatGPT 登录会话，模型请求消耗该账号的 Codex 用量。请在有网络的情况下使用。DeepSeek 仍可独立选用。
+## v20.1 软件内置 Codex CLI（推荐，无需 Termux 与脚本）
 
-1. 准备支持 Python 3 和 Codex CLI 的 Termux。先在 Termux 运行 `codex --version`、`codex exec --help`，确认当前手机构建支持 --ignore-user-config、--ephemeral 和 --sandbox。Android 构建兼容性因版本而异。可用 `codex exec --skip-git-repo-check --ephemeral "只回复 OK"` 验证。
-2. 运行 `codex login` 选择 ChatGPT。浏览器回跳有困难时可运行 `codex login --device-auth`，按页面提示完成设备授权。已经登录可用 `codex login status` 检查。
-3. 把 shinjuku_codex_phone.py 保存到手机下载目录。在 Termux 依次运行下面三行。第一次访问共享存储时按安卓提示授权。
+v20.1 通过 `scripts/codex_host.gd` 直接托管随 APK 打包的原生 Android ARM64 Bionic Codex CLI（`lib/arm64-v8a/libcodex.so`），玩家不需要安装 Termux，也不需要执行任何脚本：
+
+1. 在选角页打开「模型设置」，将「默认服务」改为 **Codex CLI**，「Codex 方式」保持默认的 **软件内置（无需脚本）**。
+2. 点击 **设备码登录**（在界面直接显示一次性代码，可一键复制并打开登录页）或 **浏览器登录**，使用自己的 ChatGPT 账号完成登录。凭据由 Codex 保存在游戏私有目录 `user://codex`，可随时点击 **退出登录** 清除。
+3. 登录成功后点 **启用并返回** 即可开战。界面同时展示最近请求的退出码、耗时与失败原因。
+4. 开发者打包内置 Codex 的 APK 时，请使用 `tools/pack_codex_apk.sh` 注入 Android 原生 Bionic ARM64 二进制并签名（详见 `开发交接指南.md`）。桌面端可直接调用 `PATH` 中的 `codex` 或 `SHINJUKU_CODEX` 指定的二进制。
+
+### 备用：v20 Termux 本机连接
+
+如果安装包未内置 `libcodex.so` 或需要自行管理 CLI 版本，可在「模型设置 → Codex 方式」切到 **Termux 本机服务（备用）**，同一部安卓手机上 Termux 运行 Codex CLI，游戏与本机 `127.0.0.1:17643` 配对。DeepSeek 仍可独立选用。
+
+1. 准备支持 Python 3 和 Codex CLI 的 Termux。先在 Termux 运行 `codex --version`、`codex exec --help`，确认当前手机构建支持 `--ignore-user-config`、`--ephemeral` 和 `--sandbox`。
+2. 运行 `codex login` 或 `codex login --device-auth` 登录 ChatGPT，可用 `codex login status` 检查。
+3. 把 `shinjuku_codex_phone.py` 保存到手机下载目录并在 Termux 运行：
 
 ```sh
 pkg install python
@@ -16,8 +27,8 @@ termux-setup-storage
 python ~/storage/downloads/shinjuku_codex_phone.py
 ```
 
-4. 保持 Termux 进程运行，必要时允许后台运行。切回游戏，在选角页打开「模型设置」，将默认服务改为「Codex CLI · 手机本机」，填写本次 12 位配对码。点「测试本机」验证连接。这里检查本机服务和配对码，出战时才实际调用模型。
-5. 下滑选择要配置的分工。模型名留空会使用对应服务的默认模型。先试默认低思考强度，再按响应速度调整。启用后配置保存在本机，配对码和 DeepSeek 密钥仅驻留当前会话。游戏冷启动后重新启用服务。回到 Termux 按 Ctrl+C 可关闭连接，脚本重启时配对码随之更新。
+4. 保持 Termux 进程运行，切回游戏填入本次 12 位配对码并点「测试本机」。
+5. 下滑选择要配置的分工。模型名留空会使用对应服务的默认模型。先试默认低思考强度，再按响应速度调整。启用后配置保存在本机，配对码和 DeepSeek 密钥仅驻留当前会话。
 
 ### 分工和结算
 

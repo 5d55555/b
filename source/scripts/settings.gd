@@ -75,6 +75,7 @@ func save() -> void:
 	cf.set_value("meta", "version", 2)
 	cf.set_value("assist","roles",profiles)
 	cf.set_value("assist","base",ai_base)
+	cf.set_value("assist","codex_via",codex_via)
 	cf.set_value("assist","model",ai_model)
 	cf.set_value("assist","effort",ai_effort)
 	cf.save(PATH)
@@ -88,6 +89,7 @@ func _load() -> void:
 			if stored.get(id) is Dictionary:
 				profiles[id]=stored[id]
 	ai_base=clampi(int(cf.get_value("assist","base",1)),1,2)
+	codex_via=clampi(int(cf.get_value("assist","codex_via",0)),0,1)
 	ai_model=str(cf.get_value("assist","model",ai_model))
 	ai_effort=str(cf.get_value("assist","effort",ai_effort))
 	difficulty = clampi(int(cf.get_value("game", "difficulty", difficulty)), 0, 2)
@@ -128,6 +130,8 @@ const TITLES:= ["宿傩战术","宿傩对白","束缚裁判","倒地终幕","赛
 const BRIDGE:= "http://127.0.0.1:17643/"
 var pairing:= ""
 var ai_base:= 1
+## 0 = 软件内置 Codex CLI 直连（无需 Termux/脚本），1 = Termux 本机配对（备用）。
+var codex_via:= 0
 var profiles:= {}
 func route(id: String) -> Dictionary:
 	var d: Dictionary=profiles.get(id,{})
@@ -139,9 +143,11 @@ func route(id: String) -> Dictionary:
 		model=ai_model
 	var strength:= int(d.get("effort",0))
 	return {"source":via,"model":model,"effort":ai_effort if strength==0 else ["low","high","max"][clampi(strength-1,0,2)],"notes":str(d.get("notes","")).left(2000)}
+func codex_ready() -> bool:
+	return CodexHost.usable() if codex_via==0 else pairing!=""
 func active(id: String) -> bool:
 	var via:=int(route(id).source)
-	return ai_on and ((via==1 and ai_key!="") or (via==2 and pairing!=""))
+	return ai_on and ((via==1 and ai_key!="") or (via==2 and codex_ready()))
 func separate(id: String) -> bool:
 	var p: Dictionary=profiles.get(id,{})
 	return int(p.get("source",0))!=0 or int(p.get("effort",0))!=0 or p.get("notes","")!="" or p.get("model","")!=""
@@ -152,6 +158,14 @@ func send_model(h: HTTPRequest,id: String,payload: Dictionary,url: String) -> in
 	if not active(id):
 		return ERR_UNAVAILABLE
 	var local:= int(route(id).source)==2
+	if local and codex_via==0:
+		return CodexHost.send(h,id,payload)
 	var auth:=pairing if local else ai_key
 	var address:= BRIDGE+id if local else url
 	return h.request(address,PackedStringArray(["Content-Type: application/json","Authorization: Bearer "+auth]),HTTPClient.METHOD_POST,JSON.stringify(payload))
+func cancel_model(h: HTTPRequest) -> void:
+	if is_instance_valid(h):
+		h.cancel_request()
+		CodexHost.cancel(h)
+func model_busy(h: HTTPRequest) -> bool:
+	return is_instance_valid(h) and (h.get_http_client_status()!=HTTPClient.STATUS_DISCONNECTED or CodexHost.pending(h))
