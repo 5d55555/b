@@ -1,0 +1,2 @@
+sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01 (k2-fsa / sherpa-onnx), Apache License 2.0:
+https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models

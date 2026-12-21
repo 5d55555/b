@@ -1,0 +1,12 @@
+; ChantSpotter: offline keyword spotting (sherpa-onnx) for the incantation system.
+[configuration]
+entry_symbol = "chant_library_init"
+compatibility_minimum = "4.3"
+
+[libraries]
+android.debug.arm64 = "res://addons/chant/bin/android/arm64/libchant.so"
+android.release.arm64 = "res://addons/chant/bin/android/arm64/libchant.so"
+
+[dependencies]
+android.debug.arm64 = {"res://addons/chant/bin/android/arm64/libsherpa-onnx-c-api.so": "", "res://addons/chant/bin/android/arm64/libonnxruntime.so": ""}
+android.release.arm64 = {"res://addons/chant/bin/android/arm64/libsherpa-onnx-c-api.so": "", "res://addons/chant/bin/android/arm64/libonnxruntime.so": ""}

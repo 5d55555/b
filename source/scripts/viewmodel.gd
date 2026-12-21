@@ -1,0 +1,678 @@
+class_name Viewmodel
+extends Node3D
+const FINGER_X:= [0.027, 0.009, -0.009, -0.027]
+const FINGER_L:= [[0.042, 0.034], [0.046, 0.036], [0.043, 0.034], [0.034, 0.028]]
+const FINGER_FAN:= [1.5, 0.5, -0.5, -1.5]
+const SHAPES:= {
+	"relax": [[0.25, 0.15, 0.2, 0.28, 0.35], 0.05, ""],
+	"fist": [[0.9, 1.0, 1.0, 1.0, 1.0], 0.0, ""],
+	"palm": [[0.0, 0.0, 0.0, 0.0, 0.0], 0.12, ""],
+	"claw": [[0.35, 0.5, 0.5, 0.5, 0.5], 0.22, ""],
+	"cup": [[0.3, 0.3, 0.3, 0.3, 0.3], 0.06, ""],
+	"point": [[0.7, 0.0, 1.0, 1.0, 1.0], 0.0, ""],
+	"gun": [[0.0, 0.0, 0.0, 1.0, 1.0], 0.0, "together"],
+	"peace": [[0.85, 0.0, 0.0, 1.0, 1.0], 0.0, "v"],
+	"cross": [[0.85, 0.0, 0.0, 1.0, 1.0], 0.0, "cross"],
+}
+const PALM:= Vector3(0, 0, -0.425)
+const GESTURE_DUR:= {"block": 0.5, "victory": 4.0, "beckon": 1.8, "peace": 1.5, "temple": 1.3}
+var arm_l: Node3D
+var arm_r: Node3D
+var glow_l: MeshInstance3D
+var glow_r: MeshInstance3D
+var _mi_l: MeshInstance3D
+var _mi_r: MeshInstance3D
+var _meshes:= {}
+var _gl_mat: StandardMaterial3D
+var _gr_mat: StandardMaterial3D
+var mat: Material
+var _mat_l: Material
+var _mat_r: Material
+var _bob:= 0.0
+var _kick:= 0.0
+var _gest:= ""
+var _gest_t:= 0.0
+var _gest_dur:= 0.0
+var _idle_t:= 0.0
+var _burn_t:= 0.0
+var _clock:= 0.0
+var _shape_l:= ""
+var _shape_r:= ""
+var kit:= "gojo"
+var weapon: MeshInstance3D
+var sword: MeshInstance3D
+var sword_on:= false
+var style:= "fist"
+const ARMS:= {
+	"mahoraga":[Color("b7cfc3"),Color("73694e"),Color("d5e3dc"),1.16],
+	"shoko":[Color("e4ebf3"),Color("bccad6"),Color("e5f1f5"),0.89],
+	"inumaki":[Color("23233d"),Color("587688"),Color("f2d4c2"),0.94],
+	"yutajo": [Color("242737"), Color("c9c4bb"), Color(0.93,0.78,0.68),1.0],
+	"gojo": [Color("20283e"), Color("2b3550"), Color(0.92, 0.776, 0.682), 1.0],
+	"yuji": [Color("1f2536"), Color("2a3247"), Color(0.93, 0.77, 0.66), 1.04],
+	"yuta": [Color("e8eaf0"), Color("cdd1db"), Color(0.93, 0.79, 0.7), 1.0],
+	"kashimo": [Color("d9dee6"), Color("b4bbc8"), Color(0.93, 0.78, 0.68), 1.0],
+	"higuruma": [Color("2a2d36"), Color("ecebe8"), Color(0.9, 0.75, 0.65), 1.0],
+	"maki": [Color("1d2230"), Color("272e40"), Color(0.93, 0.78, 0.68), 0.94],
+	"todo": [Color(0.85, 0.66, 0.52), Color(0.8, 0.62, 0.49), Color(0.85, 0.66, 0.52), 1.15],
+	"sukuna_yuji": [Color(0.93, 0.77, 0.66), Color("1d0d12"), Color(0.93, 0.77, 0.66), 1.03],
+	"sukuna_megumi": [Color("e3e0d6"), Color("1d0d12"), Color(0.92, 0.776, 0.682), 1.04],
+	"sukuna_true": [Color(0.91, 0.75, 0.64), Color("1d0d12"), Color(0.91, 0.75, 0.64), 1.15],
+	"megumi": [Color("1d2232"), Color("283045"), Color(0.92, 0.78, 0.67), 0.98],
+	"angel": [Color("eeeef2"), Color("d9b44a"), Color(0.94, 0.8, 0.71), 0.9],
+	"toji": [Color(0.89, 0.74, 0.62), Color(0.89, 0.74, 0.62), Color(0.89, 0.74, 0.62), 1.18],
+}
+var lower_l: MeshInstance3D
+var lower_r: MeshInstance3D
+func build(per_vertex: bool, kit_name:= "gojo") -> void:
+	kit = kit_name if ARMS.has(kit_name) else "gojo"
+	style = Kits.STYLE.get(kit, "fist")
+	mat = Rig.make_material(per_vertex, 0.0035)
+	for side_key in ["L", "R"]:
+		var side:= 1.0 if side_key == "L" else -1.0
+		for s: String in SHAPES:
+			var key:= "vm_%s_%s" % [side_key, s] if kit == "gojo" else "vm_%s_%s_%s" % [kit, side_key, s]
+			var m:= MeshKit.baked(key)
+			_meshes["%s:%s" % [side_key, s]] = m if m != null else MeshKit.bake(key, _arm_mesh(side, s))
+	arm_l = Node3D.new()
+	arm_r = Node3D.new()
+	_mat_l = mat.duplicate()
+	_mat_r = mat.duplicate()
+	_mi_l = _arm_node(arm_l, _mat_l)
+	_mi_r = _arm_node(arm_r, _mat_r)
+	_gl_mat = Fx.add_material(Color(0.3, 0.6, 1.0, 0.0))
+	_gr_mat = Fx.add_material(Color(1.0, 0.25, 0.15, 0.0))
+	var sm:= MeshKit.baked("vm_glow")
+	if sm == null:
+		sm = MeshKit.bake("vm_glow", MeshKit.new().sphere(Transform3D(), 1.0, 10, 7, Color.WHITE).commit())
+	glow_l = _glow(sm, _gl_mat, arm_l)
+	glow_r = _glow(sm, _gr_mat, arm_r)
+	_set_shape(true, "relax")
+	_set_shape(false, "relax")
+	if kit == "sukuna_true":
+		for side2 in [1.0, -1.0]:
+			var lm:= MeshInstance3D.new()
+			lm.mesh = _meshes["%s:relax" % ("L" if side2 > 0.0 else "R")]
+			lm.material_override = _mat_l if side2 > 0.0 else _mat_r
+			lm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			lm.position = Vector3(-0.1 * side2, -0.11, 0.07)
+			lm.rotation = Vector3(0.08, 0.22 * side2, 0.2 * side2)
+			(arm_l if side2 > 0.0 else arm_r).add_child(lm)
+			if side2 > 0.0:
+				lower_l = lm
+			else:
+				lower_r = lm
+	if kit in ["yuta", "maki", "kashimo", "higuruma", "toji"]:
+		var wk:= "vm_w_" + kit
+		var wm:= MeshKit.baked(wk)
+		weapon = MeshInstance3D.new()
+		weapon.mesh = wm if wm != null else MeshKit.bake(wk, _weapon_mesh())
+		weapon.material_override = mat
+		weapon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		weapon.position = PALM
+		arm_r.add_child(weapon)
+	if kit == "higuruma":
+		var sm2:= MeshKit.baked("vm_w_sword")
+		sword = MeshInstance3D.new()
+		sword.mesh = sm2 if sm2 != null else MeshKit.bake("vm_w_sword", _sword_mesh())
+		sword.material_override = mat
+		sword.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sword.position = PALM
+		sword.visible = false
+		arm_r.add_child(sword)
+func set_sword(on: bool) -> void:
+	sword_on = on
+	if sword != null:
+		sword.visible = on
+		if weapon != null:
+			weapon.visible = not on
+func _sword_mesh() -> ArrayMesh:
+	var k:= MeshKit.new()
+	k.smooth_angle = 62.0
+	var d:= Vector3(-0.15, 0.3, -0.94).normalized()
+	Rig._seg(k, - d * 0.16, d * 0.03, 0.017, 0.017, 6, Color("2a2420"))
+	Rig._seg(k, Vector3(-0.09, 0, 0) + d * 0.04, Vector3(0.09, 0, 0) + d * 0.04, 0.012, 0.012, 6, Color("d6b45a"))
+	Rig._seg(k, d * 0.05, d * 1.0, 0.024, 0.006, 4, Color("fff4d8"), true, Color("ffe7a0"), 0.25)
+	return k.commit()
+func _weapon_mesh() -> ArrayMesh:
+	var k:= MeshKit.new()
+	k.smooth_angle = 62.0
+	var d:= Vector3(-0.15, 0.3, -0.94).normalized()
+	match kit:
+		"yuta", "maki":
+			var blade:= Color("e8edf4")
+			Rig._seg(k, - d * 0.17, d * 0.03, 0.014, 0.014, 6, Color("1c1c26") if kit == "yuta" else Color("4a2e2e"))
+			k.cyl(Transform3D(Basis.looking_at(d, Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5), d * 0.04), 0.028, 0.028, 0.01, 10, Color("7a6a3a") if kit == "yuta" else Color("2b2b2b"))
+			Rig._seg(k, d * 0.05, d * 0.74, 0.011, 0.003, 4, blade, true, blade.lightened(0.3), 0.3)
+		"kashimo":
+			var ds:= Vector3(-0.25, 0.12, -0.96).normalized()
+			Rig._seg(k, - ds * 0.25, ds * 1.05, 0.013, 0.013, 8, Color("2a2e38"), true, Color("2a2e38"))
+			for x in [-0.18, 0.4, 0.8]:
+				Rig._seg(k, ds * (x - 0.015), ds * (x + 0.015), 0.016, 0.016, 8, Color("c8a24a"), false)
+		"higuruma":
+			var wood:= Color("6b4526")
+			var dg:= Vector3(-0.1, 0.45, -0.89).normalized()
+			Rig._seg(k, - dg * 0.05, dg * 0.26, 0.012, 0.011, 8, wood, true, Color("4a2f18"))
+			k.cyl(Transform3D(Basis(Vector3.FORWARD, PI * 0.5), dg * 0.29 + Vector3(0.085, 0, 0)), 0.042, 0.042, 0.17, 12, wood, true, Color("4a2f18"))
+		"toji":
+			var red:= Color("9a2a22")
+			var gold:= Color("c8a24a")
+			var dt:= Vector3(0.12, 0.3, -0.95).normalized()
+			var p1:= dt * 0.34
+			var p2:= p1 + Vector3(0.1, -0.4, 0.06)
+			var p3:= p2 + Vector3(0.02, -0.34, 0.1)
+			Rig._seg(k, - dt * 0.06, p1, 0.014, 0.014, 8, red, true, red.darkened(0.3))
+			Rig._seg(k, p1, p2, 0.014, 0.014, 8, red, true, red.darkened(0.3))
+			Rig._seg(k, p2, p3, 0.014, 0.014, 8, red, true, red.darkened(0.3))
+			for q: Vector3 in [- dt * 0.06, p1, p2, p3]:
+				k.sphere(MeshKit.t(q), 0.018, 8, 6, gold)
+	return k.commit()
+func _arm_node(n: Node3D, m: Material) -> MeshInstance3D:
+	var mi:= MeshInstance3D.new()
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(mi)
+	add_child(n)
+	return mi
+func wound(side: String, k: float) -> void:
+	var m: Material = _mat_l if side == "l" else _mat_r
+	k = clampf(k, 0.0, 1.0)
+	if m is ShaderMaterial:
+		(m as ShaderMaterial).set_shader_parameter("wound", k)
+	elif m is StandardMaterial3D:
+		(m as StandardMaterial3D).albedo_color = Color(1, 1, 1).lerp(Color(0.78, 0.22, 0.2), k)
+	if side == "l":
+		wound_l = k
+	else:
+		wound_r = k
+var wound_l:= 0.0
+var wound_r:= 0.0
+func _glow(sm: Mesh, m: Material, parent: Node3D) -> MeshInstance3D:
+	var g:= MeshInstance3D.new()
+	g.mesh = sm
+	g.material_override = m
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(g)
+	return g
+func _arm_mesh(side: float, shape: String) -> ArrayMesh:
+	var aspec: Array = ARMS[kit]
+	var navy: Color = aspec[0]; var cuff: Color = aspec[1]
+	var sk: Color = aspec[2]
+	var skin:= Color(sk.r, sk.g, sk.b, 0.6); var skin2:= Color(sk.r * 0.935, sk.g * 0.915, sk.b * 0.91, 0.6)
+	if kit == "gojo":
+		skin2 = Color(0.86, 0.71, 0.62, 0.6)
+	var aw: float = aspec[3]
+	if kit == "todo" and side > 0.0:
+		return _vibraslap_arm(navy)
+	var spec: Array = SHAPES[shape]
+	var curl: Array = spec[0]
+	var fan: float = spec[1]
+	var special: String = spec[2]
+	var k:= MeshKit.new()
+	k.smooth_angle = 62.0
+	var to_fwd:= Basis(Vector3.RIGHT, - PI * 0.5)
+	var bare:= kit in ["mahoraga","yutajo", "todo", "sukuna_true", "sukuna_yuji", "toji"]
+	if bare:
+		k.cyl(Transform3D(to_fwd,Vector3.ZERO),0.059*aw,0.061*aw,0.098,18,skin)
+		k.cyl(Transform3D(to_fwd,Vector3(0,0,-0.098)),0.061*aw,0.034*aw,0.26,18,skin,false,skin2)
+		for i in [-1.0,1.0]:
+			Rig._seg(k,Vector3(0.019*i,0.046*aw,-0.17),Vector3(0.012*i,0.029*aw,-0.36),0.008,0.004,7,skin)
+	else:
+		k.cyl(Transform3D(to_fwd,Vector3.ZERO),0.055*aw,0.048*aw,0.33,18,navy)
+		for i in 3:
+			var z:= -0.25-i*0.024
+			k.cyl(Transform3D(to_fwd*Basis(Vector3.RIGHT,0.11 if i%2 == 0 else -0.11),Vector3(0,0,z)),0.050*aw,0.053*aw,0.008,16,navy.lightened(0.058),false)
+	if kit=="mahoraga":
+		for i in 7:
+			var off:= -0.193-0.021*i
+			var wide:= 0.064-0.003*i
+			k.cyl(Transform3D(to_fwd*Basis(Vector3.RIGHT,0.13 if i%2==0 else -0.09),Vector3(0,0,off)),wide,wide-0.002,0.025,14,Color("dfd9c3") if i%2 else Color("abae98"),false)
+		for i in 2:
+			k.cyl(Transform3D(to_fwd,Vector3(0,0,-0.17-0.178*i)),0.07-0.025*i,0.069-0.025*i,0.014,16,Color("b98e45"),false)
+		if side<0:
+			var ridge:= Vector3(0.048,0.054,-0.245)
+			var tip:= Vector3(0.052,0.092,-0.93)
+			Rig._seg(k,ridge,tip,0.047,0.001,4,Color("dae4cc"),true,Color("fffce9"),0.37)
+			Rig._seg(k,ridge+Vector3.UP*0.017,tip,0.009,0.0005,5,Color("a1bfae"))
+			Rig._seg(k,ridge+Vector3.LEFT*0.065,ridge+Vector3.RIGHT*0.065,0.012,0.012,8,Color("ba9348"))
+	if not bare:
+		k.cyl(Transform3D(to_fwd, Vector3(0, 0, -0.31)), 0.051 * aw, 0.05 * aw, 0.04, 18, cuff)
+		k.cyl(Transform3D(to_fwd,Vector3(0,0,-0.344)),0.0508*aw,0.0508*aw,0.0035,18,cuff.lightened(0.18),false)
+	k.cyl(Transform3D(to_fwd, Vector3(0, 0, -0.35)), 0.027, 0.03, 0.04, 10, skin2)
+	if kit in ["sukuna_yuji", "sukuna_true"]:
+		for z: float in [-0.25, -0.2, -0.12]:
+			var rr:= (0.0725 + 0.104 * z) * aw
+			k.cyl(Transform3D(to_fwd, Vector3(0, 0, z)), rr, rr, 0.012, 12, Color("1d0d12"))
+	k.sphere(Transform3D(Basis(), PALM + Vector3(0, 0, 0.004)), 0.044, 12, 8, skin, Vector3(0.95, 0.36, 1.0))
+	k.sphere(Transform3D(Basis(), PALM + Vector3(0, -0.002, 0.03)), 0.03, 10, 7, skin, Vector3(1.0, 0.5, 0.8))
+	for i in 4:
+		var yaw:= - fan * float(FINGER_FAN[i]) * side
+		var lift:= 0.0
+		match special:
+			"v":
+				if i == 0: yaw = -0.24 * side
+				if i == 1: yaw = 0.2 * side
+			"together":
+				if i == 0: yaw = 0.05 * side
+				if i == 1: yaw = -0.05 * side
+			"cross":
+				if i == 0: yaw = 0.12 * side
+				if i == 1:
+					yaw = -0.34 * side
+					lift = 0.013
+		var c: float = curl[i + 1]
+		var base:= Vector3(float(FINGER_X[i]) * side, lift, -0.46)
+		var lens: Array = FINGER_L[i]
+		_finger(k, base, Basis(Vector3.UP, yaw), c, lens[0], lens[1], 0.0165, skin, skin2)
+		if kit == "yutajo" and side > 0.0 and i == 2:
+			var axis:= Basis(Vector3.UP,yaw) * Basis(Vector3.RIGHT,-c*1.45) * Vector3.FORWARD
+			Rig._seg(k,base+axis*0.009,base+axis*0.017,0.0107,0.0107,16,Color("f0e4b6",0.3))
+			k.sphere(MeshKit.t(base+axis*0.013+Vector3(0,0.009,0)),0.0045,10,7,Color("5772a6",0.2))
+	var tc: float = curl[0]
+	var tb:= Basis(Vector3.UP, lerpf(-0.6, 1.3, tc) * side) * Basis(Vector3.FORWARD, 0.5 * side) * Basis(Vector3.RIGHT, -0.35 * tc)
+	if special == "together":
+		tb = Basis(Vector3.UP, -0.2 * side) * Basis(Vector3.RIGHT, 0.6)
+	_finger(k, Vector3(0.04 * side, -0.004, -0.4), tb, tc * 0.6, 0.039, 0.033, 0.021, skin, skin2)
+	return k.commit()
+func _vibraslap_arm(skin: Color) -> ArrayMesh:
+	var k:= MeshKit.new()
+	k.smooth_angle = 62.0
+	var to_fwd:= Basis(Vector3.RIGHT, - PI * 0.5)
+	k.cyl(Transform3D(to_fwd, Vector3.ZERO), 0.062, 0.054, 0.33, 12, Color(skin.r, skin.g, skin.b, 0.6))
+	k.cyl(Transform3D(to_fwd, Vector3(0, 0, -0.32)), 0.046, 0.044, 0.05, 12, Color("2b2b2b"))
+	Rig._seg(k, Vector3(0, 0, -0.37), Vector3(0, 0.02, -0.46), 0.006, 0.006, 6, Color("c7c9ce"))
+	Rig._seg(k, Vector3(0, 0.02, -0.46), Vector3(0, 0.07, -0.42), 0.006, 0.006, 6, Color("c7c9ce"))
+	k.sphere(MeshKit.t(Vector3(0, 0.078, -0.415)), 0.02, 10, 7, Color("8a5a2b"))
+	k.box(MeshKit.t(Vector3(0, -0.005, -0.47)), Vector3(0.04, 0.035, 0.06), Color("6b4526"))
+	return k.commit()
+func _finger(k: MeshKit, base: Vector3, root: Basis, c: float, l1: float, l2: float, w: float, col: Color, col2: Color) -> void:
+	var b1:= root * Basis(Vector3.RIGHT, - c * 1.45)
+	var d1:= b1 * Vector3(0, 0, -1)
+	var j:= base + d1 * l1
+	var b2:= root * Basis(Vector3.RIGHT, - c * 2.48)
+	var d2:= b2 * Vector3(0, 0, -1)
+	k.sphere(Transform3D(Basis(), base), w * 0.56, 8, 6, col)
+	Rig._seg(k, base, j, w * 0.55, w * 0.5, 8, col, false)
+	k.sphere(Transform3D(Basis(), j), w * 0.5, 8, 6, col)
+	var mid:= j + d2*l2*0.55
+	var tip_basis:= root * Basis(Vector3.RIGHT, -c * 3.34)
+	var tip:= mid + tip_basis * Vector3.FORWARD * l2 * 0.45
+	Rig._seg(k,j,mid,w*0.5,w*0.445,10,col,false,col2)
+	k.sphere(Transform3D(b2,mid),w*0.452,9,6,col2)
+	Rig._seg(k,mid,tip,w*0.45,w*0.388,10,col,false)
+	k.sphere(Transform3D(tip_basis,tip),w*0.39,10,6,col)
+	var nail:= Color("f2d0bd",0.02) if not kit.begins_with("sukuna") else Color("321e2a",0.04)
+	k.sphere(Transform3D(tip_basis,tip + tip_basis*Vector3(0,w*0.367,w*0.23)),w,10,6,nail,Vector3(0.29,0.07,0.42))
+func _set_shape(left: bool, s: String) -> void:
+	if left:
+		if s != _shape_l:
+			_shape_l = s
+			_mi_l.mesh = _meshes["L:" + s]
+	elif s != _shape_r:
+		_shape_r = s
+		_mi_r.mesh = _meshes["R:" + s]
+func gesture(name: String, dur:= -1.0) -> void:
+	if _gest == name and _gest_t < _gest_dur * 0.6:
+		return
+	_gest = name
+	_gest_t = 0.0
+	_gest_dur = dur if dur > 0.0 else float(GESTURE_DUR.get(name, 1.0))
+func current_gesture() -> String:
+	return _gest
+func _place(arm: Node3D, hand: Vector3, rot: Vector3, k: float) -> void:
+	var b:= Basis.from_euler(rot)
+	arm.position = arm.position.lerp(hand - b * PALM, k)
+	arm.quaternion = arm.quaternion.slerp(b.get_rotation_quaternion(), k).normalized()
+static func _jab_ext(t: float, hit: float) -> float:
+	var a:= maxf(0.02, hit * 0.34)
+	if t < a:
+		return -0.22 * smoothstep(0.0, a, t)
+	if t < hit:
+		var k:= clampf((t - a) / (hit - a), 0.0, 1.0)
+		return -0.22 + 1.3 * k * k * (3.0 - 2.0 * k)
+	if t < hit + 0.03:
+		return 1.08 - 0.08 * (t - hit) / 0.03
+	var k2:= clampf((t - hit - 0.03) / 0.18, 0.0, 1.0)
+	return 1.0 - k2 * k2 * (3.0 - 2.0 * k2)
+static func _aim_rot(dir: Vector3, roll:= 0.0) -> Vector3:
+	var e:= Basis.looking_at(dir.normalized(), Vector3.UP).get_euler()
+	return Vector3(e.x, e.y, e.z + roll)
+func update(dt: float, g: Gojo) -> void:
+	visible = g.alive and not g.immobile
+	if not visible:
+		return
+	_clock += dt
+	var moving:= g.move_world.length()
+	_bob += dt * (9.0 * moving + 1.5)
+	var bob:= Vector3(sin(_bob) * 0.012 * moving, - absf(cos(_bob)) * 0.016 * moving + sin(_bob * 0.4) * 0.004, 0)
+	var L:= Vector3(-0.2, -0.25, -0.4)
+	var R:= Vector3(0.2, -0.25, -0.4)
+	var rl:= Vector3(0.25, -0.25, 0.5)
+	var rr:= Vector3(0.25, 0.25, -0.5)
+	var sl:= "relax"
+	var sr:= "relax"
+	var speed:= 14.0
+	var gl:= 0.0
+	var gr:= 0.0
+	var gl_at:= Vector3(0, -0.035, -0.45)
+	var gr_at:= Vector3(0, -0.035, -0.45)
+	var t:= g.action_t
+	var act:= "domain" if g.seal and g.action in ["","blink"] else g.action
+	if act=="vow_chant":
+		act = "speech"
+	if act.begins_with("wheel_"):
+		act = g.action
+	if act.begins_with("assist_"):
+		act = ("heal" if act=="assist_sdomain" else "speech") if kit=="inumaki" else ("heal" if act=="assist_red" else "blue")
+	if act == "" and g.repair_t >= 0.0:
+		act = "repair"
+		t = g.repair_t
+	elif act == "" and g.heal_t >= 0.0:
+		act = "heal"
+		t = g.heal_t
+	if act in ["", "blink"] and g.clash_hold != "":
+		act = "clash"
+	var tremor:= 0.0
+	match act:
+		"wheel_blue":
+			var swipe:= smoothstep(0.09,0.25,t)
+			speed = 32
+			R = Vector3(lerpf(0.32,-0.12,swipe),0.05-0.26*swipe,-0.48)
+			rr = Vector3(0.4-0.62*swipe,-0.6+1.4*swipe,-0.9)
+			sr = "fist"
+			sl = "claw"
+			gr = sin(PI*swipe)
+		"wheel_red","wheel_purple":
+			var impact:= 0.29 if act=="wheel_red" else 0.44
+			var k:= smoothstep(0,impact*0.68,t)-1.24*smoothstep(impact-0.11,impact+0.045,t)
+			speed = 28
+			R = Vector3(0.16,-0.26+k*0.43,-0.45+k*0.08)
+			L = Vector3(-0.16,R.y,R.z)
+			rl = Vector3(0.7*k,-0.12,0.8)
+			rr = Vector3(0.7*k,0.12,-0.8)
+			sr = "fist"
+			sl = "fist"
+			gr = maxf(0,k)
+			gl = gr
+		"atk" when style != "fist":
+			var hit2: float = g.melee_hit(g.combo)["hit"]
+			var e2:= clampf(_jab_ext(t, hit2), 0.0, 1.0)
+			speed = 60.0
+			var sw:= _swing(g.combo, e2)
+			R = sw[0]; rr = sw[1]; sr = "fist"
+			L = Vector3(-0.17, -0.2, -0.36); sl = "fist" if style == "staff" else "relax"
+			if g.sword_t > 0.0 or g.bf_armed:
+				gr = 0.8
+				gr_at = Vector3(0, 0, -0.47)
+		"atk":
+			speed = 34.0
+			var m: Dictionary = g.melee_hit(g.combo)
+			var hit: float = m["hit"]
+			var ext:= _jab_ext(t, hit)
+			speed = 60.0
+			match g.combo:
+				0:
+					R = Vector3(0.12 - 0.08 * ext, -0.18 + 0.04 * ext, -0.36 - 0.26 * ext); rr = Vector3(0.1, 0.12 - 0.1 * ext, -0.35 - 0.26 * maxf(0.0, ext)); sr = "fist"
+					L = Vector3(-0.16, -0.2 + 0.015 * maxf(0.0, ext), -0.34 + 0.03 * maxf(0.0, ext)); sl = "fist"
+				1:
+					L = Vector3(-0.12 + 0.08 * ext, -0.18 + 0.04 * ext, -0.36 - 0.26 * ext); rl = Vector3(0.1, -0.12 + 0.1 * ext, 0.35 + 0.26 * maxf(0.0, ext)); sl = "fist"
+					R = Vector3(0.16, -0.2 + 0.015 * maxf(0.0, ext), -0.34 + 0.03 * maxf(0.0, ext)); sr = "fist"
+				2:
+					R = Vector3(0.28 - 0.32 * ext, -0.14, -0.42 - 0.08 * ext); rr = Vector3(0.1, 0.9 - 1.2 * ext, -1.3); sr = "fist"
+					L = Vector3(-0.16, -0.2, -0.34); sl = "fist"
+				3:
+					L = Vector3(-0.09, -0.08, -0.36 - 0.24 * ext); R = Vector3(0.09, -0.08, -0.36 - 0.24 * ext)
+					rl = Vector3(1.35, -0.1, 0.15); rr = Vector3(1.35, 0.1, -0.15); sl = "palm"; sr = "palm"
+			if g.bf_armed and ext > 0.5:
+				gr = 0.9
+				gr_at = Vector3(0, 0, -0.47)
+		"blue", "blue_max":
+			var big:= g.action == "blue_max"
+			L = Vector3(-0.1, -0.1 + (0.04 if big else 0.0), -0.46 - (0.08 if big else 0.0))
+			rl = Vector3(0.95 if big else 0.75, -0.25, 0.25)
+			sl = "claw"
+			gl = 0.6 + 0.3 * sin(t * 30.0)
+			gl_at = Vector3(0, -0.07, -0.45)
+			tremor = 0.004 if big else 0.0
+		"red", "red_max":
+			var big2:= g.action == "red_max"
+			R = Vector3(0.1, -0.12 + (0.05 if big2 else 0.0), -0.44 - (0.06 if big2 else 0.0))
+			rr = Vector3(0.25 if big2 else 0.12, 0.12, -0.15)
+			sr = "point"
+			gr = 0.6 + 0.3 * sin(t * 30.0)
+			gr_at = Vector3(-0.027, 0.0, -0.56)
+			tremor = 0.005 if big2 else 0.0
+		"divergent", "flurry":
+			var e3:= clampf(_jab_ext(fmod(t, 0.19 if act == "flurry" else 0.42), 0.12), 0.0, 1.0)
+			R = Vector3(0.12 - 0.08 * e3, -0.18 + 0.04 * e3, -0.36 - 0.28 * e3); rr = Vector3(0.1, 0.12 - 0.1 * e3, -0.35); sr = "fist"
+			L = Vector3(-0.16, -0.2, -0.34); sl = "fist"
+			gr = 0.7 if act == "divergent" else 0.3
+			gr_at = Vector3(0, 0, -0.47)
+			speed = 60.0
+		"blood", "beam", "railgun":
+			var fired2: bool = g._action_flags.has("fired")
+			L = Vector3(-0.07, -0.12, -0.42 - (0.12 if fired2 else 0.0)); R = Vector3(0.07, -0.12, -0.42 - (0.12 if fired2 else 0.0))
+			rl = Vector3(1.3, -0.1, 0.1); rr = Vector3(1.3, 0.1, -0.1); sl = "palm"; sr = "palm"
+			gl = 0.9 if not fired2 else 0.3
+			gr = gl
+			gl_at = Vector3(-0.03, -0.03, -0.45)
+			gr_at = Vector3(0.03, -0.03, -0.45)
+			tremor = 0.004
+		"ydis", "gavel_throw", "iai":
+			var p2:= clampf(t / 0.3, 0.0, 1.0)
+			R = Vector3(0.3 - 0.45 * p2, -0.08, -0.42); rr = Vector3(1.0, 0.9 - 1.4 * p2, -1.3); sr = "palm" if act == "ydis" else "fist"
+			speed = 45.0
+			if act == "ydis":
+				gr = 0.7
+				gr_at = Vector3(0, 0, -0.5)
+		"speech":
+			L = Vector3(-0.05, -0.06, -0.24); rl = Vector3(1.1, 0.3, 0.5); sl = "relax"
+			gl = 0.6
+			gl_at = Vector3(0, 0.02, -0.45)
+		"rika", "amber", "ambush":
+			R = Vector3(0.1, -0.04, -0.46); rr = Vector3(1.3, 0.15, -0.1); sr = "palm" if act == "rika" else "fist"
+			L = Vector3(-0.18, -0.2, -0.36); sl = "fist"
+			gr = 0.8 if act != "ambush" else 0.0
+			gl = 0.8 if act == "amber" else 0.0
+			gr_at = Vector3(0, 0, -0.47)
+			gl_at = Vector3(0, 0, -0.47)
+			tremor = 0.006 if act == "amber" else 0.0
+		"zap", "bolt":
+			R = Vector3(0.1, -0.1, -0.5); rr = Vector3(0.15, 0.1, -0.12); sr = "point" if style == "fist" else "fist"
+			gr = 0.9
+			gr_at = Vector3(-0.027, 0.0, -0.56)
+		"gavel_big":
+			var p3:= clampf((t - 0.2) / 0.22, 0.0, 1.0)
+			R = Vector3(0.12, 0.25 - 0.45 * p3, -0.32 - 0.15 * p3); rr = Vector3(1.9 - 1.8 * p3, 0.1, -0.1); sr = "fist"
+			speed = 40.0
+		"guard":
+			L = Vector3(-0.08, -0.04, -0.38); R = Vector3(0.08, -0.02, -0.4)
+			rl = Vector3(1.35, -0.6, 0.3); rr = Vector3(1.0, 0.7, -0.4); sl = "palm"; sr = "fist"
+			tremor = 0.002
+		"swap", "feint":
+			var p4:= clampf(t / 0.08, 0.0, 1.0)
+			L = Vector3(-0.2 + 0.13 * p4, -0.14, -0.4); R = Vector3(0.2 - 0.13 * p4, -0.14, -0.4)
+			rl = Vector3(1.3, -0.3, 0.6); rr = Vector3(1.3, 0.3, -0.6); sl = "palm"; sr = "palm"
+			speed = 70.0
+		"purple":
+			var k:= clampf(t / (Gojo.PURPLE_CHARGE * 0.9), 0.0, 1.0)
+			var fired: bool = g._action_flags.has("fired")
+			L = Vector3(-0.28 + 0.2 * k, -0.17, -0.42); R = Vector3(0.28 - 0.2 * k, -0.17, -0.42)
+			rl = Vector3(0.8, -0.3 + 0.2 * k, 0.4); rr = Vector3(0.2, 0.3 - 0.2 * k, -0.2)
+			sl = "claw"; sr = "point"
+			gl = 0.8
+			gr = 0.8
+			gl_at = Vector3(0, -0.07, -0.45)
+			gr_at = Vector3(-0.027, 0.0, -0.56)
+			if g.purple120:
+				tremor = 0.007
+			if fired:
+				L = Vector3(-0.07, -0.1, -0.56); R = Vector3(0.07, -0.1, -0.56)
+				rl = Vector3(1.3, -0.1, 0.1); rr = Vector3(1.3, 0.1, -0.1); sl = "palm"; sr = "palm"
+				gl = 0.0
+				gr = 0.0
+		"domain", "clash":
+			R = Vector3(0.06, -0.05, -0.3); rr = Vector3(1.4, 0.35, 0.55); sr = "cross"
+			L = Vector3(-0.2, -0.26, -0.36); sl = "relax"
+			tremor = 0.004 if act == "clash" else 0.0
+		"heal":
+			L = Vector3(-0.085, -0.17, -0.36); R = Vector3(0.085, -0.17, -0.36)
+			rl = Vector3(0.6, -0.35, 1.35); rr = Vector3(0.6, 0.35, -1.35); sl = "cup"; sr = "cup"
+			gl = 0.5
+			gr = 0.5
+			gl_at = Vector3(-0.03, -0.03, -0.43)
+			gr_at = Vector3(0.03, -0.03, -0.43)
+		"repair":
+			R = Vector3(0.25, 0.0, -0.3); rr = _aim_rot(Vector3(-0.5, 0.78, 0.38), 1.2); sr = "gun"
+			L = Vector3(-0.16, -0.22, -0.34); sl = "fist"
+			gr = 0.4 + 0.4 * absf(sin(t * 12.0))
+			gr_at = Vector3(0.0, 0.0, -0.53)
+			tremor = 0.006
+		"carry":
+			L = Vector3(-0.24, 0.16, -0.5); R = Vector3(0.24, 0.16, -0.5)
+			rl = Vector3(1.6, 0.2, -0.2); rr = Vector3(1.6, -0.2, 0.2); sl = "palm"; sr = "palm"
+			tremor = 0.002
+		"blink":
+			var p:= clampf(t / 0.12, 0.0, 1.0)
+			R = Vector3(0.3 - 0.4 * p, -0.12, -0.4); rr = Vector3(1.1, 0.9 - 1.2 * p, -1.4); sr = "palm"
+			speed = 40.0
+	if g.amber_t > 0.0:
+		tremor = maxf(tremor, 0.002)
+	if (g.sword_t > 0.0) != sword_on:
+		set_sword(g.sword_t > 0.0)
+	if g.flying and g.action == "" and kit in ["gojo","yutajo"]:
+		L = Vector3(-0.27, -0.2, -0.36); R = Vector3(0.27, -0.2, -0.36)
+		rl = Vector3(0.15, -0.6, 0.9); rr = Vector3(0.15, 0.6, -0.9); sl = "palm"; sr = "palm"
+	if g.action == "" and moving < 0.2 and g.burnout <= 0.0:
+		_idle_t += dt
+	else:
+		_idle_t = 0.0
+	if _idle_t > 4.0 and _gest == "":
+		if style == "fist":
+			gesture("beckon" if randf() < 0.6 else "peace")
+		_idle_t = -3.0
+	if g.burnout > 0.0:
+		tremor = maxf(tremor, 0.003)
+		_burn_t += dt
+		if _burn_t > 5.5 and g.action == "" and _gest == "":
+			_burn_t = 0.0
+			gesture("temple")
+	if _gest != "":
+		_gest_t += dt
+		var free:= g.action in ["", "atk"] or (_gest == "victory" and g.action == "victory")
+		if _gest_t >= _gest_dur:
+			_gest = ""
+		elif free:
+			match _gest:
+				"block":
+					if g.action == "":
+						L = Vector3(-0.11, -0.06, -0.42); rl = Vector3(1.35, -0.15, 0.15); sl = "palm"
+						speed = 30.0
+				"beckon":
+					if g.action == "":
+						R = Vector3(0.12, -0.13, -0.44); rr = Vector3(0.35, 0.15, PI - 0.2)
+						sr = "claw" if fmod(_gest_t, 0.36) < 0.18 else "palm"
+				"peace":
+					if g.action == "":
+						L = Vector3(-0.11, -0.04, -0.36); rl = Vector3(1.4, 0.2, -0.25); sl = "peace"
+				"victory":
+					R = Vector3(0.1, -0.03, -0.38); rr = Vector3(1.4, -0.15, 0.2); sr = "peace"
+				"temple":
+					if g.action == "":
+						L = Vector3(-0.2, 0.19, -0.27); rl = Vector3(2.0, -0.5, 0.3); sl = "relax"
+	if g.hitstun > 0.0:
+		_kick = 1.0
+	_kick = maxf(0.0, _kick - dt * 4.0)
+	var kick:= Vector3(0, 0.05, 0.08) * _kick
+	var shake:= Vector3.ZERO
+	if tremor > 0.0:
+		shake = Vector3(sin(_clock * 61.0), sin(_clock * 53.0 + 1.0), 0) * tremor
+	if act == "atk":
+		var at_hit:= float(g.melee_hit(g.combo)["hit"])
+		var arc:= sin(PI * clampf(t/(at_hit*1.65),0.0,1.0))
+		var swing_side:= -1.0 if g.combo == 1 else 1.0
+		var return_arc:= sin(PI * clampf((t-at_hit)/0.17,0.0,1.0))
+		var weight:= 1.45 if g.bf_armed or g.combo == 3 else 1.0
+		var sway:= Vector3(swing_side*0.033*arc,0.021*arc-0.028*return_arc,0.028*return_arc)*weight
+		if g.combo == 1:
+			L += sway
+			R -= sway*0.55
+			rl.z -= 0.24*arc
+		else:
+			R -= Vector3(sway.x,-sway.y,-sway.z)
+			L += sway * (1.0 if g.combo == 3 else 0.45)
+			rr.z += 0.28*arc
+		if g.combo == 2:
+			R.y += 0.056 * arc
+			R.z -= 0.085 * arc
+		if t > at_hit + 0.035:
+			speed = 26.0
+	elif act in ["red","blue","red_max","blue_max"]:
+		var cast:= sin(PI * clampf(t/0.26,0.0,1.0))
+		if act.begins_with("red"):
+			R += Vector3(0.025,-0.022,-0.08)*cast
+			rr.z -= 0.28*cast
+		else:
+			L += Vector3(-0.035,0.036,-0.065)*cast
+			rl.z += 0.25*cast
+	var k2:= 1.0 - exp(- speed * dt)
+	_place(arm_l, L + bob + kick + shake, rl, k2)
+	_place(arm_r, R + bob + kick - shake, rr, k2)
+	_set_shape(true, sl)
+	_set_shape(false, sr)
+	glow_l.position = gl_at
+	glow_r.position = gr_at
+	var heal_col:= Color(0.6, 1.0, 0.75)
+	_gl_mat.albedo_color = Color(0.3, 0.6, 1.0, gl * 0.8) if act != "heal" else Color(heal_col.r, heal_col.g, heal_col.b, 0.5)
+	_gr_mat.albedo_color = Color(1.0, 0.25, 0.15, gr * 0.8) if act != "heal" else Color(heal_col.r, heal_col.g, heal_col.b, 0.5)
+	if kit not in ["gojo","yutajo"]:
+		var gc:= _kit_glow(act, g)
+		if act != "heal":
+			_gl_mat.albedo_color = Color(gc[0].r, gc[0].g, gc[0].b, gl * 0.8)
+			_gr_mat.albedo_color = Color(gc[1].r, gc[1].g, gc[1].b, gr * 0.8)
+	if g.action == "atk" and g.bf_armed:
+		_gr_mat.albedo_color = Color(0.9, 0.05, 0.1, gr * 0.9)
+	if act == "repair":
+		_gr_mat.albedo_color = Color(1.0, 0.1, 0.1, gr * 0.7)
+	var gs:= 0.03 + 0.025 * maxf(gl, gr)
+	if act == "heal":
+		gs = 0.03 + 0.01 * sin(t * 10.0)
+	elif act == "repair":
+		gs = 0.012 + 0.006 * sin(t * 20.0)
+	glow_l.scale = Vector3.ONE * gs
+	glow_r.scale = Vector3.ONE * gs
+	glow_l.visible = gl > 0.01 or act == "heal"
+	glow_r.visible = gr > 0.01 or act == "heal"
+func _swing(i: int, e: float) -> Array:
+	match style:
+		"gavel":
+			var hi:= 0.32 if i == 3 else 0.22
+			return [Vector3(0.12, hi - (hi + 0.2) * e, -0.3 - 0.18 * e), Vector3(1.9 - 1.7 * e, 0.1, -0.1)]
+		"staff":
+			if i == 3:
+				return [Vector3(0.05, -0.12, -0.32 - 0.25 * e), Vector3(0.3, 0.0, -1.5)]
+			var dir:= 1.0 if i % 2 == 0 else -1.0
+			return [Vector3(0.25 * dir - 0.4 * dir * e, -0.12 + 0.05 * e, -0.42), Vector3(0.4, 0.9 * dir - 1.6 * dir * e, -1.5)]
+	match i:
+		0:
+			return [Vector3(0.32 - 0.5 * e, 0.06 - 0.24 * e, -0.36 - 0.1 * e), Vector3(1.2 - 0.6 * e, 0.9 - 1.6 * e, -0.9)]
+		1:
+			return [Vector3(-0.18 + 0.5 * e, -0.16 + 0.16 * e, -0.44), Vector3(0.7, -0.7 + 1.6 * e, -0.5)]
+		2:
+			return [Vector3(0.3 - 0.55 * e, -0.1, -0.42), Vector3(0.3, 1.0 - 1.9 * e, -1.5)]
+	return [Vector3(0.08, 0.22 - 0.42 * e, -0.3 - 0.2 * e), Vector3(2.0 - 1.9 * e, 0.0, -0.2)]
+func _kit_glow(act: String, g: Gojo) -> Array:
+	match kit:
+		"kashimo":
+			return [Color(0.6, 0.88, 1.0), Color(0.6, 0.88, 1.0)]
+		"yuta":
+			return [Color(0.8, 0.6, 1.0), Color(1.0, 0.62, 0.85)]
+		"higuruma":
+			return [Color(1, 0.85, 0.45), Color(1, 0.9, 0.55)]
+		"yuji":
+			if act == "blood":
+				return [Color(0.85, 0.05, 0.08), Color(0.85, 0.05, 0.08)]
+			if act == "ydis":
+				return [Color(0.8, 0.7, 1.0), Color(0.8, 0.7, 1.0)]
+			return [Color(0.45, 0.7, 1.0), Color(0.45, 0.7, 1.0)]
+	return [Color(1, 0.8, 0.5), Color(1, 0.8, 0.5)] if g.zone > 0.0 else [Color(0.6, 0.8, 1.0), Color(0.6, 0.8, 1.0)]
