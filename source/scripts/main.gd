@@ -6589,6 +6589,8 @@ func _open_ai() -> void:
 		idx = models.item_count-1
 	models.select(idx)
 	efforts.select(maxi(0,KingAPI.EFFORT.find(Settings.ai_effort)))
+	if Settings.codex_via==0:
+		Settings.codex.ensure_ready()
 	_refresh_codex_ui()
 	if Settings.codex_via==0 and Settings.codex.available() and Settings.codex.login=="unknown":
 		Settings.codex.check()
@@ -7655,7 +7657,12 @@ func _refresh_codex_ui() -> void:
 func _source_controls(v:Control)->void:
 	source_pick=_choice(v,"默认服务",["DeepSeek","Codex CLI"])
 	codex_mode_pick=_choice(v,"Codex 方式",["软件内置（无需脚本）","Termux 本机服务（备用）"])
-	codex_mode_pick.item_selected.connect(func(_i): _refresh_codex_ui())
+	codex_mode_pick.item_selected.connect(func(i):
+		if i==0:
+			Settings.codex.ensure_ready()
+			if Settings.codex.available() and Settings.codex.login=="unknown":
+				Settings.codex.check()
+		_refresh_codex_ui())
 	codex_box=VBoxContainer.new()
 	codex_box.add_theme_constant_override("separation",8)
 	v.add_child(codex_box)
@@ -7671,7 +7678,7 @@ func _source_controls(v:Control)->void:
 		Settings.codex.start_login(false)
 		api_info.text="正在启动 ChatGPT 浏览器登录…")
 	var chk_btn:=_button("刷新状态",func():
-		Settings.codex.locate()
+		Settings.codex.setup()
 		Settings.codex.check())
 	codex_out_btn=_button("退出登录",func():
 		Settings.codex.logout()

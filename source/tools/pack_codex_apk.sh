@@ -159,7 +159,7 @@ if [[ -n "$CACERT" ]]; then
   cp "$CACERT" "$WORK/stage/assets/addons/codex/cacert.pem"
 fi
 
-echo "[3/5] 注入 lib/arm64-v8a/libcodex.so 与更新资源并清理旧签名..."
+echo "[3/5] 注入 lib/arm64-v8a/libcodex.so 与更新资源并重建 assets.sparsepck..."
 zip -q -d "$WORK/work.apk" 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/MANIFEST.MF' 2>/dev/null || true
 (
   cd "$WORK/stage"
@@ -169,6 +169,92 @@ zip -q -d "$WORK/work.apk" 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'ME
     zip -q -r "$WORK/work.apk" assets
   fi
 )
+
+# 若 APK 使用 Godot 4 sparse bundle（assets/assets.sparsepck），同步更新索引里的文件列表、大小和 MD5，
+# 否则 Godot Android 启动时无法定位新增脚本或因旧大小截断脚本导致黑屏！
+if unzip -l "$WORK/work.apk" assets/assets.sparsepck >/dev/null 2>&1; then
+  python3 - "$WORK/work.apk" "$WORK/assets.sparsepck" <<'PYEOF'
+import hashlib, struct, sys, zipfile
+
+apk_path, out_path = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(apk_path, "r") as z:
+    raw = z.read("assets/assets.sparsepck")
+    if raw[:4] != b"GDPC":
+        raise SystemExit("assets.sparsepck 魔数异常")
+    fmt, maj, min_, pat, flags = struct.unpack("<IIIII", raw[4:24])
+    if fmt not in (3, 4):
+        raise SystemExit(f"不支持的 sparsepck 格式版本：{fmt}")
+    file_base, dir_off = struct.unpack("<QQ", raw[24:40])
+    header = raw[:dir_off]
+    pos = dir_off
+    count = struct.unpack("<I", raw[pos:pos + 4])[0]
+    pos += 4
+    entries = {}
+    order = []
+    for _ in range(count):
+        plen = struct.unpack("<I", raw[pos:pos + 4])[0]
+        pos += 4
+        path = raw[pos:pos + plen].rstrip(b"\x00").decode("utf-8")
+        pos += plen
+        off, size = struct.unpack("<QQ", raw[pos:pos + 16])
+        pos += 16
+        md5 = raw[pos:pos + 16]
+        pos += 16
+        eflags = struct.unpack("<I", raw[pos:pos + 4])[0]
+        pos += 4
+        entries[path] = [off, size, md5, eflags]
+        order.append(path)
+
+    # 扫描 APK 中所有 assets/ 资源（排除 sparsepck 自身、dexopt 与 _cl_）
+    skip_prefix = ("dexopt/",)
+    skip_exact = {"assets.sparsepck", "_cl_"}
+    updated = 0
+    added = 0
+    for info in z.infolist():
+        if not info.filename.startswith("assets/") or info.is_dir():
+            continue
+        rel = info.filename[len("assets/"):]
+        if rel in skip_exact or rel.startswith(skip_prefix):
+            continue
+        if rel in entries:
+            data = z.read(info.filename)
+            md5 = hashlib.md5(data).digest()
+            if entries[rel][1] != len(data) or entries[rel][2] != md5:
+                entries[rel][1] = len(data)
+                entries[rel][2] = md5
+                updated += 1
+        elif rel.startswith(("scripts/", "addons/codex/")):
+            data = z.read(info.filename)
+            entries[rel] = [0, len(data), hashlib.md5(data).digest(), 0]
+            order.append(rel)
+            added += 1
+
+    order.sort()
+    buf = bytearray(header)
+    buf += struct.pack("<I", len(order))
+    for path in order:
+        off, size, md5, eflags = entries[path]
+        pb = path.encode("utf-8")
+        pad = (4 - (len(pb) % 4)) % 4
+        padded = pb + b"\x00" * pad
+        buf += struct.pack("<I", len(padded))
+        buf += padded
+        buf += struct.pack("<QQ", off, size)
+        buf += md5
+        buf += struct.pack("<I", eflags)
+
+    with open(out_path, "wb") as f:
+        f.write(buf)
+    print(f"已更新 assets.sparsepck：共 {len(order)} 项（更新 {updated} 项，新增 {added} 项，{len(buf)} 字节）")
+PYEOF
+  mkdir -p "$WORK/pckstage/assets"
+  mv "$WORK/assets.sparsepck" "$WORK/pckstage/assets/assets.sparsepck"
+  (
+    cd "$WORK/pckstage"
+    # sparsepck 必须无压缩存储（Stored），与 Godot 原生导出保持一致
+    zip -q -0 "$WORK/work.apk" assets/assets.sparsepck
+  )
+fi
 
 echo "[4/5] zipalign 页对齐..."
 "$ZIPALIGN" -f -p 4 "$WORK/work.apk" "$WORK/aligned.apk"

@@ -2,12 +2,14 @@ extends Node
 ## 内置 Codex CLI 运行器（v20.1）。
 ##
 ## 游戏直接启动随 APK 打包的 Codex CLI（lib/arm64-v8a/libcodex.so），在游戏内完成
-## ChatGPT 设备码登录，并把五项分工的请求转换为 `codex exec` 调用。玩家不需要安装
-## Termux，也不需要运行任何脚本。旧的 Termux 配对方案保留在 Settings.codex_via==1。
+## ChatGPT 设备码/浏览器登录，并把五项分工请求转换为 `codex exec` 调用。
+## 玩家无需安装 Termux，也无需运行任何脚本；旧 Termux 配对保留在 Settings.codex_via==1。
 ##
-## 对外接口与 HTTPRequest 保持一致：send() 结束后在同一个 HTTPRequest 上发出
-## request_completed(result, code, headers, body)，body 为 chat/completions 格式，
-## king.gd 与 match_book.gd 的解析逻辑无需区分来源。
+## 安卓实现要点：
+## - 对 Godot 文件读写统一使用 `user://codex/...`（走原生 FileAccessUnix/DirAccessUnix），
+##   避免 Android 的 FileAccessFilesystemJAndroid 因 StorageScope.UNKNOWN 拒绝系统路径。
+## - 不修改游戏主进程的 HOME / LD_LIBRARY_PATH 等全局环境变量，仅在子进程包装脚本中设置。
+## - 启动阶段零阻塞：_ready() 不派生子进程，进入「模型设置」或显式调用时再探测与检查。
 signal state_changed
 
 const LIB_NAME:= "libcodex.so"
@@ -18,14 +20,84 @@ const POOL_LIMIT:= {"main": 3, "finish": 2}
 const LOGIN_TIMEOUT:= 16.0 * 60.0
 const UTIL_TIMEOUT:= 20.0
 const MAX_OUTPUT:= 65536
-const RUNNER:= "cd \"$1\" || exit 97; i=\"$2\"; o=\"$3\"; shift 3; exec \"$@\" <\"$i\" >\"$o\" 2>&1"
+
+const FIND_SCRIPT:= """#!/bin/sh
+pid="$1"
+home="$2"
+lib_name="$3"
+check_dir() {
+  if [ -n "$1" ] && [ -x "$1/$lib_name" ]; then
+    printf '%s' "$1"
+    exit 0
+  fi
+}
+if [ -r "/proc/$pid/maps" ]; then
+  while IFS= read -r line; do
+    case "$line" in
+      */libgodot_android.so)
+        p="/${line#*/}"
+        check_dir "${p%/libgodot_android.so}"
+        ;;
+    esac
+  done < "/proc/$pid/maps"
+fi
+old_ifs="$IFS"
+IFS=":"
+for d in $LD_LIBRARY_PATH; do
+  check_dir "$d"
+done
+IFS="$old_ifs"
+pkg=$(printf '%s' "$home" | sed -n 's#^.*/\\([^/]*\\)/files/codex$#\\1#p')
+if [ -n "$pkg" ]; then
+  for d in /data/app/*/"$pkg"-*/lib/arm64* /data/app/"$pkg"-*/lib/arm64*; do
+    check_dir "$d"
+  done
+fi
+exit 1
+"""
+
+const RUN_SCRIPT:= """#!/bin/sh
+work="$1"
+in_file="$2"
+out_file="$3"
+codex_home="$4"
+lib_dir="$5"
+cacert="$6"
+bin="$7"
+shift 7
+export CODEX_HOME="$codex_home"
+export HOME="$codex_home"
+export TMPDIR="$codex_home/tmp"
+export NO_COLOR="1"
+export CODEX_SELF_EXE="$bin"
+unset OPENAI_API_KEY CODEX_API_KEY OPENAI_BASE_URL
+if [ -n "$lib_dir" ]; then
+  if [ -n "$LD_LIBRARY_PATH" ]; then
+    export LD_LIBRARY_PATH="$lib_dir:$LD_LIBRARY_PATH"
+  else
+    export LD_LIBRARY_PATH="$lib_dir"
+  fi
+fi
+if [ -n "$cacert" ] && [ -f "$cacert" ]; then
+  export SSL_CERT_FILE="$cacert"
+fi
+if [ -d "/system/etc/security/cacerts" ]; then
+  export SSL_CERT_DIR="/system/etc/security/cacerts"
+fi
+cd "$work" || exit 97
+exec "$bin" "$@" <"$in_file" >"$out_file" 2>&1
+"""
 
 ## 可执行文件路径；空串表示本机没有可用的 Codex。
 var binary:= ""
-## 用于重定向输入输出的系统 shell。
+## 用于启动包装脚本的系统 shell。
 var shell:= ""
-## Codex 私有目录（CODEX_HOME），ChatGPT 登录凭据只保存在这里。
+## 安卓应用原生库目录（含 libcodex.so）。
+var lib_dir:= ""
+## Codex 私有目录的真实路径（传给 CODEX_HOME 与 shell）。
 var home:= ""
+## 用于 Godot FileAccess/DirAccess 的路径前缀（默认 user://codex，走原生 FileAccessUnix）。
+var home_uri:= "user://codex"
 var version:= ""
 ## unknown / checking / chatgpt / apikey / none / error
 var login:= "unknown"
@@ -39,67 +111,88 @@ var override_binary:= ""
 var history:= []
 var flags:= {"ephemeral": true, "ignore_user_config": true, "disable": true}
 
+var _initialized:= false
 var _jobs:= {}
 var _seq:= 0
 var _login_job:= -1
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	setup()
-	if available():
-		check.call_deferred()
+	_init_paths()
+
+func _init_paths() -> void:
+	var env_home:= OS.get_environment("SHINJUKU_CODEX_HOME")
+	if env_home != "":
+		home = env_home
+		home_uri = env_home
+	else:
+		home_uri = "user://codex"
+		home = ProjectSettings.globalize_path(home_uri)
+
+func _u(rel: String) -> String:
+	return home_uri if rel == "" else home_uri + "/" + rel
+
+func _fs(rel: String) -> String:
+	return home if rel == "" else home + "/" + rel
+
+## 首次进入模型设置、或测试/手动刷新时初始化目录、CA 证书、包装脚本并定位 Codex。
+func ensure_ready() -> void:
+	if not _initialized:
+		setup()
 
 func setup() -> void:
 	shutdown()
+	_initialized = true
 	version = ""
 	login = "unknown"
 	detail = ""
 	device_url = ""
 	device_code = ""
-	home = OS.get_environment("SHINJUKU_CODEX_HOME")
-	if home == "":
-		home = ProjectSettings.globalize_path("user://codex")
-	for sub in ["", "/tmp", "/jobs"]:
-		DirAccess.make_dir_recursive_absolute(home + sub)
-	_clear_dir(home + "/jobs")
-	_prepare_env()
+	_init_paths()
+	for sub in ["", "tmp", "jobs"]:
+		DirAccess.make_dir_recursive_absolute(_u(sub))
+	_clear_dir(_u("jobs"))
+	_prepare_files()
 	locate()
 
-func _prepare_env() -> void:
-	OS.set_environment("CODEX_HOME", home)
-	OS.set_environment("NO_COLOR", "1")
-	# 只使用游戏内登录的 ChatGPT 账户，避免环境中的 API Key 或代理地址接管计费。
+func _prepare_files() -> void:
+	# 清理环境中的 API Key 变量，防止外部环境接管计费。
 	for k in ["OPENAI_API_KEY", "CODEX_API_KEY", "OPENAI_BASE_URL"]:
 		OS.unset_environment(k)
-	if OS.get_name() == "Android":
-		OS.set_environment("HOME", home)
-		OS.set_environment("TMPDIR", home + "/tmp")
-		var lib_dir:= native_lib_dir()
-		if lib_dir != "":
-			var cur_ld:= OS.get_environment("LD_LIBRARY_PATH")
-			if cur_ld == "":
-				OS.set_environment("LD_LIBRARY_PATH", lib_dir)
-			elif not (lib_dir in cur_ld.split(":")):
-				OS.set_environment("LD_LIBRARY_PATH", lib_dir + ":" + cur_ld)
-		var pem:= home + "/cacert.pem"
-		if FileAccess.file_exists("res://addons/codex/cacert.pem"):
-			var src:= FileAccess.get_file_as_bytes("res://addons/codex/cacert.pem")
-			if src.size() > 0 and (not FileAccess.file_exists(pem) or FileAccess.get_file_as_bytes(pem).size() != src.size()):
-				var f:= FileAccess.open(pem, FileAccess.WRITE)
-				if f:
-					f.store_buffer(src)
-					f.close()
-		if FileAccess.file_exists(pem):
-			OS.set_environment("SSL_CERT_FILE", pem)
-		if DirAccess.dir_exists_absolute("/system/etc/security/cacerts"):
-			OS.set_environment("SSL_CERT_DIR", "/system/etc/security/cacerts")
+	_write_text(_u("tmp/find_codex.sh"), FIND_SCRIPT)
+	_write_text(_u("tmp/run_codex.sh"), RUN_SCRIPT)
+	if FileAccess.file_exists("res://addons/codex/cacert.pem"):
+		var src:= FileAccess.get_file_as_bytes("res://addons/codex/cacert.pem")
+		var pem_uri:= _u("cacert.pem")
+		if src.size() > 0 and (not FileAccess.file_exists(pem_uri) or FileAccess.get_file_as_bytes(pem_uri).size() != src.size()):
+			var f:= FileAccess.open(pem_uri, FileAccess.WRITE)
+			if f:
+				f.store_buffer(src)
+				f.close()
 
-## 查找 Codex 可执行文件。安卓读取 APK 解压出的原生库目录，桌面从 PATH 查找。
+func _write_text(path: String, content: String) -> bool:
+	var f:= FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(content)
+	f.close()
+	return true
+
+## 查找 Codex 可执行文件。安卓通过 shell 探测 nativeLibraryDir，桌面从 PATH 查找。
 func locate() -> String:
+	if not _initialized:
+		_initialized = true
+		_init_paths()
+		for sub in ["", "tmp", "jobs"]:
+			DirAccess.make_dir_recursive_absolute(_u(sub))
+		_prepare_files()
 	binary = ""
+	lib_dir = ""
 	shell = "/system/bin/sh" if OS.get_name() == "Android" else "/bin/sh"
-	if not FileAccess.file_exists(shell):
+	var probe:= []
+	if OS.execute(shell, PackedStringArray(["-c", "exit 0"]), probe) != 0:
 		shell = ""
+		detail = "当前设备无法调用系统 Shell"
 		return ""
 	var candidates:= PackedStringArray()
 	if override_binary != "":
@@ -108,7 +201,7 @@ func locate() -> String:
 	if env_path != "":
 		candidates.append(env_path)
 	if OS.get_name() == "Android":
-		var lib_dir:= native_lib_dir()
+		lib_dir = _find_android_lib_dir()
 		if lib_dir != "":
 			candidates.append(lib_dir.path_join(LIB_NAME))
 	elif override_binary == "" and env_path == "" and OS.get_name() in ["Linux", "macOS", "FreeBSD"]:
@@ -116,28 +209,25 @@ func locate() -> String:
 		if OS.execute(shell, PackedStringArray(["-c", "command -v codex"]), out) == 0 and not out.is_empty():
 			candidates.append(str(out[0]).strip_edges())
 	for c in candidates:
-		if c != "" and FileAccess.file_exists(c):
+		if c != "" and _is_executable(c):
 			binary = c
-			OS.set_environment("CODEX_SELF_EXE", binary)
 			break
 	if binary == "":
 		detail = "此安装包未内置 Codex CLI" if OS.get_name() == "Android" else "未找到 codex 可执行文件"
 	return binary
 
-## 安卓应用的原生库目录（extractNativeLibs=true 时位于 /data/app/.../lib/arm64）。
-static func native_lib_dir() -> String:
-	var f:= FileAccess.open("/proc/self/maps", FileAccess.READ)
-	if f == null:
-		return ""
-	while not f.eof_reached():
-		var line:= f.get_line()
-		var k:= line.find("/libgodot_android.so")
-		if k < 0:
-			continue
-		var start:= line.find("/")
-		if start >= 0 and start < k:
-			return line.substr(start, k - start)
+func _find_android_lib_dir() -> String:
+	var out:= []
+	var rc:= OS.execute(shell, PackedStringArray([_fs("tmp/find_codex.sh"), str(OS.get_process_id()), home, LIB_NAME]), out)
+	if rc == 0 and not out.is_empty():
+		return str(out[0]).strip_edges()
 	return ""
+
+func _is_executable(path: String) -> bool:
+	if OS.get_name() != "Android":
+		return FileAccess.file_exists(path)
+	var out:= []
+	return OS.execute(shell, PackedStringArray(["-c", "test -x \"$1\"", "sh", path]), out) == 0
 
 func available() -> bool:
 	return binary != "" and shell != ""
@@ -146,6 +236,8 @@ func usable() -> bool:
 	return available() and login in ["chatgpt", "apikey"]
 
 func status_text() -> String:
+	if not _initialized:
+		return "点「刷新状态」检测内置 Codex"
 	if not available():
 		return detail if detail != "" else "Codex 不可用"
 	if login_running:
@@ -171,6 +263,7 @@ func status_text() -> String:
 
 ## 读取版本、可用参数和登录状态。
 func check() -> void:
+	ensure_ready()
 	if not available():
 		state_changed.emit()
 		return
@@ -204,6 +297,7 @@ func _status() -> void:
 
 ## 设备码登录（推荐）或浏览器回调登录。凭据由 Codex 写入 CODEX_HOME。
 func start_login(device:= true) -> void:
+	ensure_ready()
 	if not available():
 		state_changed.emit()
 		return
@@ -241,8 +335,9 @@ func logout() -> void:
 		state_changed.emit())
 
 func _remove_auth() -> void:
-	if home != "" and FileAccess.file_exists(home + "/auth.json"):
-		DirAccess.remove_absolute(home + "/auth.json")
+	var auth_uri:= _u("auth.json")
+	if FileAccess.file_exists(auth_uri):
+		DirAccess.remove_absolute(auth_uri)
 
 static func parse_login(text: String) -> Dictionary:
 	var clean:= strip_ansi(text)
@@ -400,26 +495,35 @@ func _spawn(args: Array, job: Dictionary) -> int:
 	if not available():
 		return -1
 	_seq += 1
-	var dir:= home + "/jobs/%d_%d" % [Time.get_ticks_msec(), _seq]
-	DirAccess.make_dir_recursive_absolute(dir)
-	var stdin_path:= "/dev/null"
+	var tag:= "jobs/%d_%d" % [Time.get_ticks_msec(), _seq]
+	var dir_uri:= _u(tag)
+	var dir_fs:= _fs(tag)
+	DirAccess.make_dir_recursive_absolute(dir_uri)
+	var stdin_fs:= "/dev/null"
 	if job.has("stdin"):
-		stdin_path = dir + "/prompt.txt"
-		var f:= FileAccess.open(stdin_path, FileAccess.WRITE)
-		if f == null:
+		stdin_fs = dir_fs + "/prompt.txt"
+		if not _write_text(dir_uri + "/prompt.txt", str(job.stdin)):
 			return -1
-		f.store_string(job.stdin)
-		f.close()
 		job.erase("stdin")
-	var argv:= PackedStringArray(["-c", RUNNER, "codex-run", dir, stdin_path, dir + "/log.txt", binary])
+	var cacert_fs:= _fs("cacert.pem") if FileAccess.file_exists(_u("cacert.pem")) else ""
+	var argv:= PackedStringArray([
+		_fs("tmp/run_codex.sh"),
+		dir_fs,
+		stdin_fs,
+		dir_fs + "/log.txt",
+		home,
+		lib_dir,
+		cacert_fs,
+		binary,
+	])
 	for a in args:
 		argv.append(str(a))
 	var pid:= OS.create_process(shell, argv)
 	if pid <= 0:
-		_clear_dir(dir)
-		DirAccess.remove_absolute(dir)
+		_clear_dir(dir_uri)
+		DirAccess.remove_absolute(dir_uri)
 		return -1
-	job.merge({"pid": pid, "dir": dir, "start": Time.get_ticks_msec(), "seen": 0})
+	job.merge({"pid": pid, "dir_uri": dir_uri, "start": Time.get_ticks_msec(), "seen": 0})
 	_jobs[pid] = job
 	return pid
 
@@ -448,7 +552,7 @@ func _process(_dt: float) -> void:
 func _watch_login(job: Dictionary) -> void:
 	if device_url != "" and (not job.device or device_code != ""):
 		return
-	var found:= parse_login(_read(job.dir + "/log.txt", 8192))
+	var found:= parse_login(_read(job.dir_uri + "/log.txt", 8192))
 	if found.url != "" and found.url != device_url:
 		device_url = found.url
 		if not job.device and DisplayServer.get_name() != "headless":
@@ -460,7 +564,7 @@ func _watch_login(job: Dictionary) -> void:
 
 func _finish(pid: int, code: int) -> void:
 	var job: Dictionary = _jobs[pid]
-	var out_text:= _read(job.dir + "/log.txt", MAX_OUTPUT)
+	var out_text:= _read(job.dir_uri + "/log.txt", MAX_OUTPUT)
 	var ms:= Time.get_ticks_msec() - int(job.start)
 	match job.kind:
 		"util":
@@ -493,7 +597,7 @@ func _finish(pid: int, code: int) -> void:
 					login = "none"
 					state_changed.emit()
 			else:
-				var raw:= _read(job.dir + "/last.txt", MAX_OUTPUT + 1)
+				var raw:= _read(job.dir_uri + "/last.txt", MAX_OUTPUT + 1)
 				var res:= {} if raw.length() > MAX_OUTPUT else convert_reply(raw, job.role, job.tools)
 				if res.is_empty():
 					status = 502
@@ -521,10 +625,10 @@ func _kill(pid: int) -> void:
 func _drop(pid: int) -> void:
 	if not _jobs.has(pid):
 		return
-	var dir: String = _jobs[pid].dir
+	var dir_uri: String = _jobs[pid].dir_uri
 	_jobs.erase(pid)
-	_clear_dir(dir)
-	DirAccess.remove_absolute(dir)
+	_clear_dir(dir_uri)
+	DirAccess.remove_absolute(dir_uri)
 
 func _read(path: String, limit: int) -> String:
 	var f:= FileAccess.open(path, FileAccess.READ)
@@ -533,14 +637,14 @@ func _read(path: String, limit: int) -> String:
 	var data:= f.get_buffer(limit)
 	return data.get_string_from_utf8()
 
-func _clear_dir(dir: String) -> void:
-	var d:= DirAccess.open(dir)
+func _clear_dir(dir_uri: String) -> void:
+	var d:= DirAccess.open(dir_uri)
 	if d == null:
 		return
 	for f in d.get_files():
 		d.remove(f)
 	for sub in d.get_directories():
-		_clear_dir(dir.path_join(sub))
+		_clear_dir(dir_uri.path_join(sub))
 		d.remove(sub)
 
 func shutdown() -> void:
