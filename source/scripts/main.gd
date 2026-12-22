@@ -5292,8 +5292,8 @@ func _selftests_v11_1_audit(check: Callable) -> bool:
 	var ok: bool = was_running and not g.alive and g.rig.run_amt == 0.0 and g.rig.look_w == 0.0
 	check.call("killed while running: the run cycle and aim stop at once (was running %s, run %.2f, look %.2f)" % [was_running, g.rig.run_amt, g.rig.look_w], ok)
 	return ok
-func _v12_fresh(kit: String, seed_value:= 300) -> void:
-	Settings.difficulty = 1
+func _v12_fresh(kit: String, seed_value:= 300, d:= 1) -> void:
+	Settings.difficulty = d
 	await start_battle(seed_value, true, kit)
 	battle.set_process(false)
 	while battle.state != "fight":
@@ -6100,8 +6100,8 @@ func _v13_only() -> void:
 	print("V13TEST DONE ok=%s" % str(ok))
 	get_tree().quit(0 if ok else 1)
 
-func _test_maho(kit: String) -> Mahoraga:
-	await _v12_fresh(kit)
+func _test_maho(kit: String, d:= 1) -> Mahoraga:
+	await _v12_fresh(kit, 300, d)
 	battle.sukuna.phase = 2
 	battle.sukuna.stunned = 99.0
 	battle._spawn_mahoraga()
@@ -8331,25 +8331,63 @@ func _test_motion202() -> void:
 	bsk.end_action()
 	yg.position = Vector3(42.0, 0.0, 0.0)
 	yg.hp = yg.max_hp
-	battle.shrine["dust"] = 100.0
-	battle._fuga_explode(Vector3.ZERO)
-	var raw_thermo_hit: float = yg.max_hp - yg.hp
-	yg.hp = yg.max_hp
 	yg.invuln = 0.0
 	yg.sd = 100.0
 	battle.on_simple_domain(true)
 	battle.shrine["dust"] = 100.0
 	battle._fuga_explode(Vector3.ZERO)
 	var sd_thermo_hit: float = yg.max_hp - yg.hp
-	var sd_broken: bool = yg.sd <= 0.0
+	var sd_saved_and_broke: bool = yg.alive and sd_thermo_hit > 0.0 and yg.sd <= 0.0
 	yg.position = Vector3(58.0, 0.0, 0.0)
 	yg.hp = yg.max_hp
 	yg.invuln = 0.0
 	battle.shrine["dust"] = 100.0
 	battle._fuga_explode(Vector3.ZERO)
 	var escaped_ok: bool = yg.hp == yg.max_hp
-	ck.call("enemy shrine dust + seal + 42m thermobaric hit + Simple Domain shield + escape",
-		e_dust > 25.0 and e_sealed_pauses_slashes and raw_thermo_hit > 350.0 and sd_thermo_hit > 0.0 and sd_thermo_hit < raw_thermo_hit * 0.52 and sd_broken and escaped_ok)
+	yg.position = Vector3(42.0, 0.0, 0.0)
+	yg.hp = yg.max_hp
+	yg.invuln = 0.0
+	battle.shrine["dust"] = 100.0
+	battle._fuga_explode(Vector3.ZERO)
+	var raw_thermo_dead: bool = not yg.alive
+	ck.call("enemy shrine dust + seal + 42m thermobaric lethal + Simple Domain saves + escape",
+		e_dust > 25.0 and e_sealed_pauses_slashes and raw_thermo_dead and sd_saved_and_broke and escaped_ok)
+	# Verify exact Mahoraga one-shot calibration across all 3 difficulties (enemy Mahoraga 1800/2200/3000 & player Mahoraga 1840)
+	var saved_diff: int = Settings.difficulty
+	var expect_mhp:= [1800.0, 2200.0, 3000.0]
+	for d_idx in [0, 1, 2]:
+		for sk_kit in ["sukuna_yuji", "sukuna_true"]:
+			var m_one:= await _test_maho(sk_kit, d_idx)
+			m_one.stunned = 0.0
+			m_one.invuln = 0.0
+			m_one.hp = m_one.max_hp
+			var dealt_zero: float = battle.roster.deal(m_one, battle.roster._fuga_base_dmg(), "purple", Vector3.ZERO, 0.0, -1.0, Vector3.INF, "开")
+			var exact_kill: bool = m_one.max_hp == expect_mhp[d_idx] and not m_one.alive and dealt_zero >= m_one.max_hp and dealt_zero <= m_one.max_hp + 0.5
+			var m_one2:= await _test_maho(sk_kit, d_idx)
+			m_one2.stunned = 0.0
+			m_one2.invuln = 0.0
+			m_one2.hp = m_one2.max_hp
+			m_one2.contact("开")
+			m_one2.adapt_lv["开"] = 1
+			battle.roster._fuga_burst(m_one2.position)
+			var one_turn_lives: bool = m_one2.alive and absf(m_one2.hp - m_one2.max_hp * 0.25) < 1.0
+			ck.call("diff%d %s exact 1-shot enemy Mahoraga (%.0f) & 1-turn survives (%.0f)" % [d_idx, sk_kit, m_one2.max_hp, m_one2.hp], exact_kill and one_turn_lives)
+		await _v12_fresh("mahoraga", 300, d_idx)
+		var mg: Gojo = battle.gojo
+		mg.invuln = 0.0
+		mg.hp = mg.max_hp
+		battle._fuga_explode(mg.position)
+		var p_maho_dead: bool = not mg.alive
+		await _v12_fresh("mahoraga", 300, d_idx)
+		var mg2: Gojo = battle.gojo
+		mg2.invuln = 0.0
+		mg2.hp = mg2.max_hp
+		battle.wheel_actor.contact("灶·开", "灶·开", false, 5.2)
+		battle.wheel_actor.adapt_lv["灶·开"] = 1
+		battle._fuga_explode(mg2.position)
+		var p_maho_1turn: bool = mg2.alive and absf(mg2.hp - mg2.max_hp * 0.25) < 1.0
+		ck.call("diff%d enemy Fuga exact 1-shot player Mahoraga (1840) & 1-turn survives (%.0f)" % [d_idx, mg2.hp], p_maho_dead and p_maho_1turn)
+	Settings.difficulty = saved_diff
 	await _v12_fresh("yuji")
 	var player:Gojo=battle.gojo
 	player.position.y=1.2

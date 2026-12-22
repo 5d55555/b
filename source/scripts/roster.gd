@@ -1186,9 +1186,15 @@ func player_fuga(_g: Gojo) -> void:
 	_shot("pfuga", from, dir * spd, 0.6, 0.0, from.distance_to(target) / spd + 0.05, {"vis": vis, "basis": bas, "target": target, "dom_fuga": in_dom})
 	Sfx.play("whoosh", 3.0 if in_dom else 2.0, 0.7)
 	b.stats["p_fuga"] = int(b.stats.get("p_fuga", 0)) + 1
+func _fuga_base_dmg() -> float:
+	# Calibrated so non-adapted enemy Mahoraga (P["mhp"]: 1800/2200/3000) is exact 1-shot for both sukuna_yuji (out=1.0) and sukuna_true (out=0.8)
+	var mhp: float = float(b.P["mhp"])
+	var out_base: float = float(g.K.get("out", 1.0))
+	return mhp / (out_base * Battle.DMG_OUT) + 0.01
 func _fuga_burst(pos: Vector3) -> void:
 	var big:= g.kit == "sukuna_true"
 	var r:= 38.0 if big else 32.0
+	var base_fuga: float = _fuga_base_dmg()
 	pos.y = maxf(0.3, pos.y)
 	if b.domain == "pshrine" and not ps.is_empty():
 		var sc_pos: Vector3 = ps["c"]
@@ -1205,7 +1211,7 @@ func _fuga_burst(pos: Vector3) -> void:
 		Sfx.play("fuga_boom", 5.0, 0.88)
 		b.shake = maxf(b.shake, 1.35)
 		Settings.buzz(75)
-		var base_dmg: float = (980.0 if big else 740.0) * (1.18 + 0.37 * dust_k)
+		var base_dmg: float = base_fuga * (1.18 + 0.37 * dust_k)
 		for e: Fighter in b.enemies:
 			if not e.alive or not e.is_vulnerable():
 				continue
@@ -1230,7 +1236,7 @@ func _fuga_burst(pos: Vector3) -> void:
 	b.shake = maxf(b.shake, 0.8)
 	for e: Fighter in b.enemies:
 		if e.alive and e.is_vulnerable() and e.center().distance_to(pos) < r + e.radius:
-			deal(e, 980.0 if big else 740.0, "purple", (e.position - pos).normalized() * 12.0 + Vector3(0, 5, 0), 0.8, -1.0, Vector3.INF, "开")
+			deal(e, base_fuga, "purple", (e.position - pos).normalized() * 12.0 + Vector3(0, 5, 0), 0.8, -1.0, Vector3.INF, "开")
 	var glow: Dictionary = b.fx.spawn(b.fx.mesh_disc, Transform3D(Basis(), Vector3(pos.x, 0.05, pos.z)), Color(1, 0.35, 0.05, 0.3), 3.2, "keep", Vector3(r * 0.8, 1, r * 0.8), Vector3.ONE)
 	fires.append({"pos": Vector3(pos.x, 0.0, pos.z), "r": r * 0.8, "t": 0.0, "life": 3.0, "tick": 0.3, "vis": glow})
 func _dot(e: Fighter, dmg: float, cat: String, tag:= "", phenomenon:= "") -> void:

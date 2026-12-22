@@ -1868,8 +1868,14 @@ func _red_explode(pos: Vector3, direct: Fighter, k:= 0.0, pw:= 1.0, move_name:= 
 			landed += _deal(e, dmg, "red", dir * (15.0 + 15.0 * k) + Vector3(0, 6.0 + 6.0 * k, 0), 1.0, Vector3.INF, -1.0, move_name)
 	if landed > 0.0:
 		gojo.gain(6.0 + 8.0 * k, 1.5)
+func _fuga_base_dmg() -> float:
+	# Calibrated so non-adapted player Mahoraga (1840 HP, dmg_in=0.92 -> 2000 pre-mitigation) is exact 1-shot across all difficulties
+	var mk: Dictionary = Kits.DEF["mahoraga"]
+	var eff_hp: float = float(mk["hp"]) / float(mk["dmg_in"])
+	return eff_hp / (float(P["dmg"]) * DMG_IN) + 0.01
 func _fuga_explode(pos: Vector3) -> void:
 	pos.y = 0.3
+	var base_fuga: float = _fuga_base_dmg()
 	if domain == "shrine" and not shrine.is_empty():
 		var sc_pos: Vector3 = shrine["c"]
 		sc_pos.y = 0.3
@@ -1889,7 +1895,7 @@ func _fuga_explode(pos: Vector3) -> void:
 			var d_sh:= Vector2(gojo.position.x - sc_pos.x, gojo.position.z - sc_pos.z).length()
 			var d_imp:= Vector2(gojo.position.x - pos.x, gojo.position.z - pos.z).length()
 			if (d_sh <= sr + gojo.radius or d_imp < 30.0 + gojo.radius) and absf(gojo.position.y - sc_pos.y) < 28.0:
-				var tdmg: float = 420.0 * (1.15 + 0.35 * dust_k)
+				var tdmg: float = base_fuga * (1.15 + 0.35 * dust_k)
 				if gojo.sd > 0.0 and not gojo.infinity_on():
 					tdmg *= 0.45
 					sd_wear(120.0)
@@ -1917,7 +1923,7 @@ func _fuga_explode(pos: Vector3) -> void:
 		var d:= Vector2(gojo.position.x - pos.x, gojo.position.z - pos.z).length()
 		if d < 30.0 + gojo.radius and absf(gojo.position.y - pos.y) < 12.0:
 			var dir:= Vector3(gojo.position.x - pos.x, 0, gojo.position.z - pos.z).normalized()
-			_hit_player(sukuna, {"dmg": 420.0, "kind": "fuga", "knock": 12.0, "stun": 0.7}, dir)
+			_hit_player(sukuna, {"dmg": base_fuga, "kind": "fuga", "knock": 12.0, "stun": 0.7}, dir)
 	var glow:= fx.spawn(fx.mesh_disc, Transform3D(Basis(), pos + Vector3(0, -0.2, 0)), Color(1, 0.35, 0.05, 0.28), 3.2, "keep", Vector3(24, 1, 24), Vector3.ONE)
 	zones.append({"kind": "fire", "pos": pos, "r": 24.0, "t": 0.0, "life": 3.0, "tick": 0.3, "core": glow})
 func _zones(dt: float) -> void:
