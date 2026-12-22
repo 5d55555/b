@@ -1077,6 +1077,8 @@ func spawn_dismantle(s: Sukuna, ver:= 1, fixed_dir:= Vector3.ZERO) -> void:
 	_proj("dismantle", from, dir * float(sp[1]), float(sp[0]), float(sp[2]), 1.6, 1, vis, {"basis": b, "ver": ver})
 	Sfx.play("slash", -3.0 + ver, 1.15 - 0.08 * ver)
 	stats["dis%d" % ver] = int(stats.get("dis%d" % ver, 0)) + 1
+	if domain == "shrine" and not shrine.is_empty():
+		shrine["dust"] = minf(100.0, float(shrine.get("dust", 0.0)) + 9.0 + 2.0 * float(ver))
 func _dismantle_cuts(a: Vector3, b: Vector3, r: float, ver:= 1) -> void:
 	var dir:= (b - a).normalized() if a.distance_to(b) > 0.001 else Vector3.FORWARD
 	var side:= Vector3(- dir.z, 0, dir.x)
@@ -1152,6 +1154,8 @@ func sukuna_cleave(s: Sukuna) -> void:
 	var n:= arena.slice_line(s.position + Vector3(0, 0, 0), s.forward(), 7.5, 2.2)
 	stats["buildings"] = int(stats.get("buildings", 0)) + n
 	arena.wreck_props_along(s.position, s.position + s.forward() * 7.5, 2.5)
+	if domain == "shrine" and not shrine.is_empty():
+		shrine["dust"] = minf(100.0, float(shrine.get("dust", 0.0)) + 14.0)
 	fx.slash(s.center() + s.forward() * 2.0, s.forward().rotated(Vector3.UP, 1.2), Color(1, 0.85, 0.85, 0.9), 5.0, 0.12, 0.18)
 	fx.slash(s.center() + s.forward() * 2.0, s.forward().rotated(Vector3.UP, -1.0), Color(1, 0.45, 0.45, 0.9), 4.2, 0.10, 0.18, 0.6)
 	fx.sparks(s.center() + s.forward() * 2.0, Color(1, 0.8, 0.8), 1.0)
@@ -1276,7 +1280,7 @@ func _start_shrine(s: Sukuna, power: float) -> void:
 	domain_t = 0.0
 	var d0:= Vector2(gojo.position.x - s.position.x, gojo.position.z - s.position.z).length()
 	var rmax:= 200.0 if power >= 1.0 else 100.0
-	shrine = {"c": s.position, "R": clampf(d0 + 15.0, 30.0, rmax), "rmax": rmax, "power": power, "out": false}
+	shrine = {"c": s.position, "R": clampf(d0 + 15.0, 30.0, rmax), "rmax": rmax, "power": power, "out": false, "dust": 0.0, "sealed": false, "step": 0}
 	arena.set_mode("shrine", s.position, s.flat_dir_to(gojo.position))
 	if not _fx_mine(_shrine_ring, SHRINE_RING_COL):
 		_shrine_ring = fx.spawn(fx.mesh_ring, Transform3D(Basis(), s.position + Vector3(0, 0.3, 0)), SHRINE_RING_COL, 99.0, "keep", Vector3.ONE, Vector3.ONE)
@@ -1287,12 +1291,14 @@ func _tick_shrine(dt: float) -> void:
 	var c: Vector3 = shrine["c"]
 	var d:= Vector2(gojo.position.x - c.x, gojo.position.z - c.z).length()
 	var R: float = shrine["R"]
+	var sealed: bool = bool(shrine.get("sealed", false))
 	if domain == "clash":
 		R = move_toward(R, minf(maxf(22.0, d + 8.0), float(shrine["rmax"])), 25.0 * dt)
-	elif d > R * 0.82:
-		R = minf(float(shrine["rmax"]), R + 42.0 * dt)
-	elif d < R * 0.5:
-		R = maxf(30.0, R - 6.0 * dt)
+	elif not sealed:
+		if d > R * 0.82:
+			R = minf(float(shrine["rmax"]), R + 42.0 * dt)
+		elif d < R * 0.5:
+			R = maxf(30.0, R - 6.0 * dt)
 	shrine["R"] = R
 	if not _fx_mine(_shrine_ring, SHRINE_RING_COL):
 		_shrine_ring = fx.spawn(fx.mesh_ring, Transform3D(Basis(), c + Vector3(0, 0.3, 0)), SHRINE_RING_COL, 99.0, "keep", Vector3.ONE, Vector3.ONE)
@@ -1300,6 +1306,9 @@ func _tick_shrine(dt: float) -> void:
 	var rm: MeshInstance3D = _shrine_ring["mi"]
 	rm.global_position = c + Vector3(0, 0.3, 0)
 	rm.scale = Vector3(R, 1.0, R)
+	(_shrine_ring["mat"] as StandardMaterial3D).albedo_color = Color(1.0, 0.62, 0.18, 0.86) if sealed else SHRINE_RING_COL
+	if sealed and fmod(domain_t, 0.11) < dt:
+		fx.shrine_dust(c, R, maxf(0.35, float(shrine.get("dust", 0.0)) / 100.0), domain_t, true)
 	var inside:= d <= R
 	if not inside and not shrine["out"]:
 		shrine["out"] = true
@@ -1594,15 +1603,18 @@ func _clear_purple_charge() -> void:
 		_purple_fx[k]["life"] = 0.0
 	_purple_fx = {}
 func spawn_fuga(s: Sukuna, point: Vector3) -> void:
+	var in_dom: bool = domain == "shrine" and not shrine.is_empty()
 	var from:= s.rig.hand_l.global_position
 	var dir:= (point + Vector3(0, 0.5, 0) - from).normalized()
 	var b:= Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.96 else Vector3.RIGHT)
-	var vis:= fx.spawn(fx.mesh_arrow, Transform3D(b, from), Color(1.0, 0.72, 0.20, 1.0), 2.0, "keep", Vector3(1.18, 1.18, 1.68), Vector3.ONE)
-	fx.ring(from, Color(1.0, 0.82, 0.36, 0.92), 0.35, 3.2, 0.24, dir)
-	fx.impact_star(from + dir * 0.45, Color(1.0, 0.95, 0.72, 0.95), 1.45, 0.18)
+	var sc:= Vector3(1.36, 1.36, 1.96) if in_dom else Vector3(1.18, 1.18, 1.68)
+	var vis:= fx.spawn(fx.mesh_arrow, Transform3D(b, from), Color(1.0, 0.72, 0.20, 1.0), 2.2, "keep", sc, Vector3.ONE)
+	fx.ring(from, Color(1.0, 0.82, 0.36, 0.92), 0.35, 4.2 if in_dom else 3.2, 0.24, dir)
+	fx.impact_star(from + dir * 0.45, Color(1.0, 0.95, 0.72, 0.95), 1.85 if in_dom else 1.45, 0.18)
+	var spd:= 48.0 if in_dom else 32.0
 	var dist:= from.distance_to(point)
-	_proj("fuga", from, dir * 32.0, 0.6, 210.0, dist / 32.0 + 0.05, 1, vis, {"basis": b, "target": point})
-	Sfx.play("whoosh", 0.0, 0.7)
+	_proj("fuga", from, dir * spd, 0.6, 210.0, dist / spd + 0.05, 1, vis, {"basis": b, "target": point, "dom_fuga": in_dom})
+	Sfx.play("whoosh", 2.0 if in_dom else 0.0, 0.7)
 func spawn_blue(g: Gojo) -> void:
 	if not _fuse_tip:
 		_fuse_tip = true
@@ -1858,6 +1870,40 @@ func _red_explode(pos: Vector3, direct: Fighter, k:= 0.0, pw:= 1.0, move_name:= 
 		gojo.gain(6.0 + 8.0 * k, 1.5)
 func _fuga_explode(pos: Vector3) -> void:
 	pos.y = 0.3
+	if domain == "shrine" and not shrine.is_empty():
+		var sc_pos: Vector3 = shrine["c"]
+		sc_pos.y = 0.3
+		var sr: float = maxf(30.0, float(shrine.get("R", 30.0)))
+		var dust_k: float = clampf(float(shrine.get("dust", 40.0)) / 100.0, 0.25, 1.0)
+		shrine["dust"] = 0.0
+		shrine["sealed"] = false
+		stats["domain_fuga"] = int(stats.get("domain_fuga", 0)) + 1
+		arena.damage_at(sc_pos, sr, 950.0)
+		fx.thermobaric_furnace(sc_pos, pos, sr, dust_k)
+		hud.announce("伏魔御厨子 · 竈「开」", Color(1.0, 0.68, 0.26), 60, 1.6)
+		hud.screen_flash(Color(1.0, 0.92, 0.72, 0.56), 0.35)
+		Sfx.play("fuga_boom", 5.0, 0.88)
+		shake = maxf(shake, 1.35)
+		Settings.buzz(75)
+		if gojo.alive:
+			var d_sh:= Vector2(gojo.position.x - sc_pos.x, gojo.position.z - sc_pos.z).length()
+			var d_imp:= Vector2(gojo.position.x - pos.x, gojo.position.z - pos.z).length()
+			if (d_sh <= sr + gojo.radius or d_imp < 30.0 + gojo.radius) and absf(gojo.position.y - sc_pos.y) < 28.0:
+				var tdmg: float = 420.0 * (1.15 + 0.35 * dust_k)
+				if gojo.sd > 0.0 and not gojo.infinity_on():
+					tdmg *= 0.45
+					sd_wear(120.0)
+					fx.ring(gojo.center(), Color(0.82, 0.94, 1.0, 0.95), 0.5, 4.2, 0.35)
+					hud.subtitle("简易领域拼死抵消了部分温压爆轰，结界碎裂！", 2.2, Color(0.88, 0.94, 1.0))
+					stats["sd_thermo_block"] = int(stats.get("sd_thermo_block", 0)) + 1
+				var push_from: Vector3 = sc_pos if d_sh >= 1.0 else pos
+				var dir_t:= Vector3(gojo.position.x - push_from.x, 0, gojo.position.z - push_from.z)
+				dir_t = dir_t.normalized() if dir_t.length_squared() > 0.01 else sukuna.forward()
+				_hit_player(sukuna, {"dmg": tdmg, "kind": "fuga", "knock": 18.0, "stun": 0.95, "thermobaric": true}, dir_t)
+		var fire_r: float = sr * 0.92
+		var glow_t:= fx.spawn(fx.mesh_disc, Transform3D(Basis(), sc_pos + Vector3(0, -0.2, 0)), Color(1, 0.38, 0.06, 0.32), 4.4, "keep", Vector3(fire_r, 1, fire_r), Vector3.ONE)
+		zones.append({"kind": "fire", "pos": sc_pos, "r": fire_r, "t": 0.0, "life": 4.2, "tick": 0.35, "core": glow_t})
+		return
 	arena.damage_at(pos, 30.0, 700.0)
 	fx.furnace(pos,30.0)
 	fx.burst(pos, Color(1, 0.5, 0.1, 0.9), 1.0, 6.0, 0.6)
@@ -1873,7 +1919,7 @@ func _fuga_explode(pos: Vector3) -> void:
 			var dir:= Vector3(gojo.position.x - pos.x, 0, gojo.position.z - pos.z).normalized()
 			_hit_player(sukuna, {"dmg": 420.0, "kind": "fuga", "knock": 12.0, "stun": 0.7}, dir)
 	var glow:= fx.spawn(fx.mesh_disc, Transform3D(Basis(), pos + Vector3(0, -0.2, 0)), Color(1, 0.35, 0.05, 0.28), 3.2, "keep", Vector3(24, 1, 24), Vector3.ONE)
-	zones.append({"kind": "fire", "pos": pos, "t": 0.0, "life": 3.0, "tick": 0.3, "core": glow})
+	zones.append({"kind": "fire", "pos": pos, "r": 24.0, "t": 0.0, "life": 3.0, "tick": 0.3, "core": glow})
 func _zones(dt: float) -> void:
 	var keep: Array[Dictionary] = []
 	for z in zones:
@@ -1921,13 +1967,14 @@ func _zones(dt: float) -> void:
 				if z["held"]:
 					_red_max(z, dt)
 			"fire":
+				var fr: float = float(z.get("r", 24.0))
 				if fmod(t, 0.12 / deco) < dt:
-					var o:= Vector3(rng.randf_range(1,23),0.3,0).rotated(Vector3.UP,rng.randf_range(0,TAU))
+					var o:= Vector3(rng.randf_range(1.0, maxf(2.0, fr - 1.0)), 0.3, 0).rotated(Vector3.UP, rng.randf_range(0, TAU))
 					fx.burst(pos + o, Color(1, rng.randf_range(0.3, 0.6), 0.05, 0.7), 0.2, 1.0, 0.4)
 				z["tick"] -= dt
 				if z["tick"] <= 0.0:
 					z["tick"] = 0.4
-					if gojo.alive and gojo.position.y < 2.0 and Vector2(gojo.position.x - pos.x, gojo.position.z - pos.z).length() < 24.0:
+					if gojo.alive and gojo.position.y < 2.0 and Vector2(gojo.position.x - pos.x, gojo.position.z - pos.z).length() < fr:
 						_hit_player(sukuna, {"dmg": 20.0, "kind": "fuga", "knock": 0.0, "stun": 0.0, "dot": true}, Vector3.ZERO)
 		if t < z["life"]:
 			keep.append(z)
@@ -2207,21 +2254,43 @@ func _domain(dt: float, inp:= {}) -> void:
 				_end_domain()
 		"shrine":
 			domain_t += dt
-			if fmod(domain_t, 0.22) < dt and gojo.alive and in_shrine(gojo.position):
-				var c:= gojo.center()
-				for i in 2:
-					var o:= Vector3(rng.randf_range(-1.5, 1.5), rng.randf_range(-0.8, 1.2), rng.randf_range(-1.5, 1.5))
-					fx.slash(c + o, Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.6, 0.6), rng.randf_range(-1, 1)), Color(1, 0.85, 0.85, 0.95), 3.2, 0.12, 0.16)
-				for i in 3:
-					var far:= Vector3(c.x + rng.randf_range(-30, 30), rng.randf_range(0.5, 12), c.z + rng.randf_range(-30, 30))
-					fx.slash(far, Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)), Color(1, 0.7, 0.7, 0.7), 8.0, 0.2, 0.2)
-				Sfx.play("shrine", -2.0, 1.0, 0.1)
-				if gojo.sd > 0.0:
-					sd_wear(4.0)
-					fx.sparks(c, Color(0.8, 0.9, 1.0), 0.8)
-					stats["sure_hit_negated"] = int(stats.get("sure_hit_negated", 0)) + 1
-				else:
-					_hit_player(sukuna, {"dmg": 10.0 * float(shrine.get("power", 1.0)), "kind": "shrine", "knock": 0.0, "stun": 0.0}, Vector3.ZERO)
+			var drawing_fuga: bool = sukuna.alive and sukuna.action == "fuga"
+			if drawing_fuga:
+				if not shrine.is_empty() and not bool(shrine.get("sealed", false)):
+					shrine["sealed"] = true
+					hud.announce("御厨子斩击骤停 · 结界密闭粉尘", Color(1.0, 0.64, 0.22), 46, 1.35)
+					hud.subtitle("宿傩：竈 ·「开」—— 领域粉尘化作温压炸药！", 1.85, Color(1.0, 0.76, 0.38))
+			else:
+				if not shrine.is_empty():
+					shrine["sealed"] = false
+				if fmod(domain_t, 0.22) < dt:
+					if not shrine.is_empty():
+						var c_sh: Vector3 = shrine["c"]
+						var r_sh: float = float(shrine.get("R", 30.0))
+						var step_i: int = int(shrine.get("step", 0)) + 1
+						shrine["step"] = step_i
+						var crushed:= 0
+						if step_i % 3 == 0:
+							var ang:= rng.randf_range(0.0, TAU)
+							var rr:= rng.randf_range(3.0, r_sh * 0.78)
+							crushed = arena.damage_at(c_sh + Vector3(cos(ang) * rr, 0.4, sin(ang) * rr), 9.0, 460.0)
+						shrine["dust"] = clampf(float(shrine.get("dust", 0.0)) + 8.5 * float(shrine.get("power", 1.0)) + 6.0 * float(mini(crushed, 2)) + (3.5 if in_shrine(gojo.position) else 0.0), 0.0, 100.0)
+						fx.shrine_dust(c_sh, r_sh, float(shrine["dust"]) / 100.0, domain_t, false)
+					if gojo.alive and in_shrine(gojo.position):
+						var c:= gojo.center()
+						for i in 2:
+							var o:= Vector3(rng.randf_range(-1.5, 1.5), rng.randf_range(-0.8, 1.2), rng.randf_range(-1.5, 1.5))
+							fx.slash(c + o, Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.6, 0.6), rng.randf_range(-1, 1)), Color(1, 0.85, 0.85, 0.95), 3.2, 0.12, 0.16)
+						for i in 3:
+							var far:= Vector3(c.x + rng.randf_range(-30, 30), rng.randf_range(0.5, 12), c.z + rng.randf_range(-30, 30))
+							fx.slash(far, Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)), Color(1, 0.7, 0.7, 0.7), 8.0, 0.2, 0.2)
+						Sfx.play("shrine", -2.0, 1.0, 0.1)
+						if gojo.sd > 0.0:
+							sd_wear(4.0)
+							fx.sparks(c, Color(0.8, 0.9, 1.0), 0.8)
+							stats["sure_hit_negated"] = int(stats.get("sure_hit_negated", 0)) + 1
+						else:
+							_hit_player(sukuna, {"dmg": 10.0 * float(shrine.get("power", 1.0)), "kind": "shrine", "knock": 0.0, "stun": 0.0}, Vector3.ZERO)
 
 func _end_domain() -> void:
 	var was:= domain
@@ -2232,6 +2301,7 @@ func _end_domain() -> void:
 		was = "shrine"
 	shrine = {}
 	if was == "pshrine":
+		roster.clear_pshrine_ring()
 		roster.ps = {}
 	if _fx_mine(_shrine_ring, SHRINE_RING_COL):
 		_shrine_ring["life"] = 0.0

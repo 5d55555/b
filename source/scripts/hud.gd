@@ -758,7 +758,12 @@ func update_battle(b: Node, dt: float) -> void:
 	if sk.brain>0:
 		_phase_lbl.text = "脑伤 %.1fs" % sk.brain
 	elif b.domain in ["shrine","clash"]:
-		_phase_lbl.text = "御厨子 · 咒力 %d" % ceili(sk.ce)
+		if b.domain == "shrine" and bool(b.shrine.get("sealed", false)):
+			_phase_lbl.text = "御厨子 · 结界密闭粉尘！"
+		elif b.domain == "shrine" and float(b.shrine.get("dust", 0.0)) >= 1.0:
+			_phase_lbl.text = "御厨子 · 咒力 %d · 粉尘 %d%%" % [ceili(sk.ce), roundi(float(b.shrine.get("dust", 0.0)))]
+		else:
+			_phase_lbl.text = "御厨子 · 咒力 %d" % ceili(sk.ce)
 	var strip:= PackedStringArray()
 	if b.director:
 		var ctl=b.referee if b.referee and not b.vow_request.is_empty() else (b.talker if b.talker and b.talker.busy else b.director)

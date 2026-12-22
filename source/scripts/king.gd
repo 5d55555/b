@@ -166,6 +166,12 @@ func snapshot() -> Dictionary:
 	y["心境"] = b.mind()
 	y["贴近嘲讽冷却"] = snappedf(b.taunt_cd,0.1)
 	y["当前指令"] = b.tactic
+	if b.domain == "shrine" and not b.shrine.is_empty():
+		y["御厨子粉尘"] = roundi(float(b.shrine.get("dust", 0.0)))
+		y["领域半径"] = roundi(float(b.shrine.get("R", 30.0)))
+	elif b.domain == "pshrine" and not b.roster.ps.is_empty():
+		x["御厨子粉尘"] = roundi(float(b.roster.ps.get("dust", 0.0)))
+		x["领域半径"] = roundi(float(b.roster.ps.get("R", 30.0)))
 	var w:= {"状态":"尚未召唤"}
 	if g.action=="vow_chant":
 		x["正在咏唱的技能"] = str(Kits.BTN[g.kit][g.vow_key][0])

@@ -13,6 +13,7 @@ var shots: Array[Dictionary] = []
 var rika: Rika
 var allies: Array[Rika] = []
 var ps:= {}
+var _ps_ring:= {}
 var fires: Array[Dictionary] = []
 var slow_t:= 0.0
 var charge:= {}
@@ -31,11 +32,16 @@ var copy_i:= 0
 func setup(battle: Node, player: Gojo) -> void:
 	b = battle
 	g = player
+func clear_pshrine_ring() -> void:
+	if not _ps_ring.is_empty() and _ps_ring.get("active", false) and _ps_ring.get("anim", "") == "keep":
+		_ps_ring["life"] = 0.0
+	_ps_ring = {}
 func clear() -> void:
 	for s in shots:
 		_kill_vis(s)
 	shots.clear()
 	_delayed.clear()
+	clear_pshrine_ring()
 func court_active() -> bool:
 	return not court.is_empty() and b.domain == "court"
 func hidden() -> bool:
@@ -830,6 +836,7 @@ func domain_end() -> void:
 	b.domain_t = 0.0
 	kd = {}
 	court = {}
+	clear_pshrine_ring()
 	ps = {}
 	b.arena.set_mode("normal")
 	b.hud.screen_flash(Color(1, 1, 1, 0.4), 0.25)
@@ -1076,7 +1083,11 @@ func status() -> Array:
 			return ["假拍成功率 %d%%" % int(100.0 * maxf(0.25, 0.95 - 0.2 * float(g.feints))), Color(1, 0.85, 0.6)]
 		"sukuna_yuji", "sukuna_megumi", "sukuna_true":
 			if b.domain == "pshrine" and not ps.is_empty():
-				return ["御厨子 · 咒力 %d · %d米" % [ceili(g.ce), int(ps["R"])], Color(1, 0.45, 0.45)]
+				if bool(ps.get("sealed", false)):
+					return ["御厨子 · 结界密闭粉尘 · 竈「开」！", Color(1.0, 0.72, 0.28)]
+				var dk:= roundi(float(ps.get("dust", 0.0)))
+				var dtxt:= "粉尘满贯 · 可引爆「开」" if dk >= 95 and g.has_slot("purple") else "粉尘 %d%%" % dk
+				return ["御厨子 · 咒力 %d · %d米 · %s" % [ceili(g.ce), int(ps["R"]), dtxt], Color(1.0, 0.68, 0.30) if dk >= 75 else Color(1, 0.45, 0.45)]
 			var mh:= ally_of("maho")
 			if mh != null:
 				return ["魔虚罗 %.0f 秒" % mh.life, Color(1, 0.9, 0.6)]
@@ -1125,11 +1136,15 @@ func player_dismantle(_g: Gojo) -> void:
 		_shot("pdis", from, d * 110.0, 0.7+lv*0.16, (50.0 + 30.0 * _power())*Battle.chant_pow(lv), 1.4, {"lv":lv,"vis": vis, "basis": bas})
 	Sfx.play("slash", 0.0, 1.05)
 	b.stats["p_dis"] = int(b.stats.get("p_dis", 0)) + 1
+	if b.domain == "pshrine" and not ps.is_empty():
+		ps["dust"] = minf(100.0, float(ps.get("dust", 0.0)) + 12.0 * float(n))
 func player_cleave(_g: Gojo) -> void:
 	var f:= g.forward()
 	var n: int = b.arena.slice_line(g.position, f, 7.5, 2.2)
 	b.stats["buildings"] = int(b.stats.get("buildings", 0)) + n
 	b.arena.wreck_props_along(g.position, g.position + f * 7.5, 2.5)
+	if b.domain == "pshrine" and not ps.is_empty():
+		ps["dust"] = minf(100.0, float(ps.get("dust", 0.0)) + 16.0)
 	b.fx.slash(g.center() + f * 2.0, f.rotated(Vector3.UP, 1.2), Color(1, 0.85, 0.85, 0.9), 5.0, 0.12, 0.18)
 	Sfx.play("cleave", 2.0)
 	var hits:= 2 if g.kit == "sukuna_true" else 1
@@ -1141,14 +1156,21 @@ func player_cleave(_g: Gojo) -> void:
 			deal(e, 50.0 + e.max_hp * 0.02 * _power(), "red", f * 6.0, 0.5, -1.0, Vector3.INF, "捌")
 		b.fx.slash(e.center(), f.rotated(Vector3.UP, 1.4), Color(1, 0.3, 0.3, 0.95), 3.0, 0.12, 0.2)
 func fuga_charge_fx(_g: Gojo, t: float) -> void:
-	var big:= g.kit == "sukuna_true"
+	var in_dom: bool = b.domain == "pshrine" and not ps.is_empty()
+	var big: bool = g.kit == "sukuna_true" or in_dom
 	var prog:= clampf(t / 0.7, 0.0, 1.0)
 	if fmod(t, 0.028) < 0.020 and g.rig != null and g.rig.hand_l != null and g.rig.hand_r != null:
 		b.fx.fuga_bow(g.rig.hand_l.global_position, g.rig.hand_r.global_position, g.aim_dir(), prog, t, big)
 	if g.at(0.0, "fuga_say"):
-		b.hud.subtitle("宿傩：灶·「开」", 1.05, Color(1, 0.62, 0.28))
+		if in_dom:
+			ps["sealed"] = true
+			b.hud.announce("结界密闭粉尘 · 竈「开」", Color(1.0, 0.68, 0.26), 50, 1.15)
+			b.hud.subtitle("宿傩：竈 ·「开」—— 引爆御厨子粉尘！", 1.25, Color(1.0, 0.76, 0.36))
+		else:
+			b.hud.subtitle("宿傩：灶·「开」", 1.05, Color(1, 0.62, 0.28))
 		Sfx.play("fuga_charge", 0.0)
 func player_fuga(_g: Gojo) -> void:
+	var in_dom: bool = b.domain == "pshrine" and not ps.is_empty()
 	var big:= g.kit == "sukuna_true"
 	var target: Vector3 = b._aim_point(g, 70.0, 0.4)
 	if g.aim_target != null and g.aim_target.alive and g.dist_to(g.aim_target) < 70.0:
@@ -1156,17 +1178,48 @@ func player_fuga(_g: Gojo) -> void:
 	var from:= g.eye() + g.aim_dir() * 1.2 - Vector3(0, 0.2, 0)
 	var dir:= (target - from).normalized()
 	var bas:= Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.96 else Vector3.RIGHT)
-	var sc:= Vector3(1.22, 1.22, 1.72) if big else Vector3(1.12, 1.12, 1.58)
+	var sc:= Vector3(1.36, 1.36, 1.94) if in_dom else (Vector3(1.22, 1.22, 1.72) if big else Vector3(1.12, 1.12, 1.58))
 	var vis: Dictionary = b.fx.spawn(b.fx.mesh_arrow, Transform3D(bas, from), Color(1.0, 0.72, 0.20, 1.0), 3.0, "keep", sc, Vector3.ONE)
-	b.fx.ring(from, Color(1.0, 0.84, 0.38, 0.92), 0.32, 3.0, 0.22, dir)
-	b.fx.impact_star(from + dir * 0.4, Color(1.0, 0.95, 0.74, 0.95), 1.35, 0.16)
-	_shot("pfuga", from, dir * 40.0, 0.6, 0.0, from.distance_to(target) / 40.0 + 0.05, {"vis": vis, "basis": bas, "target": target})
-	Sfx.play("whoosh", 2.0, 0.7)
+	b.fx.ring(from, Color(1.0, 0.84, 0.38, 0.92), 0.32, 4.0 if in_dom else 3.0, 0.22, dir)
+	b.fx.impact_star(from + dir * 0.4, Color(1.0, 0.95, 0.74, 0.95), 1.75 if in_dom else 1.35, 0.16)
+	var spd:= 58.0 if in_dom else 40.0
+	_shot("pfuga", from, dir * spd, 0.6, 0.0, from.distance_to(target) / spd + 0.05, {"vis": vis, "basis": bas, "target": target, "dom_fuga": in_dom})
+	Sfx.play("whoosh", 3.0 if in_dom else 2.0, 0.7)
 	b.stats["p_fuga"] = int(b.stats.get("p_fuga", 0)) + 1
 func _fuga_burst(pos: Vector3) -> void:
 	var big:= g.kit == "sukuna_true"
 	var r:= 38.0 if big else 32.0
 	pos.y = maxf(0.3, pos.y)
+	if b.domain == "pshrine" and not ps.is_empty():
+		var sc_pos: Vector3 = ps["c"]
+		var sr: float = maxf(r, float(ps.get("R", 50.0)))
+		var dust_k: float = clampf(float(ps.get("dust", 40.0)) / 100.0, 0.25, 1.0)
+		ps["dust"] = 0.0
+		ps["sealed"] = false
+		b.stats["p_domain_fuga"] = int(b.stats.get("p_domain_fuga", 0)) + 1
+		var c_floor:= Vector3(sc_pos.x, 0.3, sc_pos.z)
+		b.arena.damage_at(c_floor, sr, 950.0)
+		b.fx.thermobaric_furnace(c_floor, pos, sr, dust_k)
+		b.hud.announce("伏魔御厨子 · 竈「开」", Color(1.0, 0.70, 0.28), 64, 1.5)
+		b.hud.screen_flash(Color(1.0, 0.92, 0.72, 0.56), 0.34)
+		Sfx.play("fuga_boom", 5.0, 0.88)
+		b.shake = maxf(b.shake, 1.35)
+		Settings.buzz(75)
+		var base_dmg: float = (980.0 if big else 740.0) * (1.18 + 0.37 * dust_k)
+		for e: Fighter in b.enemies:
+			if not e.alive or not e.is_vulnerable():
+				continue
+			var d_sh:= Vector2(e.position.x - sc_pos.x, e.position.z - sc_pos.z).length()
+			var d_imp:= e.center().distance_to(pos)
+			if (d_sh <= sr + e.radius or d_imp < r + e.radius) and e.position.y < 28.0:
+				var p_from: Vector3 = c_floor if d_sh >= 1.0 else pos
+				var k_dir:= Vector3(e.position.x - p_from.x, 0.0, e.position.z - p_from.z)
+				k_dir = k_dir.normalized() if k_dir.length_squared() > 0.01 else g.forward()
+				deal(e, base_dmg, "purple", k_dir * 18.0 + Vector3(0, 7.5, 0), 1.1, -1.0, Vector3.INF, "竈「开」", "开")
+		var fire_r: float = sr * 0.92
+		var glow_t: Dictionary = b.fx.spawn(b.fx.mesh_disc, Transform3D(Basis(), Vector3(sc_pos.x, 0.05, sc_pos.z)), Color(1, 0.38, 0.06, 0.34), 4.4, "keep", Vector3(fire_r, 1, fire_r), Vector3.ONE)
+		fires.append({"pos": Vector3(sc_pos.x, 0.0, sc_pos.z), "r": fire_r, "t": 0.0, "life": 4.2, "tick": 0.3, "vis": glow_t})
+		return
 	b.arena.damage_at(pos, r, 700.0)
 	b.fx.furnace(pos,r)
 	b.fx.burst(pos, Color(1, 0.5, 0.1, 0.55), 1.0, r*0.6, 0.6)
@@ -1410,10 +1463,13 @@ func berserk(_g: Gojo) -> void:
 func _pshrine_open() -> void:
 	var c:= Vector3(g.position.x, 0.0, g.position.z)
 	var face: Vector3 = g.flat_dir_to(b.sukuna.position) if b.sukuna.alive else g.forward()
-	ps = {"c": c, "R": 30.0 + 20.0 * _power(), "power": _power(), "t": 0.0, "tick": 0.0}
+	var pr:= 30.0 + 20.0 * _power()
+	ps = {"c": c, "R": pr, "power": _power(), "t": 0.0, "tick": 0.0, "dust": 0.0, "sealed": false, "step": 0}
 	b.domain = "pshrine"
 	b.domain_t = 0.0
 	b.arena.set_mode("shrine", c - face * 4.0, face)
+	clear_pshrine_ring()
+	_ps_ring = b.fx.spawn(b.fx.mesh_ring, Transform3D(Basis(), c + Vector3(0, 0.3, 0)), Battle.SHRINE_RING_COL, 99.0, "keep", Vector3(pr, 1.0, pr), Vector3(pr, 1.0, pr))
 	b.hud.announce("领域展开「伏魔御厨子」", Color(1, 0.3, 0.3), 66, 1.6)
 	b.hud.screen_flash(Color(0.6, 0.0, 0.0, 0.5), 0.3)
 	Sfx.play("domain", 4.0, 0.85)
@@ -1422,17 +1478,41 @@ func _pshrine_open() -> void:
 func _pshrine_tick(dt: float) -> void:
 	ps["t"] = float(ps["t"]) + dt
 	b.domain_t = ps["t"]
-	ps["tick"] = float(ps["tick"]) - dt
-	if float(ps["tick"]) <= 0.0:
-		ps["tick"] = 0.22
-		var c: Vector3 = ps["c"]
-		for e: Fighter in b.enemies:
-			if e.alive and Vector2(e.position.x - c.x, e.position.z - c.z).length() <= float(ps["R"]):
-				_dot(e, 9.0 * float(ps["power"]), "domain", "伏魔御厨子")
-				var ec:= e.center()
-				for i in 2:
-					b.fx.slash(ec + Vector3(randf_range(-1, 1), randf_range(-0.6, 1.0), randf_range(-1, 1)), Vector3(randf_range(-1, 1), randf_range(-0.6, 0.6), randf_range(-1, 1)), Color(1, 0.85, 0.85, 0.95), 3.0, 0.12, 0.16)
-		Sfx.play("shrine", -4.0, 1.0, 0.1)
+	var c: Vector3 = ps["c"]
+	var pr: float = float(ps["R"])
+	var drawing_fuga: bool = g.action == "sfuga"
+	ps["sealed"] = drawing_fuga
+	if not _ps_ring.is_empty() and _ps_ring.get("active", false) and _ps_ring.get("anim", "") == "keep":
+		_ps_ring["t"] = 0.0
+		var rm: MeshInstance3D = _ps_ring["mi"]
+		rm.global_position = c + Vector3(0, 0.3, 0)
+		rm.scale = Vector3(pr, 1.0, pr)
+		(_ps_ring["mat"] as StandardMaterial3D).albedo_color = Color(1.0, 0.64, 0.20, 0.88) if drawing_fuga else Battle.SHRINE_RING_COL
+	if drawing_fuga:
+		if fmod(float(ps["t"]), 0.11) < dt:
+			b.fx.shrine_dust(c, pr, maxf(0.35, float(ps.get("dust", 0.0)) / 100.0), float(ps["t"]), true)
+	else:
+		ps["tick"] = float(ps["tick"]) - dt
+		if float(ps["tick"]) <= 0.0:
+			ps["tick"] = 0.22
+			var step_i: int = int(ps.get("step", 0)) + 1
+			ps["step"] = step_i
+			var crushed:= 0
+			if step_i % 3 == 0:
+				var ang:= randf_range(0.0, TAU)
+				var rr:= randf_range(3.0, pr * 0.78)
+				crushed = b.arena.damage_at(c + Vector3(cos(ang) * rr, 0.4, sin(ang) * rr), 9.0, 460.0)
+			var hit_any:= false
+			for e: Fighter in b.enemies:
+				if e.alive and Vector2(e.position.x - c.x, e.position.z - c.z).length() <= pr:
+					hit_any = true
+					_dot(e, 9.0 * float(ps["power"]), "domain", "伏魔御厨子")
+					var ec:= e.center()
+					for i in 2:
+						b.fx.slash(ec + Vector3(randf_range(-1, 1), randf_range(-0.6, 1.0), randf_range(-1, 1)), Vector3(randf_range(-1, 1), randf_range(-0.6, 0.6), randf_range(-1, 1)), Color(1, 0.85, 0.85, 0.95), 3.0, 0.12, 0.16)
+			ps["dust"] = clampf(float(ps.get("dust", 0.0)) + 9.0 * float(ps["power"]) + 6.0 * float(mini(crushed, 2)) + (3.5 if hit_any else 0.0), 0.0, 100.0)
+			b.fx.shrine_dust(c, pr, float(ps["dust"]) / 100.0, float(ps["t"]), false)
+			Sfx.play("shrine", -4.0, 1.0, 0.1)
 	g.spend(6.5*dt)
 	if g.ce<=0:
 		domain_end()
@@ -1452,6 +1532,7 @@ func open_clash(ai_power: float, player_was_first: bool) -> void:
 	elif mine < ai_power - 0.01:
 		b.hud.subtitle("十五根手指的伏魔御厨子，压不过他的", 2.0, Color(1, 0.6, 0.6))
 		if player_was_first:
+			clear_pshrine_ring()
 			ps = {}
 			b.domain = ""
 			b.arena.set_mode("normal")
@@ -1461,6 +1542,7 @@ func open_clash(ai_power: float, player_was_first: bool) -> void:
 	else:
 		b.hud.subtitle("同样的领域相互抵消，两边一起崩溃", 2.0, Color(1, 0.75, 0.75))
 		if player_was_first:
+			clear_pshrine_ring()
 			ps = {}
 			b.domain = ""
 			b.arena.set_mode("normal")

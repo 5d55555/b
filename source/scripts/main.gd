@@ -8172,7 +8172,7 @@ exit 1
 	var font: Font = ThemeDB.fallback_font
 	if font == null and ResourceLoader.exists("res://assets/fonts/game.fontdata"):
 		font = load("res://assets/fonts/game.fontdata") as Font
-	var sample:= "软件内置无需脚本设备码登录浏览器登录刷新状态退出登录一次性代码登录链接打开登录页复制代码取消登录最近请求记录登录失效鉴权拒绝模型不可用频率限制请求超时"
+	var sample:= "软件内置无需脚本设备码登录浏览器登录刷新状态退出登录一次性代码登录链接打开登录页复制代码取消登录最近请求记录登录失效鉴权拒绝模型不可用频率限制请求超时御厨子斩击骤停结界密闭粉尘竈开温压炸药爆轰满贯碎裂"
 	var miss:= 0
 	if font:
 		for idx in sample.length():
@@ -8276,6 +8276,80 @@ func _test_motion202() -> void:
 	ck.call("fuga 1st-person flame arrow & bow visible + single-surface fx meshes",
 		battle.vm._fuga_arrow != null and battle.vm._fuga_arrow.visible and battle.vm._fuga_bow != null and battle.vm._fuga_bow.visible
 		and battle.fx.mesh_arrow.get_surface_count() == 1 and battle.fx.mesh_fuga_bow.get_surface_count() == 1)
+	# Verify JJK Ch. 258-259 Domain Kamino (伏魔御厨子 · 竈「开」): dust accumulation, slash-stop barrier seal, full-Shrine thermobaric detonation & Simple Domain counterplay
+	await _v12_fresh("sukuna_true")
+	var pg: Gojo = battle.gojo
+	var es: Sukuna = battle.sukuna
+	pg.position = Vector3.ZERO
+	es.position = Vector3(48.0, 0.0, 0.0)
+	pg.hp = pg.max_hp
+	es.hp = es.max_hp
+	battle.roster._fuga_burst(Vector3.ZERO)
+	var out_no_dom: bool = es.hp == es.max_hp
+	pg.ce = pg.max_ce
+	battle.roster._pshrine_open()
+	for i in 120:
+		battle.roster._pshrine_tick(1.0 / 60.0)
+	var p_dust: float = float(battle.roster.ps.get("dust", 0.0))
+	es.hp = es.max_hp
+	es.invuln = 0.0
+	pg.start_action("sfuga")
+	var hp_before_seal:= es.hp
+	for i in 24:
+		battle.roster._pshrine_tick(1.0 / 60.0)
+	var p_sealed_pauses_slashes: bool = bool(battle.roster.ps.get("sealed", false)) and es.hp == hp_before_seal
+	battle.roster.ps["dust"] = 100.0
+	battle.roster._fuga_burst(Vector3.ZERO)
+	var p_thermo_dmg: float = es.max_hp - es.hp
+	ck.call("player pshrine dust + slash-stop seal + 48m full-domain thermobaric detonation",
+		out_no_dom and p_dust > 25.0 and p_sealed_pauses_slashes and p_thermo_dmg > 2400.0 and float(battle.roster.ps.get("dust", 1.0)) == 0.0)
+	var m_dom:= await _test_maho("sukuna_true")
+	battle.roster._pshrine_open()
+	battle.roster.ps["dust"] = 100.0
+	m_dom.position = battle.gojo.position + Vector3(46.0, 0.0, 0.0)
+	m_dom.hp = 500.0
+	m_dom.invuln = 0.0
+	battle.roster._fuga_burst(battle.gojo.position)
+	_v12_run({}, 1)
+	ck.call("domain Kamino lethal tag 竈「开」 shares 开 adaptation phenomenon",
+		not m_dom.alive and battle.maho_finish == "竈「开」" and m_dom.adapt.has("开"))
+	await _v12_fresh("yuji")
+	var yg: Gojo = battle.gojo
+	var bsk: Sukuna = battle.sukuna
+	bsk.position = Vector3.ZERO
+	yg.position = Vector3(35.0, 0.0, 0.0)
+	bsk.ce = 150.0
+	battle._start_shrine(bsk, 1.0)
+	yg.invuln = 60.0
+	_v12_run({}, 90)
+	var e_dust: float = float(battle.shrine.get("dust", 0.0))
+	yg.invuln = 0.0
+	yg.hp = yg.max_hp
+	bsk.start_action("fuga")
+	battle._domain(0.25)
+	var e_sealed_pauses_slashes: bool = bool(battle.shrine.get("sealed", false)) and yg.hp == yg.max_hp
+	bsk.end_action()
+	yg.position = Vector3(42.0, 0.0, 0.0)
+	yg.hp = yg.max_hp
+	battle.shrine["dust"] = 100.0
+	battle._fuga_explode(Vector3.ZERO)
+	var raw_thermo_hit: float = yg.max_hp - yg.hp
+	yg.hp = yg.max_hp
+	yg.invuln = 0.0
+	yg.sd = 100.0
+	battle.on_simple_domain(true)
+	battle.shrine["dust"] = 100.0
+	battle._fuga_explode(Vector3.ZERO)
+	var sd_thermo_hit: float = yg.max_hp - yg.hp
+	var sd_broken: bool = yg.sd <= 0.0
+	yg.position = Vector3(58.0, 0.0, 0.0)
+	yg.hp = yg.max_hp
+	yg.invuln = 0.0
+	battle.shrine["dust"] = 100.0
+	battle._fuga_explode(Vector3.ZERO)
+	var escaped_ok: bool = yg.hp == yg.max_hp
+	ck.call("enemy shrine dust + seal + 42m thermobaric hit + Simple Domain shield + escape",
+		e_dust > 25.0 and e_sealed_pauses_slashes and raw_thermo_hit > 350.0 and sd_thermo_hit > 0.0 and sd_thermo_hit < raw_thermo_hit * 0.52 and sd_broken and escaped_ok)
 	await _v12_fresh("yuji")
 	var player:Gojo=battle.gojo
 	player.position.y=1.2

@@ -675,6 +675,71 @@ func furnace(pos: Vector3, radius: float) -> void:
 		if i % 3 == 0:
 			sparks(base + Vector3.UP, Color("ffd27c"), 1.85)
 
+func shrine_dust(center: Vector3, radius: float, dust_k: float, t: float, igniting:= false) -> void:
+	var k:= clampf(dust_k, 0.0, 1.0)
+	var foot:= Vector3(center.x, 0.16, center.z)
+	if igniting:
+		# Temporarily sealed barrier trapping glowing explosive cursed dust across the Domain
+		ring(foot + Vector3(0, 0.14, 0), Color(1.0, 0.66, 0.20, 0.80), radius * 0.99, radius * 1.01, 0.16)
+		var n_ign:= maxi(4, int(8.0 * amount_mult))
+		for i in n_ign:
+			var ang:= t * 2.1 + i * TAU / float(n_ign)
+			var rr:= radius * (0.24 + 0.68 * absf(sin(i * 3.7 + t * 0.9)))
+			var p:= foot + Vector3(cos(ang) * rr, 0.6 + 2.8 * absf(cos(i * 2.3 + t)), sin(ang) * rr)
+			var pull_to:= p.lerp(foot + Vector3(0, 1.8, 0), 0.24)
+			bolt(p, pull_to, Color(1.0, 0.72, 0.24, 0.78), 0.13, 0.62)
+			flash(p, Color(1.0, 0.84, 0.38, 0.82), 0.32 + 0.22 * k, 0.13)
+		return
+	if k <= 0.04:
+		return
+	var n_motes:= maxi(3, int((4.0 + 6.0 * k) * amount_mult))
+	var ember_col:= Color(0.66, 0.56, 0.48, 0.40).lerp(Color(1.0, 0.58, 0.16, 0.82), k)
+	for i in n_motes:
+		var ang:= t * 0.85 + i * TAU / float(n_motes) + sin(i * 4.1) * 0.5
+		var rr:= radius * (0.18 + 0.72 * fposmod(i * 0.37 + t * 0.11, 1.0))
+		var h:= 0.35 + (1.8 + 2.6 * k) * absf(sin(t * 1.7 + i * 2.9))
+		var p:= foot + Vector3(cos(ang) * rr, h, sin(ang) * rr)
+		flash(p, ember_col, 0.22 + 0.24 * k, 0.24)
+	if k >= 0.45:
+		spawn(whirl, Transform3D(Basis(Vector3.UP, t * 1.6), foot + Vector3(0, 0.35, 0)), Color(1.0, 0.50, 0.14, 0.24 * k), 0.28, "coil", Vector3(radius * 0.45, 0.5, radius * 0.45), Vector3(radius * 0.92, 1.8, radius * 0.92))
+	if k >= 0.70 and int(t * 10.0) % 3 == 0:
+		var sa:= t * 3.3
+		sparks(foot + Vector3(cos(sa) * radius * 0.42, 1.1, sin(sa) * radius * 0.42), Color("ff9e3d"), 1.0 + 0.6 * k)
+
+func thermobaric_furnace(center: Vector3, impact: Vector3, radius: float, dust_k:= 1.0) -> void:
+	var k:= clampf(dust_k, 0.25, 1.0)
+	var foot:= Vector3(center.x, 0.18, center.z)
+	var imp:= Vector3(impact.x, maxf(0.3, impact.y), impact.z)
+	# 1. Core Furnace eruption + chain bridge if arrow struck away from Shrine center
+	furnace(center, radius)
+	if imp.distance_to(foot) > 4.0:
+		impact_star(imp + Vector3(0, 0.8, 0), Color(1.0, 0.97, 0.80, 1.0), 4.5, 0.36)
+		bolt(imp + Vector3(0, 1.0, 0), foot + Vector3(0, 1.6, 0), Color(1.0, 0.88, 0.48, 0.96), 0.38, 3.2)
+	# 2. Vacuum decompression pull -> triple supersonic overpressure Mach rings across entire Domain
+	ring(foot + Vector3(0, 0.55, 0), Color(1.0, 0.96, 0.84, 0.92), radius * 0.96, radius * 0.14, 0.18)
+	ring(foot + Vector3(0, 0.28, 0), Color(1.0, 0.92, 0.68, 0.96), 1.4, radius * 1.18, 0.62)
+	ring(foot + Vector3(0, 5.2, 0), Color(1.0, 0.64, 0.22, 0.88), 1.2, radius * 1.06, 0.72)
+	ring(foot + Vector3(0, 12.0, 0), Color(1.0, 0.38, 0.10, 0.80), 1.0, radius * 0.92, 0.84)
+	# 3. Expanding thermobaric pressure dome & event-horizon fire corona
+	spawn(mesh_sphere, Transform3D(Basis(), foot), Color(1.0, 0.66, 0.22, 0.38), 0.64, "flash", Vector3(2.2, 1.5, 2.2), Vector3(radius * 1.92, radius * 1.18, radius * 1.92))
+	spawn(eclipse, Transform3D(Basis(), foot + Vector3(0, 1.2, 0)), Color(1.0, 0.82, 0.38, 0.90), 0.78, "coil", Vector3.ONE * 1.6, Vector3(radius * 1.35, radius * 0.45, radius * 1.35))
+	# 4. Towering Shibuya/Shinjuku central thermobaric fire column
+	var col_h:= radius * (1.32 + 0.38 * k)
+	spawn(flare, Transform3D(Basis(), foot), Color(1.0, 0.94, 0.74, 0.94), 1.35, "coil", Vector3(radius * 0.12, 1.5, radius * 0.12), Vector3(radius * 0.48, col_h, radius * 0.48))
+	spawn(flare, Transform3D(Basis(Vector3.UP, 1.57), foot), Color(1.0, 0.48, 0.12, 0.88), 1.48, "coil", Vector3(radius * 0.22, 1.2, radius * 0.22), Vector3(radius * 0.82, col_h * 0.88, radius * 0.82))
+	# 5. Deflagration-to-detonation chain reaction across suspended dust pockets throughout the sealed Shrine
+	var pockets:= maxi(8, int((10.0 + 6.0 * k) * amount_mult))
+	for i in pockets:
+		var ang:= i * TAU / float(pockets) + 0.27 * sin(i * 2.3)
+		var dist_f:= 0.32 + 0.60 * absf(cos(i * 5.1))
+		var p:= foot + Vector3(cos(ang), 0.0, sin(ang)) * (radius * dist_f)
+		var p_air:= p + Vector3(0, 1.2 + 4.5 * absf(sin(i * 3.7)), 0)
+		bolt(imp + Vector3(0, 1.1, 0), p_air, Color(1.0, 0.82, 0.34, 0.90), 0.32, 2.0)
+		burst(p_air, Color(1.0, 0.56, 0.14, 0.76), 0.8, 5.2 + 3.4 * k, 0.48)
+		spawn(flare, Transform3D(Basis(Vector3.UP, float(i) * 0.9), p), Color(1.0, 0.44, 0.10, 0.82), 0.92, "coil", Vector3(1.1, 1.0, 1.1), Vector3(4.6, 14.0 + 12.0 * k, 4.6))
+		if i % 2 == 0:
+			impact_star(p_air, Color(1.0, 0.92, 0.62, 0.92), 2.6, 0.26)
+
 # A body-sized event horizon, with the corona drawn outside its silhouette.
 func hollow_sky(p: Vector3, path: Vector3, r: float, t: float, wave:= false) -> void:
 	var front:= path.normalized()

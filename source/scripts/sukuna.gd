@@ -319,8 +319,10 @@ func _think(d: float) -> void:
 		w["dismantle"] = best_w + (1.6 if d > 10.0 else 0.0)
 	if tech_ok and both_hands and cd["grid"] <= 0.0 and d > 5.0 and d < 60.0:
 		w["grid"] = 1.2 + (3.0 if not battle._carry_bld.is_empty() else 0.0) + (1.5 if battle.arena.find_building_near(player.position, 8.0) >= 0 else 0.0)
-	if tech_ok and cd["fuga"] <= 0.0 and d > 6.0 and (phase >= 2 or hp < max_hp * 0.85):
-		w["fuga"] = 1.6
+	var in_my_shrine: bool = battle.domain == "shrine" and not battle.shrine.is_empty()
+	var shrine_dust: float = float(battle.shrine.get("dust", 0.0)) if in_my_shrine else 0.0
+	if tech_ok and cd["fuga"] <= 0.0 and ((in_my_shrine and shrine_dust >= 40.0 and battle.in_shrine(player.position)) or (d > 6.0 and (phase >= 2 or hp < max_hp * 0.85))):
+		w["fuga"] = (4.8 + 6.8 * (shrine_dust / 100.0)) if in_my_shrine else 1.6
 	if tech_ok and ce>1.0 and pact.get("cost","")!="domain" and dom >= 100.0 and (not battle.domain_busy() or battle.domain == "pshrine") and (arm_hp["l"] > 0.0 or arm_hp["r"] > 0.0):
 		w["domain"] = 9.0
 	if brain<=0 and pact.get("cost","") not in ["rct","burnout"] and burnout > 0.35 and knows_repair and repair_rest <= 0.0 and battle.roster.rct_block <= 0.0 and battle.roster.confiscated <= 0.0:
@@ -510,22 +512,31 @@ func _run(dt: float) -> void:
 				rig.pose("release_fire", 52.0)
 			face_toward(player.position, dt, 10.0)
 			if at(0.0):
-				battle.enemy_say("灶·「开」", 1.8)
+				var in_sh0: bool = battle.domain == "shrine" and not battle.shrine.is_empty()
+				battle.enemy_say("竈·「开」" if in_sh0 else "灶·「开」", 1.8)
 				Sfx.play("fuga_charge")
 			if action_t < 0.22 or at(0.01,"fuga_lock"):
 				_fuga_point = _tp()
 			if action_t < 1.95:
+				var in_sh: bool = battle.domain == "shrine" and not battle.shrine.is_empty()
+				var t_center: Vector3 = (battle.shrine["c"] as Vector3) if in_sh else _fuga_point
+				var t_rad: float = maxf(30.0, float(battle.shrine.get("R", 30.0))) if in_sh else 30.0
+				var t_col:= Color(1.0, 0.42, 0.08, 0.26) if in_sh else Color(1, 0.3, 0.05, 0.2)
 				if _tele == null:
-					_tele = battle.fx.telegraph_circle(_fuga_point, 30.0, 0.25, Color(1, 0.3, 0.05, 0.2))
-					_tele2 = battle.fx.telegraph_ring(_fuga_point, 30.0, 0.25)
+					_tele = battle.fx.telegraph_circle(t_center, t_rad, 0.25, t_col)
+					_tele2 = battle.fx.telegraph_ring(t_center, t_rad, 0.25, Color(1.0, 0.78, 0.28, 0.95) if in_sh else Color(1, 0.85, 0.6, 0.9))
 				else:
 					_tele["t"] = 0.0
 					_tele2["t"] = 0.0
-					(_tele["mi"] as MeshInstance3D).global_position = _fuga_point + Vector3(0, 0.05, 0)
-					(_tele2["mi"] as MeshInstance3D).global_position = _fuga_point + Vector3(0, 0.08, 0)
+					_tele["s0"] = Vector3(t_rad, 1.0, t_rad)
+					_tele["s1"] = Vector3(t_rad, 1.0, t_rad)
+					_tele2["s0"] = Vector3(t_rad, 1.0, t_rad)
+					_tele2["s1"] = Vector3(t_rad, 1.0, t_rad)
+					(_tele["mi"] as MeshInstance3D).global_position = Vector3(t_center.x, 0.05, t_center.z)
+					(_tele2["mi"] as MeshInstance3D).global_position = Vector3(t_center.x, 0.08, t_center.z)
 				if fmod(action_t, 0.028) < dt:
 					var aim_d:= (_fuga_point + Vector3(0, 0.5, 0) - rig.hand_l.global_position).normalized()
-					battle.fx.fuga_bow(rig.hand_l.global_position, rig.hand_r.global_position, aim_d, clampf(action_t / 1.55, 0.0, 1.0), action_t, phase == 3)
+					battle.fx.fuga_bow(rig.hand_l.global_position, rig.hand_r.global_position, aim_d, clampf(action_t / 1.55, 0.0, 1.0), action_t, phase == 3 or in_sh)
 			if at(1.95):
 				_tele = null
 				_tele2 = null

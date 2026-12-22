@@ -152,9 +152,10 @@ done
 if [[ -n "$PATCH_SCRIPTS" ]]; then
   mkdir -p "$WORK/stage/assets/scripts"
   # 注意：不要覆盖基础 APK 中的 sfx.gd（原 APK 使用 .wav，源码目录使用 .sample）
-  for gd in codex_host.gd settings.gd main.gd king.gd battle.gd match_book.gd meshkit.gd rig.gd viewmodel.gd fx.gd roster.gd gojo.gd sukuna.gd mahoraga.gd; do
-    [[ -f "$PATCH_SCRIPTS/$gd" ]] || { echo "缺少脚本：$PATCH_SCRIPTS/$gd" >&2; exit 1; }
-    cp "$PATCH_SCRIPTS/$gd" "$WORK/stage/assets/scripts/$gd"
+  for src_gd in "$PATCH_SCRIPTS"/*.gd; do
+    gd=$(basename "$src_gd")
+    [[ "$gd" == "sfx.gd" ]] && continue
+    cp "$src_gd" "$WORK/stage/assets/scripts/$gd"
   done
 fi
 
