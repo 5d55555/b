@@ -1596,8 +1596,10 @@ func _clear_purple_charge() -> void:
 func spawn_fuga(s: Sukuna, point: Vector3) -> void:
 	var from:= s.rig.hand_l.global_position
 	var dir:= (point + Vector3(0, 0.5, 0) - from).normalized()
-	var b:= Basis.looking_at(dir, Vector3.UP)
-	var vis:= fx.spawn(fx.mesh_box, Transform3D(b, from), Color(1, 0.55, 0.12, 1.0), 2.0, "keep", Vector3(0.18, 0.18, 2.4), Vector3.ONE)
+	var b:= Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.96 else Vector3.RIGHT)
+	var vis:= fx.spawn(fx.mesh_arrow, Transform3D(b, from), Color(1.0, 0.72, 0.20, 1.0), 2.0, "keep", Vector3(1.18, 1.18, 1.68), Vector3.ONE)
+	fx.ring(from, Color(1.0, 0.82, 0.36, 0.92), 0.35, 3.2, 0.24, dir)
+	fx.impact_star(from + dir * 0.45, Color(1.0, 0.95, 0.72, 0.95), 1.45, 0.18)
 	var dist:= from.distance_to(point)
 	_proj("fuga", from, dir * 32.0, 0.6, 210.0, dist / 32.0 + 0.05, 1, vis, {"basis": b, "target": point})
 	Sfx.play("whoosh", 0.0, 0.7)
@@ -1778,10 +1780,10 @@ func _projectiles(dt: float) -> void:
 								shake = maxf(shake, 1.4)
 			"fuga":
 				var b: Basis = p["basis"]
-				mi.global_transform = Transform3D(b, pos)
-				mi.scale = Vector3(0.2, 0.2, 2.4)
+				mi.global_transform = Transform3D(b * Basis(Vector3.FORWARD, float(p["t"]) * 14.0), pos)
+				mi.scale = Vector3(1.18, 1.18, 1.68)
 				if fmod(p["t"], 0.03) < dt:
-					fx.flash(pos, Color(1, 0.45, 0.1, 0.6), 0.5, 0.2)
+					fx.flash(pos, Color(1, 0.52, 0.12, 0.68), 0.56, 0.18)
 				if gojo.alive and _swept_hit(prev, pos, gojo, 0.6):
 					done = true
 		if p["t"] >= p["life"] and not done:
@@ -3483,7 +3485,10 @@ func _parry(ev: Dictionary) -> bool:
 		fx.impact_star(mid, Color(1.0, 0.96, 0.75, 1.0), 1.2, 0.18)
 		fx.ring(mid,Color("ccf9ff"),0.2,2.25,0.17,gojo.center()-mid)
 		fx.ring(mid, Color("ffe899"), 0.15, 1.8, 0.16)
-		sukuna.rig.pose("guard",50)
+		sukuna.rig.parry_left=0.135
+		sukuna.rig.pose("cross_block",60)
+		if not broken:
+			gojo.rig.parry_left=0.135
 		Sfx.play("heavy",1.0,1.22)
 		if broken:
 			_hit_player(sukuna,theirs.h,theirs.dir)

@@ -2,6 +2,41 @@ class_name Rig
 extends Node3D
 const JOINTS:= ["hips", "spine", "head", "sh_l", "el_l", "sh_r", "el_r", "hip_l", "kn_l", "hip_r", "kn_r"]
 const POSES:= {
+	"slip_left": {"hips": Vector3(0, 16, -5), "spine": Vector3(18, -30, -13), "head": Vector3(-14, 12, 10), "sh_l": Vector3(-48, -13, 23), "el_l": Vector3(-107, 0, 0), "sh_r": Vector3(-32, 18, -18), "el_r": Vector3(-124, 0, 0), "hip_l": Vector3(-34, 0, 10), "kn_l": Vector3(36, 0, 0), "hip_r": Vector3(5, 0, -8), "kn_r": Vector3(22, 0, 0)},
+	"slip_right": {"hips": Vector3(0, -16, 5), "spine": Vector3(18, 30, 13), "head": Vector3(-14, -12, -10), "sh_l": Vector3(-32, -18, 18), "el_l": Vector3(-124, 0, 0), "sh_r": Vector3(-48, 13, -23), "el_r": Vector3(-107, 0, 0), "hip_l": Vector3(5, 0, 8), "kn_l": Vector3(22, 0, 0), "hip_r": Vector3(-34, 0, -10), "kn_r": Vector3(36, 0, 0)},
+	"body_hook": {"hips": Vector3(0, 24, 3), "spine": Vector3(19, 34, -12), "head": Vector3(-11, -39, 10), "sh_l": Vector3(-46, -17, 23), "el_l": Vector3(-104, 0, 0), "sh_r": Vector3(-65, -7, -28), "el_r": Vector3(-46, 36, 10), "hip_l": Vector3(-43, 0, 12), "kn_l": Vector3(39, 0, 0), "hip_r": Vector3(14, 0, -10), "kn_r": Vector3(21, 0, 0)},
+	"rising_strike": {"hips": Vector3(0, 19, 3), "spine": Vector3(-9, 22, -8), "head": Vector3(1, -33, 3), "sh_l": Vector3(-37, -5, 16), "el_l": Vector3(-103, 0, 0), "sh_r": Vector3(-101, 5, -16), "el_r": Vector3(-55, 11, 1), "hip_l": Vector3(-31, 0, 7), "kn_l": Vector3(27, 0, 0), "hip_r": Vector3(17, 0, -8), "kn_r": Vector3(13, 0, 0)},
+	"palm_recoil": {"hips": Vector3(0, 5, 0), "spine": Vector3(-5, -9, 2), "head": Vector3(6, 8, 0), "sh_l": Vector3(-65, -8, 25), "el_l": Vector3(-42, 0, 0), "sh_r": Vector3(-62, 0, -26), "el_r": Vector3(-53, 0, 0), "hip_l": Vector3(-38, 0, 8), "kn_l": Vector3(42, 0, 0), "hip_r": Vector3(3, 0, -8), "kn_r": Vector3(19, 0, 0)},
+	"knee_drive": {"hips": Vector3(0, -11, -4), "spine": Vector3(-6, 21, 4), "head": Vector3(6, -10, -4), "sh_l": Vector3(-42, -16, 27), "el_l": Vector3(-108, 0, 0), "sh_r": Vector3(-32, 4, -43), "el_r": Vector3(-87, 0, 0), "hip_l": Vector3(0, 0, 4), "kn_l": Vector3(18, 0, 0), "hip_r": Vector3(-107, 0, -14), "kn_r": Vector3(112, 0, 0)},
+	"kick_recover": {"hips": Vector3(0, 7, 3), "spine": Vector3(13, -16, 3), "head": Vector3(-10, 11, 3), "sh_l": Vector3(-49, 3, 14), "el_l": Vector3(-86, 0, 0), "sh_r": Vector3(-19, 0, -27), "el_r": Vector3(-71, 0, 0), "hip_l": Vector3(-20, 0, 7), "kn_l": Vector3(32, 0, 0), "hip_r": Vector3(-62, 7, -14), "kn_r": Vector3(69, 0, 0)},
+	"cross_block": {"hips": Vector3(0, -13, 1), "spine": Vector3(8, 18, 0), "head": Vector3(-3, 0, 0), "sh_l": Vector3(-67, -6, -23), "el_l": Vector3(-74, -8, 8), "sh_r": Vector3(-53, 7, 29), "el_r": Vector3(-99, 10, 6), "hip_l": Vector3(-35, 0, 8), "kn_l": Vector3(46, 0, 0), "hip_r": Vector3(8, 0, -8), "kn_r": Vector3(20, 0, 0)},
+	"ascend": {"hips": Vector3(0, 14, -6), "spine": Vector3(13, -26, 6), "head": Vector3(-23, 8, 0), "sh_l": Vector3(-129, 0, 35), "el_l": Vector3(-20, 0, 0), "sh_r": Vector3(28, 0, -31), "el_r": Vector3(-51, 0, 0), "hip_l": Vector3(-72, 0, 10), "kn_l": Vector3(84, 0, 0), "hip_r": Vector3(28, 0, -5), "kn_r": Vector3(26, 0, 0)},
+	"drop": {"hips": Vector3(0, -9, 3), "spine": Vector3(15, 21, -5), "head": Vector3(7, -12, 0), "sh_l": Vector3(-23, 0, 69), "el_l": Vector3(-18, 0, 0), "sh_r": Vector3(13, 0, -74), "el_r": Vector3(-22, 0, 0), "hip_l": Vector3(-20, 0, 8), "kn_l": Vector3(28, 0, 0), "hip_r": Vector3(-47, 0, -12), "kn_r": Vector3(67, 0, 0)},
+	"touchdown": {"hips": Vector3(0, 11, 0), "spine": Vector3(30, -24, -12), "head": Vector3(-15, 14, 6), "sh_l": Vector3(-31, 0, 51), "el_l": Vector3(-32, 0, 0), "sh_r": Vector3(9, 0, -11), "el_r": Vector3(-17, 0, 0), "hip_l": Vector3(-60, 0, 10), "kn_l": Vector3(69, 0, 0), "hip_r": Vector3(-29, 0, -13), "kn_r": Vector3(72, 0, 0)},
+	"pull_blue": {"hips": Vector3(0, -14, 0), "spine": Vector3(4, -19, 8), "head": Vector3(-6, 25, -4), "sh_l": Vector3(-58, -14, 14), "el_l": Vector3(-71, -18, 4), "sh_r": Vector3(-22, 6, -19), "el_r": Vector3(-88, 0, 0), "hip_l": Vector3(-28, 0, 12), "kn_l": Vector3(30, 0, 0), "hip_r": Vector3(18, 0, -8), "kn_r": Vector3(11, 0, 0)},
+	"prime_red": {"hips": Vector3(0, -20, -2), "spine": Vector3(-2, -17, 6), "head": Vector3(-3, 31, -3), "sh_l": Vector3(-66, 0, 28), "el_l": Vector3(-44, 0, 0), "sh_r": Vector3(-37, 5, -33), "el_r": Vector3(-99, 0, 0), "hip_l": Vector3(6, 0, 8), "kn_l": Vector3(17, 0, 0), "hip_r": Vector3(-25, 0, -8), "kn_r": Vector3(25, 0, 0)},
+	"dual_orbit": {"hips": Vector3(0, 12, 0), "spine": Vector3(-6, -23, 0), "head": Vector3(-8, 11, 0), "sh_l": Vector3(-69, -11, 54), "el_l": Vector3(-41, 0, 0), "sh_r": Vector3(-54, 6, -55), "el_r": Vector3(-65, 0, 0), "hip_l": Vector3(-25, 0, 9), "kn_l": Vector3(31, 0, 0), "hip_r": Vector3(0, 0, -8), "kn_r": Vector3(12, 0, 0)},
+	"converge": {"hips": Vector3(0, -6, 0), "spine": Vector3(14, 11, -3), "head": Vector3(-13, -5, 0), "sh_l": Vector3(-56, -10, -11), "el_l": Vector3(-52, 0, 0), "sh_r": Vector3(-66, 12, 17), "el_r": Vector3(-36, 0, 0), "hip_l": Vector3(-38, 0, 10), "kn_l": Vector3(41, 0, 0), "hip_r": Vector3(11, 0, -8), "kn_r": Vector3(12, 0, 0)},
+	"fuga_ignite": {"hips": Vector3(0, -6, 0), "spine": Vector3(7, -6, 0), "head": Vector3(9, 12, -2), "sh_l": Vector3(-56, 0, -30), "el_l": Vector3(-68, 0, 0), "sh_r": Vector3(-72, 0, 30), "el_r": Vector3(-66, 0, 0), "hip_l": Vector3(-16, 0, 9), "kn_l": Vector3(22, 0, 0), "hip_r": Vector3(10, 0, -9), "kn_r": Vector3(16, 0, 0)},
+	"draw_fire": {"hips": Vector3(0, -22, -2), "spine": Vector3(-2, -32, 3), "head": Vector3(0, 54, -3), "sh_l": Vector3(-84, 38, 0), "el_l": Vector3(-22, 0, 0), "sh_r": Vector3(-22, 42, -82), "el_r": Vector3(-126, 0, 0), "hip_l": Vector3(-28, 16, 12), "kn_l": Vector3(32, 0, 0), "hip_r": Vector3(16, -10, -12), "kn_r": Vector3(20, 0, 0)},
+	"release_fire": {"hips": Vector3(0, -26, -2), "spine": Vector3(-5, -40, 4), "head": Vector3(0, 66, -4), "sh_l": Vector3(-95, 56, 4), "el_l": Vector3(-3, 0, 0), "sh_r": Vector3(-8, -12, -94), "el_r": Vector3(-44, 0, 0), "hip_l": Vector3(-30, 18, 13), "kn_l": Vector3(30, 0, 0), "hip_r": Vector3(20, -10, -13), "kn_r": Vector3(18, 0, 0)},
+	"enmaten": {"hips": Vector3(0, -4, 0), "spine": Vector3(-3, 4, 0), "head": Vector3(-6, 0, 0), "sh_l": Vector3(-64, 0, -32), "el_l": Vector3(-74, 0, 0), "sh_r": Vector3(-64, 0, 32), "el_r": Vector3(-74, 0, 0), "hip_l": Vector3(-10, 0, 10), "kn_l": Vector3(14, 0, 0), "hip_r": Vector3(8, 0, -10), "kn_r": Vector3(12, 0, 0)},
+	"world_point": {"hips": Vector3(0, -18, 0), "spine": Vector3(6, -24, 3), "head": Vector3(-4, 22, 0), "sh_r": Vector3(-90, -6, 6), "el_r": Vector3(-4, 0, 0), "sh_l": Vector3(-52, 0, -24), "el_l": Vector3(-86, 0, 0), "hip_l": Vector3(-24, 0, 9), "kn_l": Vector3(26, 0, 0), "hip_r": Vector3(16, 0, -9), "kn_r": Vector3(14, 0, 0)},
+	"gavel_raise": {"hips": Vector3(0, 10, 0), "spine": Vector3(-12, 16, -3), "head": Vector3(-8, -12, 0), "sh_r": Vector3(-158, 0, -14), "el_r": Vector3(-28, 0, 0), "sh_l": Vector3(-18, 0, 18), "el_l": Vector3(-42, 0, 0), "hip_l": Vector3(-18, 0, 7), "kn_l": Vector3(22, 0, 0), "hip_r": Vector3(10, 0, -7), "kn_r": Vector3(16, 0, 0)},
+	"gavel_court": {"hips": Vector3(0, -12, 0), "spine": Vector3(22, -16, 3), "head": Vector3(-6, 12, 0), "sh_r": Vector3(-68, 0, 10), "el_r": Vector3(-18, 0, 0), "sh_l": Vector3(-14, 0, 26), "el_l": Vector3(-36, 0, 0), "hip_l": Vector3(-32, 0, 8), "kn_l": Vector3(36, 0, 0), "hip_r": Vector3(18, 0, -8), "kn_r": Vector3(16, 0, 0)},
+	"trumpet_call": {"hips": Vector3(0, -4, 0), "spine": Vector3(-10, 4, 0), "head": Vector3(-16, 0, 0), "sh_l": Vector3(-98, 0, -26), "el_l": Vector3(-96, 0, 0), "sh_r": Vector3(-104, 0, 26), "el_r": Vector3(-102, 0, 0), "hip_l": Vector3(-14, 0, 6), "kn_l": Vector3(24, 0, 0), "hip_r": Vector3(-6, 0, -6), "kn_r": Vector3(18, 0, 0)},
+	"boogie_clap": {"hips": Vector3(0, -10, 0), "spine": Vector3(8, 14, -4), "head": Vector3(-4, -10, 3), "sh_l": Vector3(-70, 0, -24), "el_l": Vector3(-68, 0, 0), "sh_r": Vector3(-74, 0, 34), "el_r": Vector3(-64, 0, 0), "hip_l": Vector3(-26, 0, 14), "kn_l": Vector3(34, 0, 0), "hip_r": Vector3(12, 0, -14), "kn_r": Vector3(24, 0, 0)},
+	"piercing_blood": {"hips": Vector3(0, -8, 0), "spine": Vector3(12, 8, 0), "head": Vector3(-8, 0, 0), "sh_l": Vector3(-86, 0, -15), "el_l": Vector3(-8, 0, 0), "sh_r": Vector3(-86, 0, 15), "el_r": Vector3(-8, 0, 0), "hip_l": Vector3(-32, 0, 10), "kn_l": Vector3(34, 0, 0), "hip_r": Vector3(20, 0, -10), "kn_r": Vector3(16, 0, 0)},
+	"iai_draw": {"hips": Vector3(0, 26, -4), "spine": Vector3(26, 36, -8), "head": Vector3(-16, -48, 6), "sh_r": Vector3(-34, 18, 36), "el_r": Vector3(-92, 0, 0), "sh_l": Vector3(-42, 0, 24), "el_l": Vector3(-78, 0, 0), "hip_l": Vector3(-46, 0, 12), "kn_l": Vector3(58, 0, 0), "hip_r": Vector3(12, 0, -12), "kn_r": Vector3(44, 0, 0)},
+	"iai_slash": {"hips": Vector3(0, -28, 4), "spine": Vector3(18, -44, 6), "head": Vector3(-8, 38, -4), "sh_r": Vector3(-74, -22, -62), "el_r": Vector3(-10, 0, 0), "sh_l": Vector3(-18, 0, 48), "el_l": Vector3(-44, 0, 0), "hip_l": Vector3(-52, 0, 12), "kn_l": Vector3(52, 0, 0), "hip_r": Vector3(28, 0, -12), "kn_r": Vector3(22, 0, 0)},
+	"spear_thrust": {"hips": Vector3(0, -20, 0), "spine": Vector3(22, -28, 4), "head": Vector3(-12, 24, 0), "sh_r": Vector3(-94, -8, 4), "el_r": Vector3(-4, 0, 0), "sh_l": Vector3(24, 0, 34), "el_l": Vector3(-52, 0, 0), "hip_l": Vector3(28, 0, 8), "kn_l": Vector3(18, 0, 0), "hip_r": Vector3(-46, 0, -8), "kn_r": Vector3(48, 0, 0)},
+	"shadow_dog": {"hips": Vector3(0, -6, 0), "spine": Vector3(6, 6, 0), "head": Vector3(4, -4, 0), "sh_l": Vector3(-66, 0, -28), "el_l": Vector3(-72, 0, 0), "sh_r": Vector3(-66, 0, 28), "el_r": Vector3(-72, 0, 0), "hip_l": Vector3(-16, 0, 10), "kn_l": Vector3(22, 0, 0), "hip_r": Vector3(10, 0, -10), "kn_r": Vector3(16, 0, 0)},
+	"shadow_bird": {"hips": Vector3(0, -4, 0), "spine": Vector3(-4, 4, 0), "head": Vector3(-6, -3, 0), "sh_l": Vector3(-82, -12, -36), "el_l": Vector3(-64, 0, 0), "sh_r": Vector3(-82, 12, 36), "el_r": Vector3(-64, 0, 0), "hip_l": Vector3(-14, 0, 9), "kn_l": Vector3(18, 0, 0), "hip_r": Vector3(8, 0, -9), "kn_r": Vector3(14, 0, 0)},
+	"shadow_elephant": {"hips": Vector3(0, -8, 0), "spine": Vector3(10, 8, 0), "head": Vector3(8, -6, 0), "sh_l": Vector3(-62, 0, -24), "el_l": Vector3(-56, 0, 0), "sh_r": Vector3(-74, 0, 28), "el_r": Vector3(-62, 0, 0), "hip_l": Vector3(-22, 0, 11), "kn_l": Vector3(28, 0, 0), "hip_r": Vector3(12, 0, -11), "kn_r": Vector3(18, 0, 0)},
+	"wheel_brace": {"hips": Vector3(0, -20, -5), "spine": Vector3(28, 34, 8), "head": Vector3(-15, -15, 1), "sh_l": Vector3(-86, 0, 12), "el_l": Vector3(-62, 0, 0), "sh_r": Vector3(34, 0, -60), "el_r": Vector3(-52, 0, 0), "hip_l": Vector3(-48, 0, 15), "kn_l": Vector3(54, 0, 0), "hip_r": Vector3(2, 0, -15), "kn_r": Vector3(30, 0, 0)},
+	"wheel_rise": {"hips": Vector3(0, 12, 0), "spine": Vector3(24, -25, -8), "head": Vector3(-17, 12, 0), "sh_l": Vector3(-56, -2, 25), "el_l": Vector3(-49, 0, 0), "sh_r": Vector3(-11, -4, -26), "el_r": Vector3(-28, 0, 0), "hip_l": Vector3(6, 0, 13), "kn_l": Vector3(22, 0, 0), "hip_r": Vector3(-41, 0, -12), "kn_r": Vector3(45, 0, 0)},
+	"voice_focus": {"hips": Vector3(0, 10, 0), "spine": Vector3(-8, -15, 4), "head": Vector3(-3, 8, 0), "sh_l": Vector3(-21, 0, 18), "el_l": Vector3(-58, 0, 0), "sh_r": Vector3(-50, 15, 21), "el_r": Vector3(-96, 18, 0), "hip_l": Vector3(-14, 0, 5), "kn_l": Vector3(16, 0, 0), "hip_r": Vector3(5, 0, -6), "kn_r": Vector3(7, 0, 0)},
+	"voice_burst": {"hips": Vector3(0, 12, 0), "spine": Vector3(19, 11, 2), "head": Vector3(-20, -15, -2), "sh_l": Vector3(5, 0, 37), "el_l": Vector3(-19, 0, 0), "sh_r": Vector3(-17, 0, -53), "el_r": Vector3(-25, 0, 0), "hip_l": Vector3(-28, 0, 10), "kn_l": Vector3(30, 0, 0), "hip_r": Vector3(14, 0, -8), "kn_r": Vector3(15, 0, 0)},
 	"coil_r": {"hips": Vector3(0, 18, 0), "spine": Vector3(12, 16, -7), "sh_r": Vector3(-6, -12, -32), "el_r": Vector3(-110, 0, 0), "sh_l": Vector3(-62, 6, 20), "el_l": Vector3(-108, 0, 0), "hip_l": Vector3(-14, 0, 8), "kn_l": Vector3(24, 0, 0), "hip_r": Vector3(8, 0, -8), "kn_r": Vector3(32, 0, 0), "head": Vector3(-8, -28, 0)},
 	"coil_l": {"hips": Vector3(0, -18, 0), "spine": Vector3(12, -16, 7), "sh_l": Vector3(-6, 12, 32), "el_l": Vector3(-110, 0, 0), "sh_r": Vector3(-62, -6, -20), "el_r": Vector3(-108, 0, 0), "hip_r": Vector3(-14, 0, -8), "kn_r": Vector3(24, 0, 0), "hip_l": Vector3(8, 0, 8), "kn_l": Vector3(32, 0, 0), "head": Vector3(-8, 28, 0)},
 	"hook": {"hips": Vector3(0, 22, 0), "spine": Vector3(13, 24, 9), "sh_r": Vector3(-86, 28, -22), "el_r": Vector3(-24, 52, 8), "sh_l": Vector3(-56, 0, 22), "el_l": Vector3(-108, 0, 0), "hip_l": Vector3(-24, 0, 12), "kn_l": Vector3(32, 0, 0), "hip_r": Vector3(14, 0, -10), "kn_r": Vector3(18, 0, 0), "head": Vector3(-6, -34, 0)},
@@ -29,8 +64,8 @@ const POSES:= {
 	"cleave_wind": {"hips": Vector3(0, 18, 0), "spine": Vector3(-10, 28, -4), "sh_r": Vector3(-156, 0, -46), "el_r": Vector3(-104, 0, 0), "sh_l": Vector3(-58, 0, 34), "el_l": Vector3(-66, 0, 0), "head": Vector3(-2, -28, 0), "hip_l": Vector3(-34, 0, 13), "kn_l": Vector3(32, 0, 0), "hip_r": Vector3(16, 0, -14), "kn_r": Vector3(28, 0, 0)},
 	"cleave": {"hips": Vector3(0, -20, 0), "spine": Vector3(18, -32, 4), "sh_r": Vector3(-70, 0, 44), "el_r": Vector3(-20, 0, 0), "sh_l": Vector3(-16, 0, 54), "el_l": Vector3(-50, 0, 0), "head": Vector3(-2, 28, 0), "hip_l": Vector3(-48, 0, 14), "kn_l": Vector3(46, 0, 0), "hip_r": Vector3(28, 0, -14), "kn_r": Vector3(14, 0, 0)},
 	"cleave_follow": {"hips": Vector3(0, -26, 0), "spine": Vector3(22, -38, 5), "sh_r": Vector3(-44, 0, 68), "el_r": Vector3(-16, 0, 0), "sh_l": Vector3(-8, 0, 46), "el_l": Vector3(-42, 0, 0), "head": Vector3(-2, 30, 0), "hip_l": Vector3(-42, 0, 13), "kn_l": Vector3(48, 0, 0), "hip_r": Vector3(24, 0, -13), "kn_r": Vector3(18, 0, 0)},
-	"bow": {"hips": Vector3(0, 12, 0), "spine": Vector3(-4, 30, 0), "sh_l": Vector3(-92, 0, -6), "el_l": Vector3(0, 0, 0), "sh_r": Vector3(-92, 0, -34), "el_r": Vector3(-144, 0, 0), "head": Vector3(-2, -22, 0), "hip_l": Vector3(-20, 0, 11), "kn_l": Vector3(22, 0, 0), "hip_r": Vector3(16, 0, -11), "kn_r": Vector3(16, 0, 0)},
-	"summon": {"sh_l": Vector3(-76, 0, -32), "el_l": Vector3(-52, 0, 0), "sh_r": Vector3(-76, 0, 32), "el_r": Vector3(-52, 0, 0), "head": Vector3(10, 0, 0), "spine": Vector3(7, 0, 0), "kn_l": Vector3(12, 0, 0), "kn_r": Vector3(12, 0, 0)},
+	"bow": {"hips": Vector3(0, -28, -3), "spine": Vector3(-3, -42, 4), "head": Vector3(2, 70, -4), "sh_l": Vector3(-90, 58, 0), "el_l": Vector3(-2, 0, 0), "sh_r": Vector3(-12, 48, -86), "el_r": Vector3(-142, 0, 0), "hip_l": Vector3(-32, 20, 14), "kn_l": Vector3(34, 0, 0), "hip_r": Vector3(18, -12, -14), "kn_r": Vector3(22, 0, 0)},
+	"summon": {"sh_l": Vector3(-84, 0, -18), "el_l": Vector3(-24, 0, 0), "sh_r": Vector3(-84, 0, 18), "el_r": Vector3(-24, 0, 0), "head": Vector3(10, 0, 0), "spine": Vector3(8, 0, 0), "hip_l": Vector3(-14, 0, 9), "kn_l": Vector3(18, 0, 0), "hip_r": Vector3(10, 0, -9), "kn_r": Vector3(16, 0, 0)},
 	"chant": {"sh_r": Vector3(-74, 0, -12), "el_r": Vector3(-76, 0, 0), "sh_l": Vector3(-12, 0, 34), "el_l": Vector3(-34, 0, 0), "head": Vector3(-12, 0, 0), "spine": Vector3(-8, 0, 0)},
 	"maho_idle": {"hips": Vector3(0, -6, 0), "spine": Vector3(10, 6, 0), "head": Vector3(-6, -4, 0), "sh_l": Vector3(-20, 0, 26), "el_l": Vector3(-42, 0, 0), "sh_r": Vector3(-24, 0, -26), "el_r": Vector3(-32, 0, 0), "hip_l": Vector3(-14, 0, 9), "kn_l": Vector3(18, 0, 0), "hip_r": Vector3(-10, 0, -9), "kn_r": Vector3(16, 0, 0)},
 	"sword_sink": {"hips": Vector3(0, 12, 0), "spine": Vector3(8, 22, 0), "sh_r": Vector3(-48, 0, -46), "el_r": Vector3(-62, 0, 0), "sh_l": Vector3(-34, 0, 34), "el_l": Vector3(-56, 0, 0), "head": Vector3(0, -12, 0), "hip_l": Vector3(-32, 0, 9), "kn_l": Vector3(36, 0, 0), "hip_r": Vector3(-18, 0, -9), "kn_r": Vector3(34, 0, 0)},
@@ -85,6 +120,8 @@ var flash_color:= Color.WHITE
 var base_pose:= "idle"
 var _breath:= 0.0
 var _pose_cache:= {}
+var active_pose:=""
+var parry_left:=0.0
 var _motion:= Vector3.ZERO
 var _load:= Vector3.ZERO
 var dangles: Array[Dictionary] = []
@@ -99,6 +136,38 @@ var cosmetic:= RandomNumberGenerator.new()
 var grip_r:= false
 var mirrors: Array[Dictionary] = []
 const POSE_HANDS:= {
+	"slip_left": {"l": "fist", "r": "fist"},
+	"slip_right": {"l": "fist", "r": "fist"},
+	"body_hook": {"l": "fist", "r": "fist"},
+	"rising_strike": {"l": "fist", "r": "fist"},
+	"knee_drive": {"l": "fist", "r": "fist"},
+	"kick_recover": {"l": "fist", "r": "fist"},
+	"cross_block": {"l": "fist", "r": "fist"},
+	"ascend": {"r": "fist"},
+	"touchdown": {"r": "fist"},
+	"pull_blue": {"r": "fist"},
+	"prime_red": {"l": "fist"},
+	"fuga_ignite": {},
+	"draw_fire": {"r": "fist"},
+	"bow": {"r": "fist"},
+	"release_fire": {},
+	"enmaten": {},
+	"world_point": {"l": "fist"},
+	"gavel_raise": {"l": "fist", "r": "fist"},
+	"gavel_court": {"l": "fist", "r": "fist"},
+	"trumpet_call": {},
+	"boogie_clap": {},
+	"piercing_blood": {},
+	"iai_draw": {"l": "fist", "r": "fist"},
+	"iai_slash": {"l": "fist", "r": "fist"},
+	"spear_thrust": {"l": "fist", "r": "fist"},
+	"shadow_dog": {},
+	"shadow_bird": {},
+	"shadow_elephant": {},
+	"summon": {"l": "fist", "r": "fist"},
+	"wheel_brace": {"l": "fist", "r": "fist"},
+	"wheel_rise": {"l": "fist", "r": "fist"},
+	"voice_focus": {"l": "fist"},
 	"coil_l": {"l": "fist", "r": "fist"}, "coil_r": {"l": "fist", "r": "fist"}, "hook": {"l": "fist", "r": "fist"},
 	"punch_r": {"l": "fist", "r": "fist"}, "punch_l": {"l": "fist", "r": "fist"}, "kick": {"l": "fist", "r": "fist"},
 	"dash": {"l": "fist", "r": "fist"}, "cleave_gather": {"l": "fist"}, "cleave_wind": {"l": "fist"}, "cleave": {"l": "fist"},
@@ -107,7 +176,7 @@ const POSE_HANDS:= {
 	"sword_wind": {"l": "fist", "r": "fist"}, "sword": {"l": "fist", "r": "fist"}, "sword_follow": {"l": "fist", "r": "fist"},
 	"hit": {}, "block": {"l": "fist"}, "charge": {}, "fire": {}, "guard": {"l": "fist", "r": "fist"},
 }
-const POSE_MOUTH:= {"cleave": 1.0, "cleave_follow": 0.6, "punch_r": 0.6, "punch_l": 0.6, "kick": 0.8, "slam": 1.0,
+const POSE_MOUTH:= {"voice_burst":1.0,"fuga_ignite":0.35,"bow":0.35,"release_fire":0.72,"enmaten":0.35,"world_point":0.55,"trumpet_call":0.5,"gavel_court":0.6,"boogie_clap":0.5,"iai_slash":0.55,"spear_thrust":0.6,"rising_strike":0.56,"cleave": 1.0, "cleave_follow": 0.6, "punch_r": 0.6, "punch_l": 0.6, "kick": 0.8, "slam": 1.0,
 	"throw": 0.9, "summon": 0.45, "chant": 0.45, "hit": 0.7, "dash": 0.3, "spread": 0.5}
 func _init() -> void:
 	for p: String in POSES:
@@ -153,15 +222,49 @@ func set_base(p: String) -> void:
 	base_pose = p
 	_base = _pose_cache.get(p, {})
 func pose(p: String, speed:= 18.0) -> void:
+	active_pose=p
 	blend_speed = speed
 	_load = Vector3.ZERO
 	match p:
+		"slip_left": _load = Vector3(0.075, -0.07, -0.025)
+		"slip_right": _load = Vector3(-0.075, -0.07, -0.025)
+		"body_hook": _load = Vector3(-0.046, -0.1, 0.066)
+		"rising_strike": _load = Vector3(0.034, -0.012, 0.104)
+		"palm_recoil": _load = Vector3(0, -0.06, -0.052)
+		"knee_drive": _load = Vector3(0.044, -0.042, 0.034)
+		"kick_recover": _load = Vector3(0.05, -0.076, -0.014)
+		"cross_block": _load = Vector3(0, -0.08, -0.045)
+		"ascend": _load = Vector3(0, 0.012, 0.02)
+		"drop": _load = Vector3(0, 0, 0.018)
+		"touchdown": _load = Vector3(0, -0.157, 0.039)
+		"pull_blue": _load = Vector3(0.056, -0.05, -0.023)
+		"prime_red": _load = Vector3(-0.04, -0.032, -0.058)
+		"dual_orbit": _load = Vector3(0, -0.053, -0.04)
+		"converge": _load = Vector3(0.01, -0.085, 0.032)
+		"fuga_ignite": _load = Vector3(0.0, -0.028, 0.018)
+		"draw_fire": _load = Vector3(0.022, -0.058, -0.024)
+		"release_fire": _load = Vector3(0.035, -0.026, 0.048)
+		"enmaten", "shadow_dog", "shadow_bird", "shadow_elephant":
+			_load = Vector3(0, -0.024, 0.018)
+		"world_point", "piercing_blood":
+			_load = Vector3(0.018, -0.042, 0.068)
+		"gavel_raise": _load = Vector3(-0.018, 0.016, -0.026)
+		"gavel_court": _load = Vector3(0.016, -0.072, 0.058)
+		"trumpet_call": _load = Vector3(0.0, -0.016, -0.022)
+		"boogie_clap": _load = Vector3(0.018, -0.065, 0.024)
+		"iai_draw": _load = Vector3(-0.052, -0.135, -0.048)
+		"iai_slash": _load = Vector3(0.064, -0.082, 0.112)
+		"spear_thrust": _load = Vector3(0.028, -0.074, 0.126)
+		"wheel_brace": _load = Vector3(0.04, -0.116, 0.032)
+		"wheel_rise": _load = Vector3(-0.03, -0.079, 0.046)
+		"voice_focus": _load = Vector3(0.02, -0.016, -0.018)
+		"voice_burst": _load = Vector3(0, -0.04, 0.071)
 		"coil_l", "coil_r", "brace", "sword_sink", "cleave_gather":
 			_load = Vector3(0.038 if p == "coil_l" else -0.038, -0.062, -0.052)
 		"cleave_wind", "sword_wind", "slam_wind", "throw_wind":
 			_load = Vector3(-0.032, -0.048, -0.064)
 		"bow":
-			_load = Vector3(0.025, -0.032, -0.038)
+			_load = Vector3(0.028, -0.068, -0.034)
 		"punch_l", "punch_r", "hook", "cleave", "palm", "sword", "fire", "throw":
 			_load = Vector3(-0.046 if p == "punch_l" else 0.046, -0.026, 0.116)
 		"slam", "sword_follow", "cleave_follow":
@@ -306,13 +409,27 @@ func _secondary(dt: float) -> void:
 			wing_y = wsd * sin(_breath * 1.25 - ph) * (0.14 + 0.12 * run_amt)
 		n.rotation = Vector3(rest.x + rot.x, rest.y + wing_y, rest.z + rot.y)
 func sync_mirrors() -> void:
+	# Lower arms protect the body during strikes, form lower Enmaten mudra during chants/domain, and brace the Furnace seal during Fuga.
 	for m in mirrors:
 		var src: String = m["src"]
 		var kk:= float(m["k"])
 		var sd:= 1.0 if src == "l" else -1.0
 		var br:= sin(_breath * 0.9 + (0.6 if sd > 0.0 else 0.0)) * 0.045
-		(m["sh"] as Node3D).rotation = (joints["sh_" + src] as Node3D).rotation * kk + (m["off"] as Vector3) + Vector3(br, 0.0, sd * br * 0.6)
-		(m["el"] as Node3D).rotation = (joints["el_" + src] as Node3D).rotation * kk + Vector3(-0.08 + br * 0.5, 0.0, 0.0)
+		var sub_arm: Node3D = m["sh"]
+		var sub_el: Node3D = m["el"]
+		if active_pose in ["enmaten", "hands_sign", "chant", "world_point"]:
+			sub_arm.rotation = Vector3(-0.92 + br * 0.4, 0.0, -sd * 0.44)
+			sub_el.rotation = Vector3(-1.14, 0.0, 0.0)
+			continue
+		if active_pose in ["fuga_ignite", "draw_fire", "bow", "release_fire"]:
+			sub_arm.rotation = Vector3(-0.78 + br * 0.4, 0.18 * sd, -sd * 0.34)
+			sub_el.rotation = Vector3(-1.18, 0.0, 0.0)
+			continue
+		sub_arm.rotation = (joints["sh_" + src] as Node3D).rotation * kk + (m["off"] as Vector3) + Vector3(br, 0.0, sd * br * 0.6)
+		sub_el.rotation = (joints["el_" + src] as Node3D).rotation * kk + Vector3(-0.08 + br * 0.5, 0.0, 0.0)
+		var reach:=smoothstep(0.75,1.43,-float(joints["sh_"+src].rotation.x))
+		sub_arm.rotation=sub_arm.rotation.lerp(Vector3(-0.48,-sd*0.26,sd*0.40),reach*0.64)
+		sub_el.rotation=sub_el.rotation.lerp(Vector3(-1.53,-sd*0.24,0.02),reach*0.7)
 func snap() -> void:
 	for j: String in JOINTS:
 		_cur[j] = _target[j]
@@ -340,12 +457,17 @@ func hit_flash(col:= Color.WHITE, amount:= 1.0) -> void:
 	flash = maxf(flash, amount)
 	flash_color = col
 func animate(dt: float) -> void:
+	if parry_left>0.0:
+		parry_left=maxf(0.0,parry_left-dt)
+		if lying<0.1 and active_pose not in ["down","hit","stun"]:
+			pose("cross_block",65.0)
 	var omega:= blend_speed * 0.65
 	var x:= omega * dt
 	var ex:= 1.0 / (1.0 + x + 0.48 * x * x + 0.235 * x * x * x)
-	var snappy:= blend_speed >= 26.0 and dt < 0.08
+	var snappy:= blend_speed >= 26.0
 	_motion = _motion.lerp(_load, 1.0 - exp(-minf(38.0, blend_speed) * dt))
-	var r:= run_amt * (1.0 - clampf(_motion.length() * 7.0, 0.0, 0.86))
+	var stride:=0.0 if active_pose in ["touchdown","ascend","drop","wheel_brace","wheel_rise","knee_drive","kick","fuga_ignite","draw_fire","bow","release_fire","iai_draw","iai_slash"] else run_amt
+	var r:= stride * (1.0 - clampf(_motion.length() * 7.0, 0.0, 0.86))
 	run_phase += dt * run_freq * (0.5 + 0.5 * r)
 	_breath += dt * 2.2
 	_sway += dt * 0.72
@@ -365,14 +487,15 @@ func animate(dt: float) -> void:
 		var tv: Vector3 = _target[j]
 		var vv: Vector3 = _vel[j]
 		if snappy:
-			# Crisp under-damped athletic snap for high-speed combat strikes
-			var steps:= maxi(1, ceili(dt * 90.0))
-			var h:= dt / float(steps)
-			var k_sp:= omega * omega
-			var c_sp:= 2.0 * 0.82 * omega
-			for st in steps:
-				vv += ((tv - cv) * k_sp - vv * c_sp) * h
-				cv += vv * h
+			var rate:=omega*(1.15 if j=="hips" or j=="spine" else (0.93 if j=="el_l" or j=="el_r" else 1.0))
+			var damping:=0.81*rate
+			var wd:=0.58643*rate
+			var a:=exp(-damping*dt)
+			var co:=cos(wd*dt)
+			var si:=sin(wd*dt)/wd
+			var diff:=cv-tv
+			cv=tv+a*(diff*co+(vv+damping*diff)*si)
+			vv=a*(vv*co-(damping*vv+rate*rate*diff)*si)
 		else:
 			var change:= cv - tv
 			var tmp:= (vv + omega * change) * dt
@@ -434,7 +557,13 @@ static func _baked_parts(key: String) -> Dictionary:
 static func _bake_parts(key: String, parts: Dictionary) -> Dictionary:
 	var out:= {}
 	for j: String in parts:
-		out[j] = MeshKit.bake("rig_%s_%s" % [key, j], (parts[j] as MeshKit).commit())
+		var mesh:=(parts[j] as MeshKit).commit()
+		if MeshKit.bake_mode and mesh.get_surface_count()>0:
+			var tool:=SurfaceTool.new()
+			tool.create_from(mesh,0)
+			tool.index()
+			mesh=tool.commit()
+		out[j] = MeshKit.bake("rig_%s_%s" % [key, j], mesh)
 	return out
 const EXTRAS:= {
 	"gojo": ["hand_l_open", "hand_l_fist", "hand_r_open", "hand_r_fist", "dg_hem_b", "dg_hem_fl", "dg_hem_fr", "dg_hair_1", "dg_hair_2", "dg_hair_3", "lid", "mouth"],
@@ -447,7 +576,7 @@ const EXTRAS:= {
 	"maki": ["hand_l_open", "hand_l_fist", "hand_r_open", "hand_r_fist", "dg_tail", "dg_hair_1", "dg_hair_2", "lid", "mouth"],
 	"todo": ["hand_r_open", "hand_r_fist", "dg_tail", "lid", "mouth"],
 	"rika": ["hand_l_open", "hand_l_fist", "hand_r_open", "hand_r_fist", "dg_hair_1", "dg_hair_2", "dg_hair_3", "dg_hair_4"],
-	"sukuna_yuji": ["hand_l_open", "hand_l_fist", "hand_r_open", "hand_r_fist", "dg_hair_1", "dg_hair_2", "lid", "mouth"],
+	"sukuna_yuji": ["hand_l_open", "hand_l_fist", "hand_r_open", "hand_r_fist", "dg_hood", "dg_hem_b", "dg_hair_1", "dg_hair_2", "lid", "mouth"],
 	"sukuna_true": ["hand_l_open", "hand_l_fist", "hand_r_open", "hand_r_fist", "xsh_l", "xel_l", "xsh_r", "xel_r", "dg_robe_f", "dg_robe_b", "dg_hakama_l", "dg_hakama_r", "dg_hair_1", "dg_hair_2", "lid", "mouth"],
 	"megumi": ["hand_l_open", "hand_l_fist", "hand_r_open", "hand_r_fist", "dg_hem_b", "dg_hair_1", "dg_hair_2", "lid", "mouth"],
 	"angel": ["hand_l_open", "hand_l_fist", "hand_r_open", "hand_r_fist", "dg_wing_l1", "dg_wing_r1", "dg_wing_l2", "dg_wing_r2", "dg_hem_b", "dg_hem_fl", "dg_hem_fr", "dg_hair_1", "dg_hair_2", "lid", "mouth"],
@@ -490,21 +619,123 @@ static func _panel(w: float, l: float, t: float, col: Color, hem: Color, flare:=
 		[0.012, rx0, rz0, 0.0, col],
 	], 8, true)
 	return k
+# Sample the baked torso envelope in local XY. All trim is part of its parent mesh.
+static func _front(v: PackedVector3Array, x:float, y:float) -> float:
+	var depth:=-1.0
+	for i in range(0,v.size(),3):
+		var a:=v[i]
+		var b:=v[i+1]
+		var d:=v[i+2]
+		if y<minf(a.y,minf(b.y,d.y)) or y>maxf(a.y,maxf(b.y,d.y)) or x<minf(a.x,minf(b.x,d.x)) or x>maxf(a.x,maxf(b.x,d.x)):
+			continue
+		var u:=b-a
+		var w:=d-a
+		var det:=u.x*w.y-u.y*w.x
+		if absf(det)<0.00000001:
+			continue
+		var h:=((x-a.x)*w.y-(y-a.y)*w.x)/det
+		var j:=(u.x*(y-a.y)-u.y*(x-a.x))/det
+		if minf(h,j)>=-0.0001 and h+j<=1.0001:
+			depth=maxf(depth,a.z+u.z*h+w.z*j)
+	return depth
+
+static func _trim(k:MeshKit, v:PackedVector3Array, a:Vector2, b:Vector2, bend:Vector2, wa:float, wb:float, ink:Color, lift:=0.0022, steps:=16, rounded:=false) -> void:
+	var last:Array[Vector3]=[]
+	var bands:=4 if rounded else 2
+	var col:=Color(ink.r,ink.g,ink.b,0)
+	for i in steps+1:
+		var t:=float(i)/steps
+		var p:=a.lerp(b,t)+bend*sin(t*PI)
+		var side:=(b-a+bend*PI*cos(t*PI)).normalized().orthogonal()
+		var row:Array[Vector3]=[]
+		for j in bands+1:
+			var q:=j*2.0/bands-1.0
+			var xy:=p+side*q*lerpf(wa,wb,t)
+			var z:=_front(v,xy.x,xy.y)
+			if z<0:return
+			row.append(Vector3(xy.x,xy.y,z+lift+(0.0045 if rounded else 0.00045)*(1.0-q*q)))
+		if i>0:
+			for j in bands:
+				var c:=col.darkened(0.15 if rounded and j==0 else 0.0)
+				k._quad(last[j],row[j],row[j+1],last[j+1],Vector3.BACK,c)
+		last=row
+
+static func _lips(k:MeshKit, ink:Color, smile:float, span:float) -> void:
+	# Slight cupid's bow and tapered corners, leave clearance for animated mouth.
+	for side in [-1.0,1.0]:
+		var last:=Vector3(0,0.0825,0.1008)
+		for i in range(1,7):
+			var t:=i/6.0
+			var p:=Vector3(t*span*side,0.0825+smile*t*t+0.0006*sin(2.0*PI*t),0.1008-0.0016*t*t)
+			_seg(k,last,p,lerpf(0.0017,0.00055,(i-1)/6.0),lerpf(0.0017,0.00055,t),6,Color(ink.r,ink.g,ink.b,0),false)
+			last=p
+	_seg(k,Vector3(-0.007,0.077,0.098),Vector3(0.006,0.077,0.098),0.0008,0.0005,6,Color(0.99,0.75,0.68,0),false)
+
+# Diagonal pinch folds around elbows, knees and the boot shaft.
+static func _fold(k:MeshKit, y:float, radius:float, z:float, height:float, skew:float, col:Color, phase:float) -> void:
+	var prev:Array[Vector3]=[]
+	for i in 25:
+		var th:=TAU*i/24.0
+		var edge:=cos(2.0*th+phase)
+		var dy:=skew*cos(th+phase)+height*0.28*edge
+		var row:Array[Vector3]=[]
+		for j in 4:
+			var r:=radius+height*float([-0.28,0.18,0.43,-0.14][j])*(1.0+0.46*edge)
+			row.append(Vector3(r*cos(th),y+dy+height*float([-1.0,-0.25,0.08,0.72][j]),z+r*sin(th)))
+		if i>0:
+			for j in 3:
+				var shade:=col.darkened(0.16) if j==0 else (col.lightened(0.055) if j==1 else col)
+				k._quad(prev[j],row[j],row[j+1],prev[j+1],Vector3(cos(th),0,sin(th)),shade)
+		prev=row
+
+static func _shoe(k:MeshKit, shoe:Color, sole:Color, w:float, sd:float) -> void:
+	# Contoured heel, instep and rounded toe share a bevelled sole.
+	var rows:=[[ -0.497,0.94,sole.darkened(0.38)],[-0.492,1.0,sole.darkened(0.3)],[-0.485,1.0,sole],[-0.476,0.985,sole],[-0.472,0.94,shoe.darkened(0.25)],[-0.459,0.95,shoe],[-0.438,0.83,shoe.lightened(0.055)],[-0.429,0.53,shoe]]
+	var prev:Array[Vector3]=[]
+	for j in rows.size():
+		var row:Array[Vector3]=[]
+		for i in 32:
+			var a:=i*TAU/32.0
+			var f:=sin(a)
+			var rad:float=rows[j][1]
+			var dx:=0.052*w*rad*cos(a)*(1.0+0.12*f+0.09*f*f)
+			var dz:=(0.055+0.137*rad*f)*w
+			var dy:float=rows[j][0]+0.009*pow(maxf(0.0,f),4.0)+(0.017*(1.0-f) if j>=6 else 0.0)
+			row.append(Vector3(dx-0.005*sd*f*f,dy,dz))
+		if j>0:
+			for i in 32:
+				var l:=(i+1)%32
+				k._quad(prev[i],prev[l],row[l],row[i],row[i]-Vector3(0,-0.457,0.055*w),rows[j][2])
+		if j==0 or j==rows.size()-1:
+			for i in 32:
+				k._tri(Vector3(0,float(rows[j][0])+(0.018 if j>0 else 0.0),0.055*w),row[i],row[(i+1)%32],Vector3.DOWN if j==0 else Vector3.UP,rows[j][2])
+		prev=row
+	# Stitched toe and tied laces on the rising tongue.
+	var lace:=shoe.lightened(0.16)
+	for i in 4:
+		var z:=(0.052+0.017*i)*w
+		var y:=-0.406-i*0.0042
+		for side in [-1.0,1.0]:
+			_seg(k,Vector3(-0.023*w*side,y,z),Vector3(0.024*w*side,y-0.003,z+0.014*w),0.0027,0.0025,6,lace,false)
+	_fold(k,-0.393,0.047*w,-0.004,0.011,0.004,shoe,sd)
+
 static func _fist(k: MeshKit, at: Vector3, skin_in: Color, nail_in: Color, w: float, side: float) -> void:
 	var skin:= Color(skin_in.r, skin_in.g, skin_in.b, 0.3)
 	var nail:= Color(nail_in.r, nail_in.g, nail_in.b, 0.3)
 	var pn:= Vector3(- side, 0.0, 0.25).normalized()
-	k.sphere(MeshKit.t(at + Vector3(0, -0.047 * w, 0)), 0.041 * w, 10, 7, skin, Vector3(0.66, 1.0, 0.98))
+	k.sphere(MeshKit.t(at + Vector3(0, -0.047 * w, 0)), 0.041 * w, 15, 10, skin, Vector3(0.66, 1.0, 0.98))
 	for f in 4:
 		var z:= (0.021 - f * 0.014) * w
 		var kn:= at + Vector3(- side * 0.002 * w, -0.084 * w, z)
-		k.sphere(MeshKit.t(kn), 0.0112 * w, 7, 5, skin)
+		k.sphere(MeshKit.t(kn), 0.0112 * w, 12, 7, skin)
 		var mid:= kn + (pn * 0.75 + Vector3.UP * 0.35).normalized() * 0.021 * w
 		_seg(k, kn, mid, 0.0102 * w, 0.009 * w, 6, skin, true, nail)
+		k.sphere(MeshKit.t(mid),0.0092*w,9,6,skin)
+		_seg(k,mid,mid+Vector3(0,0.020,-0.002),0.009*w,0.006*w,7,skin,true,nail)
 	var tb:= at + Vector3(- side * 0.016 * w, -0.042 * w, 0.03 * w)
 	var tt:= at + Vector3(- side * 0.024 * w, -0.074 * w, 0.004 * w)
 	_seg(k, tb, tt, 0.011 * w, 0.0088 * w, 6, skin, true, nail)
-const CEL_SHADER:= "\nshader_type spatial;\nrender_mode cull_back, specular_disabled, ambient_light_disabled;\nuniform vec3 shade : source_color = vec3(0.52, 0.54, 0.78);\nuniform float shade_amount = 0.52;\nuniform float fill = 0.14;\nuniform float rim_amount = 0.28;\nuniform vec3 rim_color : source_color = vec3(1.0, 0.91, 0.84);\nuniform vec3 flash : source_color = vec3(0.0);\nuniform float wound = 0.0;\nvarying vec3 vcol;\nvoid vertex() {\n\tvcol = COLOR.rgb;\n}\nvoid fragment() {\n\tvec3 c = mix(vcol, vcol * vec3(0.76, 0.2, 0.18), wound);\n\tALBEDO = c;\n\tROUGHNESS = 1.0;\n\tfloat fres = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);\n\tvec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;\n\tfloat hemi = clamp(wn.y * 0.5 + 0.5, 0.0, 1.0);\n\tvec3 amb = mix(vec3(0.78, 0.82, 1.02), vec3(1.05, 1.01, 0.97), hemi);\n\tfloat rim = smoothstep(0.62, 0.86, fres) * rim_amount * (0.65 + 0.35 * hemi);\n\tEMISSION = flash + c * (fill * amb + rim_color * rim);\n}\nvoid light() {\n\tfloat ndl = dot(NORMAL, LIGHT);\n\tfloat step1 = smoothstep(-0.10, 0.06, ndl);\n\tfloat step2 = smoothstep(0.36, 0.78, ndl);\n\tfloat lit = (0.70 * step1 + 0.30 * step2) * ATTENUATION;\n\tfloat term = exp(-pow((ndl + 0.02) / 0.15, 2.0)) * ATTENUATION * 0.12;\n\tvec3 h = normalize(LIGHT + VIEW);\n\tfloat spec = smoothstep(0.935, 0.975, dot(NORMAL, h)) * ATTENUATION * 0.18;\n\tvec3 warm_edge = vec3(1.05, 0.76, 0.66) * term;\n\tDIFFUSE_LIGHT += LIGHT_COLOR / PI * (mix(shade * shade_amount, vec3(0.74), lit) + warm_edge + vec3(spec));\n}\n"
+const CEL_SHADER:= "\nshader_type spatial;\nrender_mode cull_back, specular_disabled, ambient_light_disabled;\nuniform vec3 shade : source_color = vec3(0.52, 0.54, 0.78);\nuniform float shade_amount = 0.52;\nuniform float fill = 0.14;\nuniform float rim_amount = 0.28;\nuniform vec3 rim_color : source_color = vec3(1.0, 0.91, 0.84);\nuniform vec3 flash : source_color = vec3(0.0);\nuniform float wound = 0.0;\nvarying vec3 vcol;\nvoid vertex() {\n\tvcol = COLOR.rgb;\n}\nvoid fragment() {\n\tvec3 c = mix(vcol, vcol * vec3(0.76, 0.2, 0.18), wound);\n\tALBEDO = c;\n\tROUGHNESS = 1.0;\n\tfloat fres = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);\n\tvec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;\n\tfloat hemi = clamp(wn.y * 0.5 + 0.5, 0.0, 1.0);\n\tvec3 amb = mix(vec3(0.78, 0.82, 1.02), vec3(1.05, 1.01, 0.97), hemi);\n\tfloat rim = smoothstep(0.62, 0.86, fres) * rim_amount * (0.65 + 0.35 * hemi);\n\tEMISSION = flash + c * (fill * amb + rim_color * rim);\n}\nvoid light() {\n\tfloat ndl = dot(NORMAL, LIGHT);\n\tfloat step1 = smoothstep(-0.10, 0.06, ndl);\n\tfloat step2 = smoothstep(0.36, 0.78, ndl);\n\tfloat lit = (0.70 * step1 + 0.30 * step2) * ATTENUATION;\n\tfloat edge = (ndl + 0.02) / 0.15; float term = exp(-edge*edge) * ATTENUATION * 0.12;\n\tvec3 h = normalize(LIGHT + VIEW);\n\tfloat spec = smoothstep(0.935, 0.975, dot(NORMAL, h)) * ATTENUATION * 0.18;\n\tvec3 warm_edge = vec3(1.05, 0.76, 0.66) * term;\n\tDIFFUSE_LIGHT += LIGHT_COLOR / PI * (mix(shade * shade_amount, vec3(0.74), lit) + warm_edge + vec3(spec));\n}\n"
 static var _cel_shader: Shader
 static func make_material(per_vertex: bool, outline_w:= 0.0048) -> Material:
 	if per_vertex:
@@ -552,18 +783,20 @@ static func _hand(k: MeshKit, at: Vector3, skin_in: Color, nail_in: Color, w: fl
 	var shade:= Color(skin_in.r * 0.91, skin_in.g * 0.87, skin_in.b * 0.86, 0.3)
 	var nail:= Color(nail_in.r, nail_in.g, nail_in.b, 0.3)
 	var pn:= Vector3(- side, 0.0, 0.25).normalized()
-	k.sphere(MeshKit.t(at + Vector3(0, -0.04 * w, 0)), 0.041 * w, 10, 7, skin, Vector3(0.46, 1.16, 0.88))
+	k.sphere(MeshKit.t(at + Vector3(0, -0.04 * w, 0)), 0.041 * w, 14, 9, skin, Vector3(0.46, 1.16, 0.88))
 	# Palm heel & knuckle ridge
-	k.sphere(MeshKit.t(at + Vector3(-side * 0.008 * w, -0.03 * w, 0.014 * w)), 0.022 * w, 8, 6, shade, Vector3(0.75, 1.05, 0.9))
+	k.sphere(MeshKit.t(at + Vector3(-side * 0.008 * w, -0.03 * w, 0.014 * w)), 0.022 * w, 10, 7, shade, Vector3(0.75, 1.05, 0.9))
 	for f in 4:
 		var z:= (0.022 - f * 0.0145) * w
 		var base:= at + Vector3(- side * 0.004 * w, -0.08 * w, z)
 		var l1:= (0.031 if f in [1, 2] else 0.026) * w
 		var mid:= base + (Vector3.DOWN * 0.75 + pn * 0.35).normalized() * l1
 		var tip:= mid + (Vector3.DOWN * 0.3 + pn * 0.8).normalized() * l1 * 0.85
-		k.sphere(MeshKit.t(base), 0.009 * w, 6, 5, skin)
+		k.sphere(MeshKit.t(base), 0.009 * w, 8, 6, skin)
 		_seg(k, base, mid, 0.0085 * w, 0.0076 * w, 6, skin, false, shade)
 		_seg(k, mid, tip, 0.0076 * w, 0.0052 * w, 6, skin, true, nail)
+		k.sphere(MeshKit.t(mid),0.0077*w,8,5,skin)
+		k.sphere(MeshKit.t(tip),0.0054*w,7,5,nail)
 	var tb:= at + Vector3(- side * 0.012 * w, -0.035 * w, 0.03 * w)
 	var tm:= tb + Vector3(- side * 0.25, -0.75, 0.6).normalized() * 0.03 * w
 	_seg(k, tb, tm, 0.0096 * w, 0.008 * w, 6, skin, false, shade)
@@ -575,27 +808,37 @@ static func _arms(parts: Dictionary, upper: Color, fore: Color, skin: Color, nai
 		var sd:= 1.0 if side == "l" else -1.0
 		var ua:= _k()
 		# Sculpted deltoid cap + anatomical bicep/tricep loft
-		ua.sphere(MeshKit.t(Vector3(0.004 * sd * w, -0.014, 0)), 0.066 * w, 14, 9, upper, Vector3(1.06, 1.08, 0.98))
+		ua.sphere(MeshKit.t(Vector3(0.004 * sd * w, -0.014, 0)), 0.066 * w, 20, 12, upper, Vector3(1.06, 1.08, 0.98))
 		ua.loft(Transform3D(), [
 			[-0.295, 0.048 * w, 0.047 * w, 0.005, upper_sh],
+			[-0.26, 0.051*w, 0.053*w, 0.009, upper_sh],
 			[-0.215, 0.059 * w, 0.056 * w, 0.008, upper],
+			[-0.17, 0.066*w, 0.069*w, 0.012, upper],
 			[-0.125, 0.067 * w, 0.065 * w, 0.006, upper],
 			[-0.030, 0.066 * w, 0.063 * w, 0.000, upper],
-		], 14, false)
-		ua.sphere(MeshKit.t(Vector3(0, -0.30, 0.005)), 0.049 * w, 10, 7, upper_sh, Vector3(0.98, 0.96, 1.02))
+		], 20, false)
+		ua.sphere(MeshKit.t(Vector3(0, -0.30, 0.005)), 0.049 * w, 16, 10, upper_sh, Vector3(0.98, 0.96, 1.02))
 		parts["sh_" + side] = ua
 		var fa:= _k()
 		# Sculpted forearm brachioradialis taper + wrist fold
 		fa.loft(Transform3D(), [
 			[-0.245, 0.032 * w, 0.030 * w, 0.000, fore_sh],
+			[-0.203, 0.036*w, 0.034*w, 0.002, fore],
 			[-0.155, 0.043 * w, 0.041 * w, 0.003, fore],
+			[-0.10, 0.050*w, 0.047*w, 0.006, fore],
 			[-0.065, 0.052 * w, 0.050 * w, 0.006, fore],
 			[0.002,  0.049 * w, 0.048 * w, 0.005, fore_sh],
-		], 14, false)
+		], 20, false)
 		if cuff.a > 0.0:
 			_seg(fa, Vector3(0, -0.195, 0), Vector3(0, -0.248, 0), 0.044 * w, 0.041 * w, 14, cuff, true, cuff.darkened(0.14))
 			_seg(fa, Vector3(0, -0.242, 0), Vector3(0, -0.249, 0), 0.042 * w, 0.042 * w, 14, cuff.lightened(0.12), false)
-		fa.sphere(MeshKit.t(Vector3(0, -0.252, 0)), 0.032 * w, 10, 6, skin, Vector3(1.0, 0.72, 0.92))
+		fa.sphere(MeshKit.t(Vector3(0, -0.252, 0)), 0.032 * w, 14, 8, skin, Vector3(1.0, 0.72, 0.92))
+		if upper==skin:
+			ua.sphere(MeshKit.t(Vector3(0.006*sd,-0.162,0.042*w),Vector3(-0.06,0,0.04*sd)),0.043*w,14,10,upper.lightened(0.028),Vector3(0.94,2.34,0.92))
+		elif upper==fore:
+			_fold(ua,-0.245,0.055*w,0.008,0.012,0.017,upper,sd)
+		if fore!=skin:
+			_fold(fa,-0.048,0.052*w,0.006,0.012,-0.012,fore,sd)
 		parts["el_" + side] = fa
 		var ho:= _k()
 		_hand(ho, Vector3(0, -0.255, 0.0), skin, nail, w, sd)
@@ -610,15 +853,16 @@ static func _legs(parts: Dictionary, thigh: Color, shin: Color, shoe: Color, w:=
 	var shoe_hi:= shoe.lightened(0.12)
 	for side: String in ["l", "r"]:
 		var th:= _k()
-		th.sphere(MeshKit.t(Vector3(0, 0.0, 0)), 0.084 * w * wide, 14, 9, thigh)
+		th.sphere(MeshKit.t(Vector3(0, 0.0, 0)), 0.084 * w * wide, 18, 11, thigh)
 		# Sculpted quad & hamstring contour
 		th.loft(Transform3D(), [
 			[-0.445, 0.060 * w * wide, 0.060 * w * wide, 0.008, th_sh],
+			[-0.392,0.064*w*wide,0.063*w*wide,0.01,thigh],
 			[-0.310, 0.072 * w * wide, 0.074 * w * wide, 0.011, thigh],
 			[-0.150, 0.086 * w * wide, 0.088 * w * wide, 0.006, thigh],
 			[-0.015, 0.085 * w * wide, 0.085 * w * wide, 0.000, thigh],
-		], 14, false)
-		th.sphere(MeshKit.t(Vector3(0, -0.45, 0.009)), 0.060 * w * wide, 12, 8, th_sh, Vector3(0.98, 1.0, 1.04))
+		], 20, false)
+		th.sphere(MeshKit.t(Vector3(0, -0.45, 0.009)), 0.060 * w * wide, 16, 10, th_sh, Vector3(0.98, 1.0, 1.04))
 		parts["hip_" + side] = th
 		var sh:= _k()
 		var ankle_w:= 0.044 * w * (1.0 + (wide - 1.0) * 1.18)
@@ -626,16 +870,16 @@ static func _legs(parts: Dictionary, thigh: Color, shin: Color, shoe: Color, w:=
 		sh.loft(Transform3D(), [
 			[-0.415, ankle_w, ankle_w * 1.02, -0.004, sh_sh],
 			[-0.275, ankle_w * 1.12, ankle_w * 1.16, -0.008, shin],
+			[-0.195,calf_w*0.94,calf_w,-0.012,shin],
 			[-0.125, calf_w, calf_w * 1.06, -0.006, shin],
 			[0.002,  0.060 * w * wide, 0.060 * w * wide, 0.008, sh_sh],
-		], 14, false)
-		# Sculpted footwear: ankle collar, heel counter, curved vamp/toe box, and layered sole
-		sh.sphere(MeshKit.t(Vector3(0, -0.425, -0.008)), 0.045 * w, 10, 7, shoe, Vector3(1.0, 0.92, 1.08))
-		sh.sphere(MeshKit.t(Vector3(0, -0.456, -0.042 * w)), 0.040 * w, 10, 6, shoe.darkened(0.1), Vector3(1.02, 0.85, 0.95))
-		_seg(sh, Vector3(0, -0.450, -0.025), Vector3(0, -0.460, 0.162 * w), 0.042 * w, 0.032 * w, 12, shoe, true, shoe_hi, 1.24)
-		sh.sphere(MeshKit.t(Vector3(0, -0.462, 0.162 * w)), 0.033 * w, 10, 6, shoe_hi, Vector3(1.26, 0.72, 1.0))
-		sh.box(MeshKit.t(Vector3(0, -0.484, 0.06 * w)), Vector3(0.102 * w, 0.011, 0.252 * w), sole_c)
-		sh.box(MeshKit.t(Vector3(0, -0.492, 0.058 * w)), Vector3(0.106 * w, 0.009, 0.258 * w), sole_c.darkened(0.28))
+		], 20, false)
+		if w<1.34:
+			_fold(th,-0.388,0.064*w*wide,0.01,0.014,0.018,thigh,0.6)
+			_fold(sh,-0.039,0.062*w*wide,0.003,0.011,-0.016,shin,0.9)
+			_fold(sh,-0.337,ankle_w*1.08,-0.005,0.012,0.009,shin,1.4)
+		sh.sphere(MeshKit.t(Vector3(0,-0.414,-0.002)),0.048*w,14,8,shoe,Vector3(0.98,0.92,1.1))
+		_shoe(sh,shoe,sole_c,w,1.0 if side=="l" else -1.0)
 		parts["kn_" + side] = sh
 static func _traps(k: MeshKit, col: Color, w: float) -> void:
 	for s in [-1.0, 1.0]:
@@ -659,32 +903,39 @@ static func _head_base(skin_in: Color, shade: Color, w:= 1.0) -> MeshKit:
 	for s in [-1.0, 1.0]:
 		_seg(k, Vector3(0.036 * s * w, 0.045, -0.004), Vector3(0.012 * s * w, -0.055, 0.044 * w), 0.012 * w, 0.008 * w, 6, Color(shade.r, shade.g, shade.b, 0.0))
 	# Continuous anime jaw, cheek and brow sections with sculpted chin taper & flattened facial plane.
-	var rings:= [[0.032, 0.013, 0.046, 0.036], [0.045, 0.034, 0.029, 0.062],
-		[0.064, 0.057, 0.020, 0.075], [0.088, 0.075, 0.009, 0.089],
-		[0.120, 0.089, 0.000, 0.101], [0.147, 0.095, -0.005, 0.102],
-		[0.176, 0.096, -0.006, 0.105], [0.205, 0.091, -0.009, 0.100],
+	var rings:= [[0.034, 0.010, 0.046, 0.036], [0.037, 0.021, 0.038, 0.050], [0.045, 0.034, 0.029, 0.062],
+		[0.054, 0.046, 0.023, 0.070], [0.064, 0.056, 0.020, 0.075], [0.076, 0.066, 0.015, 0.082], [0.088, 0.074, 0.009, 0.089],
+		[0.103, 0.082, 0.004, 0.096], [0.120, 0.089, 0.000, 0.101], [0.134, 0.092, -0.003, 0.101], [0.147, 0.095, -0.005, 0.102],
+		[0.162, 0.096, -0.006, 0.104], [0.176, 0.096, -0.006, 0.105], [0.205, 0.091, -0.009, 0.100],
 		[0.232, 0.078, -0.012, 0.086], [0.254, 0.051, -0.012, 0.060], [0.267, 0.001, -0.012, 0.001]]
 	var last: Array[Vector3] = []
 	for row: Array in rings:
 		var ring: Array[Vector3] = []
-		for i in 28:
-			var a:= TAU * i / 28.0
+		for i in 44:
+			var a:= TAU * i / 44.0
 			var front:= cos(a)
-			var z:= pow(front, 0.60) if front > 0.0 else front
+			var z:= pow(front, 0.73) if front > 0.0 else front
 			ring.append(Vector3(sin(a) * row[1] * w, row[0], row[2] + row[3] * z))
 		if not last.is_empty():
-			for i in 28:
-				var j:= (i+1)%28
+			for i in 44:
+				var j:= (i+1)%44
 				var normal:= (ring[i]+ring[j])*0.5 - Vector3(0,0.15,-0.01)
 				var tint:= skin.lerp(neck_sh, 0.58 if row[0] < 0.068 else (0.14 if row[0] < 0.095 else 0.04))
 				k._quad(last[i],last[j],ring[j],ring[i],normal,tint)
 		last = ring
 	# Sculpted ears with inner concha shadow
 	for s in [-1.0, 1.0]:
-		k.sphere(MeshKit.t(Vector3(0.095 * s * w, 0.142, -0.004)), 0.023 * w, 10, 7, Color(skin.r * 0.96, skin.g * 0.94, skin.b * 0.93, 0.4), Vector3(0.42, 1.04, 0.78))
-		k.sphere(MeshKit.t(Vector3(0.099 * s * w, 0.141, 0.001)), 0.012 * w, 8, 5, Color(shade.r * 0.9, shade.g * 0.85, shade.b * 0.85, 0.0), Vector3(0.32, 0.85, 0.55))
+		k.sphere(MeshKit.t(Vector3(0.095 * s * w, 0.142, -0.004)), 0.023 * w, 16, 10, Color(skin.r * 0.96, skin.g * 0.94, skin.b * 0.93, 0.4), Vector3(0.42, 1.04, 0.78))
+		k.sphere(MeshKit.t(Vector3(0.099 * s * w, 0.141, 0.001)), 0.012 * w, 12, 7, Color(shade.r * 0.9, shade.g * 0.85, shade.b * 0.85, 0.0), Vector3(0.32, 0.85, 0.55))
+		var ear:=Color(skin.r,skin.g*0.93,skin.b*0.93,0.08)
+		var p:=Vector3(0.098*s*w,0.126,0.002)
+		for j in 11:
+			var a:=-1.28+0.432*(j+1)
+			var v:=Vector3((0.098+0.006*cos(a))*s*w,0.141+0.018*sin(a),0.007+0.004*cos(a))
+			_seg(k,p,v,0.0028,0.0025,7,ear,false)
+			p=v
 	# Crisp anime nose bridge + subtle underside shadow
-	_seg(k, Vector3(0, 0.154, 0.094), Vector3(0, 0.115, 0.112), 0.0075 * w, 0.0028 * w, 9, Color(skin_in.r * 0.97, skin_in.g * 0.94, skin_in.b * 0.93, 0.0))
+	_seg(k, Vector3(0, 0.154, 0.094), Vector3(0, 0.115, 0.112), 0.004 * w, 0.0034 * w, 12, Color(skin_in.r * 0.97, skin_in.g * 0.94, skin_in.b * 0.93, 0.0))
 	k.sphere(MeshKit.t(Vector3(0, 0.112, 0.107)), 0.005 * w, 6, 4, Color(shade.r * 0.88, shade.g * 0.82, shade.b * 0.82, 0.0), Vector3(1.2, 0.5, 0.6))
 	return k
 static func _eyes(k: MeshKit, iris_in: Color, lash_in: Color, brow_in: Color, brow_tilt: float, glow:= 1.0, narrow:= 1.0, lid_skin:= Color(0, 0, 0, 0)) -> void:
@@ -705,6 +956,14 @@ static func _eyes(k: MeshKit, iris_in: Color, lash_in: Color, brow_in: Color, br
 		# Dual anime catchlights (primary upper + secondary lower sparkle)
 		k.sphere(MeshKit.t(e + Vector3(-0.0042 * s, 0.0032 * narrow, 0.0110)), 0.0029, 8, 5, Color(1.05, 1.05, 1.08, 0.0), Vector3(1.0, 1.0, 0.5))
 		k.sphere(MeshKit.t(e + Vector3(0.0034 * s, -0.0038 * narrow, 0.0108)), 0.0015, 6, 4, Color(1.0, 1.0, 1.0, 0.0), Vector3(1.0, 1.0, 0.5))
+		var crease:=Color(0.43,0.24,0.22,0)
+		var prev:=e+Vector3(-0.021*s,-0.003*narrow,0.006)
+		for j in range(1,10):
+			var f:=j/9.0
+			var p:=e+Vector3(s*(f*0.048-0.021),(-0.003+0.004*f-0.009*sin(f*PI))*narrow,0.0065+0.001*sin(f*PI)-0.004*f)
+			_seg(k,prev,p,0.00058,0.00062,6,crease,false)
+			prev=p
+		_seg(k,e+Vector3(0.020*s,0.010*narrow,0.005),e+Vector3(0.033*s,0.016*narrow,0.001),0.0016,0.00022,6,lash)
 		var line:= Color(0.11, 0.08, 0.12, 0.0)
 		var inner:= e + Vector3(-0.024 * s, 0.002, 0.0075)
 		var peak:= e + Vector3(0.006 * s, 0.0085 * narrow, 0.0092)
@@ -727,19 +986,21 @@ static func _lock(k: MeshKit, root: Vector3, end: Vector3, width: float, bend: V
 	var normal:= side.cross(axis).normalized()
 	var sheen:= col.lerp(tip, 0.45).lightened(0.14)
 	var last: Array[Vector3] = []
-	for i in 5:
-		var t:= i * 0.25
+	var facets:=6 if width<0.025 or width>0.036 else 8
+	var spans:=4 if width<0.025 or width>0.036 else 6
+	for i in spans+1:
+		var t:=float(i)/spans
 		var mid:= root.lerp(end, t) + bend * sin(t * PI)
-		var size: float = width * [0.84, 1.04, 0.76, 0.39, 0.005][i]
+		var size: float = width * [0.80,0.98,1.03,0.80,0.55,0.28,0.014][roundi(t*6.0)]
 		var ring: Array[Vector3] = []
-		for j in 6:
-			var a:= TAU * j / 6.0
+		for j in facets:
+			var a:= TAU * j / facets
 			ring.append(mid + (side * cos(a) + normal * sin(a) * 0.52) * size)
 		if i > 0:
-			var base_tone:= sheen if i == 2 else col.lerp(tip, t * 0.9)
-			for j in 6:
-				var u:= (j + 1) % 6
-				var tone:= base_tone.darkened(0.12 if j > 2 else 0.0)
+			var base_tone:= sheen if i==spans/2 else col.lerp(tip, t * 0.9)
+			for j in facets:
+				var u:= (j + 1) % facets
+				var tone:= base_tone.darkened(0.12 if j>=facets/2 else 0.0)
 				k._quad(last[j], last[u], ring[u], ring[j], (ring[j] + ring[u]) * 0.5 - mid, tone)
 		last = ring
 
@@ -772,7 +1033,7 @@ static func _hair(k: MeshKit, col: Color, tip: Color, seed_v: int, n: int, up: f
 		_lock(k, base3, base3 + dir3 * length * r.randf_range(0.48, 0.68), 0.023, Vector3(0.006 * sd, -0.008, -0.008), root_sh, tip)
 	for b: Array in bangs:
 		var base2:= Vector3(b[0], 0.244, 0.074)
-		var tipp:= base2 + Vector3(b[2], - minf(float(b[1]), 0.068), 0.028)
+		var tipp:= base2 + Vector3(b[2],-minf(float(b[1])*(1.13 if seed_v==5 else 1.0),0.085),0.038)
 		_lock(k, base2, tipp, 0.023, Vector3(0.011, 0.002, 0.014), col, tip)
 static func build_gojo(per_vertex: bool, borrowed:= false) -> Rig:
 	var hair:= Color("eef1f8"); var hair_tip:= Color("d6e0f5"); var skin:= Color("ebc6ae"); var shade:= Color("d6ab94")
@@ -810,23 +1071,22 @@ static func build_gojo(per_vertex: bool, borrowed:= false) -> Rig:
 			# Athletic compression-shirt pectoral/deltoid contours for Yutajo
 			for s in [-1.0, 1.0]:
 				ch.sphere(MeshKit.t(Vector3(0.075 * s, 0.31, 0.092)), 0.076, 12, 8, navy2.lightened(0.06), Vector3(1.18, 0.74, 0.45))
-		_seg(ch, Vector3(0, 0.38, 0.0), Vector3(0, 0.6, 0.0), 0.080, 0.074, 16, navy, true, navy2)
-		_seg(ch, Vector3(0, 0.57, 0.0), Vector3(0, 0.605, 0.0), 0.071, 0.071, 16, navy_dark, false)
+		_seg(ch, Vector3(0, 0.38, 0.0), Vector3(0, 0.6, 0.0), 0.085, 0.083, 24, navy, true, navy2)
+		_seg(ch, Vector3(0, 0.57, 0.0), Vector3(0, 0.605, 0.0), 0.083, 0.085, 24, navy_dark, false)
 		_traps(ch, navy2, 1.02)
-		ch.box(MeshKit.t(Vector3(0, 0.2, 0.135)), Vector3(0.014, 0.44, 0.01), Color("3c4766", 0.0))
-		_seg(ch, Vector3(0, 0.372, 0.0), Vector3(0, 0.394, 0.0), 0.084, 0.084, 16, Color(navy_dark.r, navy_dark.g, navy_dark.b, 0.0), false)
-		var fold_d:= Color(navy.r * 0.84, navy.g * 0.84, navy.b * 0.84, 0.0)
-		var fold_l:= Color(minf(1.0, navy.r * 1.18), minf(1.0, navy.g * 1.18), minf(1.0, navy.b * 1.18), 0.0)
-		for s in [-1.0, 1.0]:
-			ch.box(MeshKit.t(Vector3(0.15 * s, 0.3, 0.072), Vector3(0, 0, 0.35 * s)), Vector3(0.014, 0.13, 0.012), fold_d)
-			ch.box(MeshKit.t(Vector3(0.07 * s, 0.04, 0.122), Vector3(0, 0, 0.55 * s)), Vector3(0.012, 0.17, 0.01), fold_d)
-			ch.box(MeshKit.t(Vector3(0.1 * s, 0.15, 0.128), Vector3(0, 0, -0.3 * s)), Vector3(0.012, 0.11, 0.01), fold_l)
-		ch.cyl(MeshKit.t(Vector3(0, 0.52, 0.074), Vector3(PI * 0.5, 0, 0)), 0.016, 0.016, 0.008, 12, Color("b49858", 0.0))
-		ch.cyl(MeshKit.t(Vector3(0, 0.52, 0.0825), Vector3(PI * 0.5, 0, 0)), 0.0085, 0.0085, 0.002, 10, Color("6e5c34", 0.0))
+		var fabric:=ch.v.duplicate()
+		if not borrowed:
+			_trim(ch,fabric,Vector2(0,0.42),Vector2(0.068,0.012),Vector2(0.036,0.01),0.006,0.005,navy_dark,0.002,24,true)
+			_trim(ch,fabric,Vector2(-0.009,0.416),Vector2(0.060,0.012),Vector2(0.036,0.01),0.001,0.001,navy2.lightened(0.13))
+		for side in [-1.0,1.0]:
+			for j in 3:
+				_trim(ch,fabric,Vector2(side*(0.144-j*0.012),0.272-j*0.087),Vector2(side*0.064,0.213-j*0.076),Vector2(0,-0.008),0.005,0.0007,navy2.lightened(0.044),0.0017,10)
+		ch.cyl(MeshKit.t(Vector3(0, 0.52, 0.082), Vector3(PI * 0.5, 0, 0)), 0.016, 0.016, 0.008, 12, Color("b49858", 0.0))
+		ch.cyl(MeshKit.t(Vector3(0, 0.52, 0.090), Vector3(PI * 0.5, 0, 0)), 0.0085, 0.0085, 0.002, 10, Color("6e5c34", 0.0))
 		parts["spine"] = ch
 		var hd:= _head_base(skin, shade)
 		_eyes(hd, Color(0.30, 0.88, 1.05), Color("f6f9ff"), hair, -0.05, 1.38, 1.0, skin)
-		hd.box(MeshKit.t(Vector3(0, 0.083, 0.098)), Vector3(0.028, 0.0042, 0.004), Color("b06a62", 0.0))
+		_lips(hd,Color("945651"),0.0023 if not borrowed else 0.0,0.015)
 		for s in [-1.0, 1.0]:
 			hd.box(MeshKit.t(Vector3(0.0155 * s, 0.085, 0.0975), Vector3(0, 0, 0.48 * s)), Vector3(0.007, 0.0036, 0.004), Color("b06a62", 0.0))
 		parts["lid"] = _lid(skin)
@@ -848,7 +1108,7 @@ static func build_gojo(per_vertex: bool, borrowed:= false) -> Rig:
 				_seg(hd,Vector3(0.02*sign_x,0.129,0.099),Vector3(0.059*sign_x,0.126,0.089),0.0022,0.0005,5,Color("9a615f",0.0))
 			_hair(hd,hair,hair_tip,84,42,0.72,0.16,[[-0.08,0.065,-0.019],[-0.065,0.049,-0.014],[0.058,0.041,0.02],[0.078,0.064,0.025]])
 		else:
-			_hair(hd, hair, hair_tip, 5, 38, 0.94, 0.175, [[-0.078, 0.062, -0.012], [-0.054, 0.068, 0.008], [-0.022, 0.072, 0.014], [0.004, 0.074, -0.005], [0.028, 0.070, -0.015], [0.058, 0.064, -0.006], [0.080, 0.056, 0.014]])
+			_hair(hd, hair, hair_tip, 5, 38, 0.94, 0.175, [[-0.078, 0.062, -0.012], [-0.054, 0.068, 0.008], [-0.022, 0.072, 0.014], [0.004, 0.082, -0.005], [0.028, 0.070, -0.015], [0.058, 0.064, -0.006], [0.080, 0.056, 0.014]])
 		parts["head"] = hd
 		_arms(parts, skin if borrowed else navy, skin if borrowed else navy, skin, Color("e8c8b8"), 1.0, navy_dark)
 		if borrowed:
@@ -900,43 +1160,35 @@ static func build_sukuna(per_vertex: bool) -> Rig:
 			[0.37,  0.214, 0.138, 0.004, robe],
 			[0.45,  0.180, 0.112, -0.004, robe2],
 		], 18, true)
-		ch.sphere(MeshKit.t(Vector3(0, 0.33, 0.105)), 0.064, 12, 8, skin, Vector3(0.76, 1.28, 0.5))
-		for s in [-1.0, 1.0]:
-			_seg(ch, Vector3(0.06 * s, 0.45, 0.1), Vector3(-0.03 * s, 0.13, 0.138), 0.019, 0.018, 8, Color(robe2.r, robe2.g, robe2.b, 0.25), true, Color(robe2.r, robe2.g, robe2.b, 0.25), 0.5)
+		# Inner panel follows the actual robe, including its V opening.
+		var front:=ch.v.duplicate()
+		_trim(ch,front,Vector2(0,0.261),Vector2(0,0.449),Vector2.ZERO,0.003,0.070,skin,0.002,22,true)
+		ch.loft(Transform3D(),[[0.42,0.056,0.036,0.081,skin],[0.445,0.062,0.042,0.071,skin],[0.482,0.055,0.044,0.034,skin],[0.52,0.052,0.052,0.0,skin]],22,false)
 		_seg(ch, Vector3(0, 0.38, -0.01), Vector3(0, 0.5, 0.0), 0.058, 0.052, 14, skin, false)
 		_traps(ch, robe, 1.04)
-		_seg(ch, Vector3(0, 0.43, -0.02), Vector3(0, 0.548, -0.015), 0.086, 0.068, 16, robe2, false)
+		_seg(ch, Vector3(0, 0.43, -0.02), Vector3(0, 0.548, -0.015), 0.069, 0.054, 16, skin, false)
 		parts["spine"] = ch
 		var hd:= _head_base(skin, shade)
 		_eyes(hd, Color("eb1636"), ink, hair, 0.55, 1.22, 0.78, skin)
-		hd.box(MeshKit.t(Vector3(0.003, 0.082, 0.098), Vector3(0, 0, 0.16)), Vector3(0.038, 0.0042, 0.004), Color("7a2a30", 0.0))
+		_lips(hd,Color("762534"),0.0048,0.019)
 		parts["lid"] = _lid(skin)
 		parts["mouth"] = _mouth_mesh()
 		for i in 2:
 			var hk2:= _k()
 			_seg(hk2, Vector3.ZERO, Vector3(0, -0.13, 0), 0.034, 0.0, 6, Color(hair.r, hair.g, hair.b, 0.6), true, Color(hair_tip.r, hair_tip.g, hair_tip.b, 0.6), 0.7)
 			parts["dg_hair_%d" % (i + 1)] = hk2
-		for s in [-1.0, 1.0]:
-			hd.box(MeshKit.t(Vector3(0.04 * s, 0.128, 0.099), Vector3(0, 0, 0.12 * s)), Vector3(0.042, 0.004, 0.004), ink0)
-			hd.box(MeshKit.t(Vector3(0.04 * s, 0.121, 0.099), Vector3(0, 0, 0.12 * s)), Vector3(0.036, 0.004, 0.004), ink0)
-			hd.box(MeshKit.t(Vector3(0.073 * s, 0.1, 0.086), Vector3(0, 0.55 * s, 0.6 * s)), Vector3(0.036, 0.0042, 0.004), ink0)
-			hd.box(MeshKit.t(Vector3(0.018 * s, 0.212, 0.093), Vector3(0, 0, 0.5 * s)), Vector3(0.028, 0.0042, 0.004), ink0)
-		hd.box(MeshKit.t(Vector3(0, 0.152, 0.104)), Vector3(0.0042, 0.024, 0.004), ink0)
+		_sukuna_marks(hd, ink0, Color("eb1636"), true)
 		for side in [-1.0,1.0]:
-			var under:= Vector3(0.042*side,0.123,0.094)
-			hd.sphere(MeshKit.t(under,Vector3(0,0,side*0.22)),0.015,12,7,ink0,Vector3(1.38,0.46,0.22))
-			hd.sphere(MeshKit.t(under+Vector3(0,0,0.0032)),0.0052,10,6,Color(1.08, 0.12, 0.26, 0.0))
-			_seg(hd,Vector3(0.065*side,0.129,0.086),Vector3(0.044*side,0.085,0.093),0.0048,0.0014,6,ink0)
-			var collar:= Color("4c3d54",0.22)
-			var left:= Vector3(0.071*side,0.452,0.074)
-			var lower:= Vector3(0.045*side,0.36,0.138)
-			var cross:= Vector3(0,0.249,0.15)
-			_seg(ch,left,lower,0.015,0.013,10,collar)
-			_seg(ch,lower,cross,0.013,0.011,10,collar)
-			if side > 0.0:
-				_seg(ch,cross,Vector3(-0.094,0.046,0.127),0.012,0.009,10,collar)
+			var collar:=Color("433044")
+			var end:=Vector2(0,0.248)
+			_seg(ch,Vector3(0.074*side,0.434,0.117),Vector3(0.063*side,0.495,0.055),0.015,0.012,12,collar,true,collar,0.48)
+			_seg(ch,Vector3(0.063*side,0.495,0.055),Vector3(0.061*side,0.513,-0.018),0.012,0.010,12,collar,true,collar,0.45)
+			_trim(ch,front,Vector2(0.074*side,0.436),end,Vector2(0.006*side,-0.005),0.015,0.012,collar,0.010,24,true)
+			_trim(ch,front,Vector2(0.089*side,0.433),Vector2(0.014*side,0.246),Vector2(0.005*side,0),0.0038,0.0025,robe2,0.007,20)
+			if side>0.0:
+				_trim(ch,front,end,Vector2(-0.10,0.024),Vector2(-0.004,0),0.012,0.01,collar,0.007,21,true)
 			for i in 3:
-				_seg(ch,Vector3(0.16*side,0.26-i*0.047,0.085),Vector3(0.034*side,0.198-i*0.048,0.136),0.0075,0.0018,5,Color("bcb4aa",0.05))
+				_trim(ch,front,Vector2(0.16*side,0.26-i*0.048),Vector2(0.041*side,0.198-i*0.048),Vector2(0,-0.004),0.005,0.0009,Color("c5bcb4"),0.002,10)
 		_hair(hd, hair, hair_tip, 11, 40, 1.18, 0.205, [[-0.064, 0.052, -0.012], [0.016, 0.052, -0.008], [0.062, 0.046, 0.012]])
 		parts["head"] = hd
 		_arms(parts, robe, skin, skin, Color("2a1418"), 1.04)
@@ -1201,7 +1453,7 @@ static func _jacket(col: Color, col2: Color, skin: Color, collar: String, w:= 1.
 static func _face(parts: Dictionary, skin: Color, shade: Color, iris: Color, lash: Color, brow: Color, tilt: float, narrow:= 1.0, mouth:= Color("b06a62")) -> MeshKit:
 	var hd:= _head_base(skin, shade)
 	_eyes(hd, iris, lash, brow, tilt, 1.0, narrow, skin)
-	hd.box(MeshKit.t(Vector3(0, 0.083, 0.098)), Vector3(0.026, 0.0042, 0.004), Color(mouth.r, mouth.g, mouth.b, 0.0))
+	_lips(hd,mouth,0.0002,0.014)
 	parts["lid"] = _lid(skin)
 	parts["mouth"] = _mouth_mesh()
 	return hd
@@ -1271,7 +1523,7 @@ static func build_yuji(per_vertex: bool) -> Rig:
 		for s in [-1.0, 1.0]:
 			_seg(ch, Vector3(0.05 * s, 0.5, 0.072), Vector3(0.04 * s, 0.31, 0.124), 0.0072, 0.0062, 6, Color("ece6de", 0.0))
 			ch.sphere(MeshKit.t(Vector3(0.04 * s, 0.304, 0.125)), 0.0075, 6, 4, Color("c4b48a", 0.0))
-		ch.cyl(MeshKit.t(Vector3(0, 0.52, 0.074), Vector3(PI * 0.5, 0, 0)), 0.015, 0.015, 0.008, 12, Color("b49858", 0.0))
+		ch.cyl(MeshKit.t(Vector3(0, 0.52, 0.082), Vector3(PI * 0.5, 0, 0)), 0.015, 0.015, 0.008, 12, Color("b49858", 0.0))
 		parts["spine"] = ch
 		parts["dg_hood"] = _panel(0.22, 0.19, 0.045, red, red.darkened(0.32), 1.24)
 		var hd:= _face(parts, skin, shade, Color("8e5838"), Color("2a1a18"), root, 0.22, 1.0)
@@ -1285,7 +1537,14 @@ static func build_yuji(per_vertex: bool) -> Rig:
 		hd.sphere(MeshKit.t(Vector3(0, 0.15, -0.05)), 0.107, 16, 10, Color(root.r, root.g, root.b, 0.6), Vector3(1.03, 0.91, 0.97))
 		_hair(hd, hair, hair_tip, 21, 34, 1.05, 0.125, [[-0.062, 0.052, -0.012], [-0.03, 0.062, 0.006], [0.0, 0.066, -0.004], [0.03, 0.062, 0.01], [0.062, 0.052, -0.006]])
 		parts["head"] = hd
-		_arms(parts, navy, navy, skin, Color("e8c8b8"), 1.03, navy2)
+		_arms(parts, navy, navy, Color("9c1d28"), Color("26121a"), 1.03, Color("4c0d14"))
+		# Shinjuku Awakened Yuji crimson Cursed-Tool / Blood-Manipulation forearm gauntlets & dorsal fin ridges
+		for side_y in ["l", "r"]:
+			var sdy:= 1.0 if side_y == "l" else -1.0
+			var fay: MeshKit = parts["el_" + side_y]
+			_seg(fay, Vector3(0, -0.085, 0.003), Vector3(0, -0.248, 0.0), 0.052, 0.039, 14, Color("9c1d28"), false, Color("5a1019"))
+			_seg(fay, Vector3(0, -0.080, 0.003), Vector3(0, -0.094, 0.003), 0.054, 0.054, 14, Color("2a0b10"), false)
+			_seg(fay, Vector3(0.012 * sdy, -0.095, -0.046), Vector3(0.008 * sdy, -0.240, -0.036), 0.011, 0.004, 6, Color("4c0d14"), true, Color("c42c38"))
 		_legs(parts, pants, pants, red, 1.03, 1.06, Color("f4f2ec"))
 		parts = _bake_parts("yuji", parts)
 	return _finish_rig("yuji", parts, 1.0, SPEC_YUJI, "relaxed", 404, per_vertex)
@@ -1310,7 +1569,7 @@ static func build_yuta(per_vertex: bool) -> Rig:
 		_seg(ch, Vector3(-0.14, -0.14, -0.155), Vector3(0.22, 0.48, -0.175), 0.030, 0.028, 8, Color("262730"), true, Color("383a48"), 0.72)
 		_seg(ch, Vector3(0.12, 0.46, 0.095), Vector3(-0.13, 0.05, 0.130), 0.016, 0.016, 6, Color("30303b"), true, Color("22222b"), 0.4)
 		ch.box(MeshKit.t(Vector3(0.02, 0.30, 0.136), Vector3(0, 0, 0.5)), Vector3(0.032, 0.036, 0.014), Color("a6acb8", 0.0))
-		ch.cyl(MeshKit.t(Vector3(0, 0.52, 0.074), Vector3(PI * 0.5, 0, 0)), 0.015, 0.015, 0.008, 12, Color("a6acb8", 0.0))
+		ch.cyl(MeshKit.t(Vector3(0, 0.52, 0.082), Vector3(PI * 0.5, 0, 0)), 0.015, 0.015, 0.008, 12, Color("a6acb8", 0.0))
 		parts["spine"] = ch
 		var hd:= _face(parts, skin, shade, Color("3c4258"), Color("15161c"), hair, -0.06, 0.90)
 		# Tired dark under-eye rings
@@ -1321,6 +1580,11 @@ static func build_yuta(per_vertex: bool) -> Rig:
 		_hair(hd, hair, hair_tip, 33, 40, 0.38, 0.165, [[-0.072, 0.072, 0.012], [-0.046, 0.078, -0.012], [-0.016, 0.082, 0.014], [0.016, 0.082, -0.012], [0.046, 0.076, 0.012], [0.072, 0.072, -0.012]])
 		parts["head"] = hd
 		_arms(parts, white, white, skin, Color("e8c8b8"), 1.0, white2)
+		# Rika's silver engagement ring on Yuta's left ring finger
+		for hshape in ["open", "fist"]:
+			var hkl: MeshKit = parts["hand_l_" + hshape]
+			var rpos:= Vector3(-0.007, -0.328, 0.006) if hshape == "open" else Vector3(-0.008, -0.296, 0.032)
+			_seg(hkl, rpos, rpos + Vector3(0, -0.006, 0), 0.0092, 0.0092, 10, Color("dce2ee", 0.0), false)
 		_katana(parts["el_r"], steel, Color("8a7640"), Color("1c1c26"))
 		_legs(parts, pants, pants, Color("16161c"), 1.0, 1.05, Color("050506"))
 		parts = _bake_parts("yuta", parts)
@@ -1490,8 +1754,8 @@ static func build_todo(per_vertex: bool) -> Rig:
 			[0.45,  0.200, 0.126, -0.004, top],
 		], 18, true)
 		for s in [-1.0, 1.0]:
-			ch.sphere(MeshKit.t(Vector3(0.22 * s, 0.42, 0.0)), 0.095, 12, 8, skin, Vector3(1.14, 0.94, 1.02))
-			ch.sphere(MeshKit.t(Vector3(0.085 * s, 0.33, 0.122)), 0.098, 12, 8, top2.lightened(0.06), Vector3(1.22, 0.76, 0.52))
+			ch.sphere(MeshKit.t(Vector3(0.22 * s, 0.42, 0.0)), 0.095, 20, 12, skin, Vector3(1.14, 0.94, 1.02))
+			ch.sphere(MeshKit.t(Vector3(0.085 * s, 0.33, 0.122)), 0.098, 20, 12, top2.lightened(0.06), Vector3(1.22, 0.76, 0.52))
 		_traps(ch, skin, 1.16)
 		_seg(ch, Vector3(0, 0.38, -0.01), Vector3(0, 0.52, 0.0), 0.072, 0.064, 14, skin, false)
 		parts["spine"] = ch
@@ -1499,13 +1763,17 @@ static func build_todo(per_vertex: bool) -> Rig:
 		_seg(hd, Vector3(0.042, 0.205, 0.097), Vector3(0.036, 0.095, 0.10), 0.0045, 0.004, 6, Color("8e4840", 0.0))
 		hd.box(MeshKit.t(Vector3(0, 0.066, 0.084)), Vector3(0.054, 0.017, 0.022), Color(shade.r, shade.g, shade.b, 0.6))
 		_hair(hd, hair, hair_tip, 71, 18, 0.2, 0.065, [])
-		hd.cyl(MeshKit.t(Vector3(0, 0.255, -0.06)), 0.042, 0.042, 0.018, 10, Color("202228", 0.0))
-		hd.sphere(MeshKit.t(Vector3(0, 0.275, -0.06)), 0.054, 10, 7, Color(hair.r, hair.g, hair.b, 0.6))
+		hd.cyl(MeshKit.t(Vector3(0, 0.255, -0.06)), 0.042, 0.042, 0.018, 20, Color("202228", 0.0))
+		hd.sphere(MeshKit.t(Vector3(0, 0.275, -0.06)), 0.054, 16, 11, Color(hair.r, hair.g, hair.b, 0.6))
 		var tl:= _k()
 		_seg(tl, Vector3.ZERO, Vector3(0, -0.16, -0.02), 0.038, 0.008, 8, Color(hair.r, hair.g, hair.b, 0.6), true, Color(hair_tip.r, hair_tip.g, hair_tip.b, 0.6), 0.7)
 		parts["dg_tail"] = tl
 		parts["head"] = hd
 		_arms(parts, skin, skin, skin, Color("d9b19a"), 1.26)
+		for sign_x in [-1.0,1.0]:
+			var shoulder: MeshKit = parts["sh_l" if sign_x>0.0 else "sh_r"]
+			shoulder.sphere(MeshKit.t(Vector3(0.046*sign_x,-0.164,-0.034),Vector3(0.15,0,sign_x*0.10)),0.050,13,10,skin.darkened(0.032),Vector3(0.94,2.10,0.92))
+		ch.sphere(MeshKit.t(Vector3(0,0.38,-0.091)),0.10,17,14,skin.darkened(0.043),Vector3(1.68,1.04,0.68))
 		parts.erase("hand_l_open")
 		parts.erase("hand_l_fist")
 		# Detailed Vibraslap prosthetic on left forearm
@@ -1597,6 +1865,8 @@ static func build_ally(kind: String, per_vertex: bool) -> Rig:
 			return build_mahoraga(per_vertex)
 	return build_rika(per_vertex)
 const SPEC_SUKUNA_YUJI:= {"eyes": EYES, "mouth": Vector3(0.003, 0.079, 0.097), "dangles": [
+	["hood", "spine", Vector3(0, 0.5, -0.13), Vector3(14, 0, 0), 0.35, 2.4, 0.55, 30.0, 0.012],
+	["hem_b", "hips", Vector3(0, -0.15, -0.11), Vector3(0, 0, 0), 0.5, 2.8, 0.55, 25.0, 0.012],
 	["hair_1", "head", Vector3(0.05, 0.21, -0.08), Vector3(62, 0, 14), 0.2, 6.5, 0.65, 8.0, 0.004],
 	["hair_2", "head", Vector3(-0.05, 0.21, -0.08), Vector3(62, 0, -14), 0.2, 6.5, 0.65, 8.0, 0.004]]}
 const SPEC_SUKUNA_TRUE:= {"eyes": EYES, "mouth": Vector3(0.003, 0.079, 0.097), "dangles": [
@@ -1658,68 +1928,111 @@ static func _bare_torso(skin: Color, shade: Color, w:= 1.0, abs_rows:= 3) -> Mes
 	_seg(ch, Vector3(0, 0.38, -0.01), Vector3(0, 0.52, 0.0), 0.062 * w, 0.055 * w, 14, skin, false)
 	return ch
 static func _tattoo_torso(ch: MeshKit, ink0: Color, w:= 1.0) -> void:
+	var surface:=ch.v.duplicate()
+	# Twin canonical neck curse bands
+	for nb in 2:
+		var ny:= 0.452 + nb * 0.024
+		_seg(ch, Vector3(0, ny, -0.008), Vector3(0, ny + 0.009, -0.008), (0.061 - nb * 0.003) * w, (0.060 - nb * 0.003) * w, 14, ink0, false)
 	for s in [-1.0, 1.0]:
-		# Curved pectoral & shoulder curse bands
 		for i in 2:
-			var y:= 0.365 - i * 0.036
-			_seg(ch, Vector3(0.025 * s * w, y - 0.012, 0.144 * w), Vector3(0.142 * s * w, y + 0.016, 0.116 * w), 0.0065, 0.005, 6, ink0)
-		# Diagonal rib markings
+			var y:=0.361-0.036*i
+			_trim(ch,surface,Vector2(0.022*s*w,y-0.012),Vector2(0.152*s*w,y+0.016),Vector2(0,-0.003),0.0065,0.005,ink0,0.0034,24)
 		for i in 3:
-			var ry:= 0.18 - i * 0.068
-			_seg(ch, Vector3(0.078 * s * w, ry - 0.018, 0.116 * w), Vector3(0.148 * s * w, ry + 0.024, 0.072 * w), 0.006, 0.0045, 6, ink0)
+			var y:=0.187-0.061*i
+			_trim(ch,surface,Vector2(0.081*s*w,y-0.018),Vector2(0.136*s*w,y+0.024),Vector2(0,-0.004),0.006,0.004,ink0,0.003,12)
 		# Back shoulder blade markings
 		_seg(ch, Vector3(0.035 * s * w, 0.28, -0.124 * w), Vector3(0.155 * s * w, 0.34, -0.106 * w), 0.007, 0.005, 6, ink0)
-static func _arm_tattoos(parts: Dictionary, ink0: Color, w: float) -> void:
+static func _arm_tattoos(parts: Dictionary, ink0: Color, w: float, bare_shoulder:= true) -> void:
 	for side: String in ["l", "r"]:
+		var sd:= 1.0 if side == "l" else -1.0
 		var ua: MeshKit = parts["sh_" + side]
 		var fa: MeshKit = parts["el_" + side]
 		for b in 2:
-			_seg(ua, Vector3(0, -0.128 - b * 0.032, 0), Vector3(0, -0.139 - b * 0.032, 0), 0.066 * w, 0.065 * w, 12, ink0, false)
-			_seg(fa, Vector3(0, -0.204 - b * 0.020, 0), Vector3(0, -0.214 - b * 0.020, 0), 0.039 * w, 0.0375 * w, 12, ink0, false)
+			if bare_shoulder:
+				_seg(ua, Vector3(0, -0.128 - b * 0.032, 0), Vector3(0, -0.139 - b * 0.032, 0), 0.066 * w, 0.065 * w, 12, ink0, false)
+			_seg(fa, Vector3(0, -0.198 - b * 0.022, 0), Vector3(0, -0.209 - b * 0.022, 0), 0.040 * w, 0.0385 * w, 14, ink0, false)
+		if bare_shoulder:
+			# Canonical Sukuna outer-deltoid circle-and-dot curse ring
+			var dc:= Vector3(0.062 * sd * w, -0.048, 0.004)
+			for ri in 12:
+				var a0:= TAU * ri / 12.0
+				var a1:= TAU * (ri + 1) / 12.0
+				_seg(ua, dc + Vector3(0, sin(a0) * 0.026, cos(a0) * 0.026), dc + Vector3(0, sin(a1) * 0.026, cos(a1) * 0.026), 0.0032, 0.0032, 5, ink0, false)
+			ua.sphere(MeshKit.t(dc), 0.0085, 8, 5, ink0, Vector3(0.35, 1.0, 1.0))
 static func _sukuna_marks(hd: MeshKit, ink0: Color, iris: Color, extra_eyes: bool) -> void:
+	# Canonical Sukuna facial curse tattoos: twin concentric forehead crown arches + central spear dip, nose-bridge cross, twin cheek/jaw stripes, and sub-orbital crimson eyes
+	for arch in 2:
+		var ay:= 0.214 - arch * 0.014
+		var dip:= 0.014 if arch == 0 else 0.010
+		for s in [-1.0, 1.0]:
+			var p0:= Vector3(0.0, ay - dip, 0.1005 - arch * 0.0005)
+			var p1:= Vector3(0.026 * s, ay + 0.004, 0.0985)
+			var p2:= Vector3(0.062 * s, ay - 0.008, 0.084)
+			_seg(hd, p0, p1, 0.0034, 0.0032, 5, ink0, false)
+			_seg(hd, p1, p2, 0.0032, 0.0022, 5, ink0, false)
+	# Central forehead diamond/spear tip + nose-bridge horizontal & vertical bars
+	_seg(hd, Vector3(0, 0.228, 0.099), Vector3(0, 0.192, 0.102), 0.0036, 0.0020, 5, ink0)
+	hd.box(MeshKit.t(Vector3(0, 0.151, 0.1045)), Vector3(0.0044, 0.025, 0.004), ink0)
+	hd.box(MeshKit.t(Vector3(0, 0.148, 0.1055)), Vector3(0.022, 0.0038, 0.004), ink0)
 	for s in [-1.0, 1.0]:
 		if extra_eyes:
 			var e:= Vector3(0.042 * s, 0.121, 0.0945)
-			hd.sphere(MeshKit.t(e), 0.0155, 10, 6, Color(0.97, 0.95, 0.95, 0.0), Vector3(1.02, 0.40, 0.32))
+			hd.sphere(MeshKit.t(e, Vector3(0, 0, 0.14 * s)), 0.0155, 10, 6, Color(0.97, 0.95, 0.95, 0.0), Vector3(1.12, 0.40, 0.32))
 			hd.sphere(MeshKit.t(e + Vector3(0, 0, 0.0042)), 0.0082, 10, 6, Color(iris.r * 1.25, iris.g * 1.15, iris.b * 1.15, 0.0), Vector3(0.92, 0.78, 0.36))
 			hd.sphere(MeshKit.t(e + Vector3(0, 0, 0.0062)), 0.0032, 6, 4, Color(0.04, 0.02, 0.03, 0.0), Vector3(1.0, 0.85, 0.4))
-			hd.box(MeshKit.t(e + Vector3(0, 0.0058, 0.0042), Vector3(0, 0, 0.12 * s)), Vector3(0.036, 0.0042, 0.004), ink0)
+			hd.box(MeshKit.t(e + Vector3(0, 0.0058, 0.0042), Vector3(0, 0, 0.14 * s)), Vector3(0.038, 0.0042, 0.004), ink0)
 		else:
 			hd.box(MeshKit.t(Vector3(0.04 * s, 0.128, 0.099), Vector3(0, 0, 0.12 * s)), Vector3(0.042, 0.004, 0.004), ink0)
 			hd.box(MeshKit.t(Vector3(0.04 * s, 0.121, 0.099), Vector3(0, 0, 0.12 * s)), Vector3(0.036, 0.004, 0.004), ink0)
-		hd.box(MeshKit.t(Vector3(0.073 * s, 0.1, 0.086), Vector3(0, 0.55 * s, 0.6 * s)), Vector3(0.036, 0.0045, 0.004), ink0)
-		hd.box(MeshKit.t(Vector3(0.018 * s, 0.212, 0.093), Vector3(0, 0, 0.5 * s)), Vector3(0.028, 0.0045, 0.004), ink0)
-	hd.box(MeshKit.t(Vector3(0, 0.152, 0.104)), Vector3(0.0045, 0.024, 0.004), ink0)
+		# Twin sweeping cheek & jawline curse stripes
+		_seg(hd, Vector3(0.048 * s, 0.104, 0.093), Vector3(0.084 * s, 0.118, 0.068), 0.0034, 0.0024, 5, ink0, false)
+		_seg(hd, Vector3(0.042 * s, 0.088, 0.093), Vector3(0.082 * s, 0.100, 0.066), 0.0032, 0.0022, 5, ink0, false)
 static func build_sukuna_yuji(per_vertex: bool) -> Rig:
-	var hair:= Color("e9a0a8"); var hair_tip:= Color("f8d2d6"); var root:= Color("542c33"); var skin:= Color("eec5a8"); var shade:= Color("d9a88c")
-	var pants:= Color("1b1f2b"); var red:= Color("b8252c"); var ink:= Color("1d0d12"); var iris:= Color("e01634")
+	# Canonical Shibuya 15-Finger Sukuna (Yuji vessel): dark Tokyo High uniform with rolled short sleeves, crimson bunched hoodie collar & hood, exposed tattooed neck & forearms with double black wrist bands, spiky swept-back salmon-pink undercut
+	var hair:= Color("ea9ea6"); var hair_tip:= Color("f9d4d8"); var root:= Color("4c262d"); var skin:= Color("eec5a8"); var shade:= Color("d9a88c")
+	var navy:= Color("1b2030"); var navy2:= Color("262e44"); var pants:= Color("181c28"); var red:= Color("b8252c"); var ink:= Color("1d0d12"); var iris:= Color("e51634")
 	var ink0:= Color(ink.r, ink.g, ink.b, 0.0)
 	var parts:= _baked_parts("sukuna_yuji")
 	if parts.is_empty():
 		var hp:= _k()
 		hp.loft(Transform3D(), [
 			[-0.14, 0.168, 0.118, 0.0, pants.darkened(0.08)],
-			[-0.02, 0.164, 0.114, 0.0, pants],
-			[0.06,  0.168, 0.118, 0.0, Color("101318")],
+			[-0.02, 0.164, 0.114, 0.0, navy],
+			[0.08,  0.160, 0.110, 0.0, navy],
 		], 16, true)
+		hp.cyl(MeshKit.t(Vector3(0, -0.15, 0.0), Vector3.ZERO, Vector3(1, 1, 0.72)), 0.186, 0.168, 0.075, 16, navy, false, navy)
 		parts["hips"] = hp
-		var ch:= _bare_torso(skin, shade, 1.03)
-		_tattoo_torso(ch, ink0, 1.03)
+		parts["dg_hem_b"] = _panel(0.30, 0.11, 0.03, navy, navy.darkened(0.3), 1.1)
+		var ch:= _jacket(navy, navy2, skin, "open", 1.03)
+		# Tattooed neck & upper chest curse bands visible inside loosened Shibuya collar + bunched crimson hoodie collar
+		for nb in 2:
+			var ny:= 0.448 + nb * 0.024
+			_seg(ch, Vector3(0, ny, -0.006), Vector3(0, ny + 0.009, -0.006), 0.062 - nb * 0.002, 0.061 - nb * 0.002, 14, ink0, false)
+		ch.sphere(MeshKit.t(Vector3(0, 0.472, -0.052)), 0.110, 14, 9, red, Vector3(1.42, 0.64, 0.96))
+		ch.sphere(MeshKit.t(Vector3(0, 0.478, 0.042)), 0.084, 12, 7, red.darkened(0.10), Vector3(1.22, 0.50, 0.70))
 		parts["spine"] = ch
+		parts["dg_hood"] = _panel(0.23, 0.20, 0.045, red, red.darkened(0.32), 1.24)
 		var hd:= _head_base(skin, shade)
-		_eyes(hd, iris, ink, root, 0.54, 1.24, 0.80, skin)
+		_eyes(hd, iris, ink, root, 0.56, 1.26, 0.79, skin)
 		_sukuna_marks(hd, ink0, iris, true)
-		hd.box(MeshKit.t(Vector3(0.003, 0.082, 0.098), Vector3(0, 0, 0.16)), Vector3(0.038, 0.0042, 0.004), Color("7a2a30", 0.0))
+		_lips(hd, Color("762534"), 0.0052, 0.0195)
 		parts["lid"] = _lid(skin)
 		parts["mouth"] = _mouth_mesh()
-		hd.sphere(MeshKit.t(Vector3(0, 0.15, -0.05)), 0.107, 16, 10, Color(root.r, root.g, root.b, 0.6), Vector3(1.03, 0.91, 0.97))
-		_hair(hd, hair, hair_tip, 23, 36, 1.85, 0.135, [])
-		parts["dg_hair_1"] = _hair_tuft(hair, hair_tip, 0.085)
-		parts["dg_hair_2"] = _hair_tuft(hair, hair_tip, 0.085)
+		hd.sphere(MeshKit.t(Vector3(0, 0.148, -0.048)), 0.108, 16, 10, Color(root.r, root.g, root.b, 0.6), Vector3(1.03, 0.91, 0.97))
+		# Swept-back spiky salmon-pink Sukuna crown hair (bangs slicked up & back)
+		_hair(hd, hair, hair_tip, 23, 40, 1.95, 0.142, [[-0.048, -0.035, 0.018], [0.0, -0.045, 0.022], [0.048, -0.035, 0.018]])
+		parts["dg_hair_1"] = _hair_tuft(hair, hair_tip, 0.09)
+		parts["dg_hair_2"] = _hair_tuft(hair, hair_tip, 0.09)
 		parts["head"] = hd
+		# Short/rolled dark Shibuya uniform sleeves above elbow + bare muscular tattooed forearms & double black wrist bands
 		_arms(parts, skin, skin, skin, Color("2a1418"), 1.04)
-		_arm_tattoos(parts, ink0, 1.04)
-		_legs(parts, pants, pants, red, 1.03, 1.06, Color("f4f2ec"))
+		for side_s in ["l", "r"]:
+			var uas: MeshKit = parts["sh_" + side_s]
+			uas.sphere(MeshKit.t(Vector3(0, -0.014, 0)), 0.073, 18, 11, navy2, Vector3(1.06, 1.06, 1.0))
+			_seg(uas, Vector3(0, -0.010, 0), Vector3(0, -0.175, 0.003), 0.074, 0.071, 18, navy, false, navy2)
+			_seg(uas, Vector3(0, -0.165, 0.003), Vector3(0, -0.188, 0.004), 0.075, 0.074, 18, navy.darkened(0.22), false)
+		_arm_tattoos(parts, ink0, 1.04, false)
+		_legs(parts, pants, pants, red, 1.03, 1.08, Color("f4f2ec"))
 		parts = _bake_parts("sukuna_yuji", parts)
 	return _finish_rig("sukuna_yuji", parts, 1.0, SPEC_SUKUNA_YUJI, "relaxed", 1111, per_vertex)
 static func build_sukuna_true(per_vertex: bool) -> Rig:
@@ -1760,16 +2073,16 @@ static func build_sukuna_true(per_vertex: bool) -> Rig:
 		_eyes(hd, iris, ink, hair.darkened(0.45), 0.58, 1.28, 0.78, skin)
 		_sukuna_marks(hd, ink0, iris, true)
 		# Iconic Heian pale bone facial mask enveloping left side of face (+X) with ridges & twin glowing eye slits
-		hd.sphere(MeshKit.t(Vector3(0.044, 0.156, 0.068), Vector3(0, 0.22, -0.08)), 0.068, 14, 9, bone, Vector3(0.94, 1.18, 0.68))
+		hd.sphere(MeshKit.t(Vector3(0.044, 0.156, 0.068), Vector3(0, 0.22, -0.08)), 0.068, 22, 14, bone, Vector3(0.94, 1.18, 0.68))
 		hd.sphere(MeshKit.t(Vector3(0.056, 0.188, 0.052), Vector3(0, 0.32, 0.15)), 0.046, 10, 7, bone2, Vector3(0.95, 0.72, 0.75))
 		hd.sphere(MeshKit.t(Vector3(0.058, 0.118, 0.062), Vector3(0, 0.35, -0.2)), 0.044, 10, 7, bone2, Vector3(0.90, 0.78, 0.65))
 		_seg(hd, Vector3(0.012, 0.215, 0.098), Vector3(0.082, 0.195, 0.055), 0.015, 0.011, 7, bone)
 		_seg(hd, Vector3(0.016, 0.105, 0.100), Vector3(0.082, 0.095, 0.050), 0.013, 0.009, 7, bone2)
 		for ey in [0.160, 0.125]:
-			var ep:= Vector3(0.048, ey, 0.108)
-			hd.sphere(MeshKit.t(ep, Vector3(0, 0.25, 0.16)), 0.020, 10, 6, Color(0.06, 0.02, 0.04, 0.0), Vector3(1.18, 0.38, 0.25))
+			var ep:= Vector3(0.048, ey, 0.116 if ey>0.15 else 0.111)
+			hd.sphere(MeshKit.t(ep, Vector3(0, 0.25, 0.16)), 0.020, 16, 8, Color(0.06, 0.02, 0.04, 0.0), Vector3(1.18, 0.38, 0.25))
 			hd.sphere(MeshKit.t(ep + Vector3(0, 0, 0.004)), 0.0085, 8, 5, Color(1.22, 0.14, 0.28, 0.0), Vector3(1.0, 0.65, 0.32))
-		hd.box(MeshKit.t(Vector3(0.003, 0.082, 0.098), Vector3(0, 0, 0.16)), Vector3(0.038, 0.0044, 0.004), Color("7a2a30", 0.0))
+		_lips(hd,Color("762534"),0.0048,0.019)
 		parts["lid"] = _lid(skin)
 		parts["mouth"] = _mouth_mesh()
 		_hair(hd, hair, hair_tip, 13, 40, 1.35, 0.195, [[-0.052, 0.052, -0.012], [0.052, 0.052, 0.012]])
@@ -1838,7 +2151,7 @@ static func build_megumi(per_vertex: bool) -> Rig:
 		parts["hips"] = hp
 		parts["dg_hem_b"] = _panel(0.29, 0.11, 0.03, navy, navy.darkened(0.3), 1.08)
 		var ch:= _jacket(navy, navy2, skin, "high", 0.96)
-		ch.cyl(MeshKit.t(Vector3(0, 0.52, 0.074), Vector3(PI * 0.5, 0, 0)), 0.015, 0.015, 0.008, 12, Color("b49858", 0.0))
+		ch.cyl(MeshKit.t(Vector3(0, 0.52, 0.082), Vector3(PI * 0.5, 0, 0)), 0.015, 0.015, 0.008, 12, Color("b49858", 0.0))
 		parts["spine"] = ch
 		var hd:= _face(parts, skin, shade, Color("2e5868"), Color("101216"), hair, 0.25, 0.85)
 		parts["dg_hair_1"] = _hair_tuft(hair, hair_tip, 0.11)
@@ -2155,11 +2468,11 @@ static func build_school(key: String, per_vertex: bool) -> Rig:
 			ch.box(MeshKit.t(Vector3(-0.122,0.178,0.146)),Vector3(0.073,0.044,0.009),Color("e5f3fa"))
 			ch.box(MeshKit.t(Vector3(-0.122,0.188,0.152)),Vector3(0.06,0.01,0.004),Color("528da2"))
 			_seg(ch, Vector3(-0.098, 0.195, 0.152), Vector3(-0.095, 0.245, 0.152), 0.004, 0.0035, 6, Color("2e5688", 0.0))
-			hd.sphere(MeshKit.t(Vector3(0,0.028,0.066)),0.082,20,8,Color("aed5de"),Vector3(1,0.32,0.53))
+			hd.sphere(MeshKit.t(Vector3(0,0.028,0.066)),0.082,26,11,Color("aed5de"),Vector3(1,0.32,0.53))
 			hd.sphere(MeshKit.t(Vector3(0.052,0.12,0.095)),0.0035,8,6,ink)
-			hd.sphere(MeshKit.t(Vector3(0,0.202,-0.018)),0.118,28,16,hair,Vector3(1.02,0.9,1.04))
-			for i in 21:
-				var a:= -1.72+i*0.172
+			hd.sphere(MeshKit.t(Vector3(0,0.202,-0.018)),0.118,32,18,hair,Vector3(1.02,0.9,1.04))
+			for i in 26:
+				var a:= -1.72+i*0.1376
 				var root:= Vector3(0.077*sin(a),0.245,-0.075*cos(a)-0.021)
 				var tip:= Vector3(0.17*sin(a),-0.422+0.051*cos(i*2.4),-0.119-0.1*cos(a))
 				_lock(hd,root,tip,0.050,Vector3(0.042*sin(a),-0.01,-0.063*cos(a)+0.026),hair,sheen.darkened(0.16))

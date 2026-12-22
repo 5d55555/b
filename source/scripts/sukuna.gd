@@ -16,6 +16,7 @@ var _throw_target:= {}
 const RCT_CD:= 5.0
 const ARM_MAX:= 260.0
 const DIS:= [[0.05, 0.5, "dismantle", "flick"], [0.18, 1.1, "dis2", "cast_r"], [0.42, 2.4, "dis3", "sign"], [0.95, 5.0, "dis4", "chant"]]
+var _dodge_left:=false
 var arm_hp:= {"l": ARM_MAX, "r": ARM_MAX}
 var dis_ver:= 1
 var _dis_dir:= Vector3.ZERO
@@ -476,9 +477,15 @@ func _run(dt: float) -> void:
 				var rt:= action_t - _arrive
 				if rt < 0.52 and dist_to(player) > 1.8:
 					position += flat_dir_to(player.position) * minf(7.8 * dt, dist_to(player) - 1.8)
-				if rt < 0.09 or (rt > 0.23 and rt < 0.28) or (rt > 0.41 and rt < 0.49):
-					rig.pose("guard", 36.0)
-				elif rt >= 0.68:
+				if rt<0.075:
+					rig.pose("slip_right",53)
+				elif rt>0.185 and rt<0.265:
+					rig.pose("slip_left",58)
+				elif rt>0.375 and rt<0.495:
+					rig.pose("knee_drive",52)
+				elif rt>=0.615 and rt<0.746:
+					rig.pose("kick_recover",42)
+				elif rt >= 0.746:
 					rig.pose(rig.base_pose, 16.0)
 				face_toward(player.position, dt, 16.0)
 				for i in RUSH_HITS.size():
@@ -493,10 +500,17 @@ func _run(dt: float) -> void:
 				if rt >= 0.85:
 					_after("rush", [2.9, 2.25, 1.85][battle.diff])
 		"fuga":
-			rig.pose("bow", 12.0)
+			if action_t < 0.30:
+				rig.pose("fuga_ignite", 22.0)
+			elif action_t < 0.76:
+				rig.pose("draw_fire", 18.0)
+			elif action_t < 1.95:
+				rig.pose("bow", 16.0)
+			else:
+				rig.pose("release_fire", 52.0)
 			face_toward(player.position, dt, 10.0)
 			if at(0.0):
-				battle.enemy_say("「开」", 1.4)
+				battle.enemy_say("灶·「开」", 1.8)
 				Sfx.play("fuga_charge")
 			if action_t < 0.22 or at(0.01,"fuga_lock"):
 				_fuga_point = _tp()
@@ -509,8 +523,9 @@ func _run(dt: float) -> void:
 					_tele2["t"] = 0.0
 					(_tele["mi"] as MeshInstance3D).global_position = _fuga_point + Vector3(0, 0.05, 0)
 					(_tele2["mi"] as MeshInstance3D).global_position = _fuga_point + Vector3(0, 0.08, 0)
-				if fmod(action_t, 0.08) < dt:
-					battle.fx.flash(rig.hand_l.global_position, Color(1, 0.5, 0.1, 0.8), 0.35, 0.2)
+				if fmod(action_t, 0.028) < dt:
+					var aim_d:= (_fuga_point + Vector3(0, 0.5, 0) - rig.hand_l.global_position).normalized()
+					battle.fx.fuga_bow(rig.hand_l.global_position, rig.hand_r.global_position, aim_d, clampf(action_t / 1.55, 0.0, 1.0), action_t, phase == 3)
 			if at(1.95):
 				_tele = null
 				_tele2 = null
@@ -518,7 +533,7 @@ func _run(dt: float) -> void:
 			if action_t >= 2.4:
 				_after("fuga", 9.0 if phase == 3 else 12.0)
 		"domain":
-			rig.pose("hands_sign", 12.0)
+			rig.pose("enmaten", 16.0)
 			face_toward(player.position, dt, 8.0)
 			if at(0.0):
 				battle.enemy_domain_begin(self)
@@ -529,7 +544,7 @@ func _run(dt: float) -> void:
 				_after("", 0.0)
 		"world":
 			face_toward(player.position, dt, 6.0 if action_t < 1.9 else 0.0)
-			rig.pose("chant" if action_t < 1.9 else "flick", 12.0 if action_t < 1.9 else 40.0)
+			rig.pose("enmaten" if action_t < 0.72 else ("chant" if action_t < 1.9 else "world_point"), 16.0 if action_t < 1.9 else 46.0)
 			if at(0.0):
 				battle.world_chant_begin(self)
 			if action_t < 1.9:
@@ -580,11 +595,12 @@ func _run(dt: float) -> void:
 			if at(0.0):
 				var to_p:= flat_dir_to(player.position)
 				var side:= Vector3(- to_p.z, 0, to_p.x) * (1.0 if rng.randf() < 0.5 else -1.0)
+				_dodge_left=side.dot(global_transform.basis.x)>0
 				vel = side * 22.0
 				invuln = 0.3
 				battle.fx.flash(center(), Color(1, 0.6, 0.6, 0.4), 0.8, 0.25)
 				Sfx.play("blink", -4.0, 0.8)
-			rig.pose("dash", 24.0)
+			rig.pose(("slip_left" if _dodge_left else "slip_right") if action_t<0.19 else "guard",45)
 			if action_t >= 0.32:
 				_after("dodge", 2.5)
 		"summon":

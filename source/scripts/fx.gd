@@ -13,6 +13,8 @@ var mesh_slash: ArrayMesh
 var mesh_star: ArrayMesh
 var mesh_crescent: ArrayMesh
 var mesh_quad: ArrayMesh
+var mesh_arrow: ArrayMesh
+var mesh_fuga_bow: ArrayMesh
 var mesh_bolts: Array[ArrayMesh] = []
 var _add: Array[Dictionary] = []
 var _mix: Array[Dictionary] = []
@@ -44,6 +46,8 @@ func setup(camera: Camera3D) -> void:
 	eclipse = _mk("fx_eclipse", _eclipse)
 	whirl = _mk("fx_whirl", func () -> ArrayMesh: return _ribbon(false))
 	flare = _mk("fx_flare", func () -> ArrayMesh: return _ribbon(true))
+	mesh_arrow = _mk("fx_arrow", _flame_arrow)
+	mesh_fuga_bow = _mk("fx_fuga_bow", _fuga_bow_mesh)
 	_rng.seed = 99
 	mesh_sphere = _mk("fx_sphere", func () -> ArrayMesh:
 		return MeshKit.new().sphere(Transform3D(), 1.0, 18, 12, Color.WHITE).commit())
@@ -409,9 +413,180 @@ func warmup(at: Vector3) -> void:
 	bolt(at, at + Vector3(1, -0.5, 0), Color.BLACK, 0.3, 1.0, true)
 	telegraph_circle(at, 1.0, 0.3)
 	spawn(mesh_crescent, Transform3D(Basis(), at), Color.WHITE, 0.3, "flash", Vector3.ONE, Vector3.ONE)
+	spawn(mesh_arrow, Transform3D(Basis(), at), Color.WHITE, 0.3, "flash", Vector3.ONE, Vector3.ONE)
+	spawn(mesh_fuga_bow, Transform3D(Basis(), at), Color.WHITE, 0.3, "flash", Vector3.ONE, Vector3.ONE)
 	spawn(mesh_quad, Transform3D(Basis(), at), Color(0.2, 0.2, 0.2, 0.5), 0.3, "flash", Vector3.ONE, Vector3.ONE, true, true)
 	sparks(at, Color.WHITE)
 	dust(at)
+
+func _flame_arrow() -> ArrayMesh:
+	# Canonical Shibuya/Shinjuku Kamino Fuga jagged broadhead flame arrow (-Z tip, +Z nock, single surface)
+	var k:= MeshKit.new()
+	var c_hot:= Color(1.0, 0.99, 0.86, 1.0)
+	var c_gold:= Color(1.0, 0.78, 0.24, 0.96)
+	var c_orange:= Color(1.0, 0.44, 0.08, 0.88)
+	var c_red:= Color(0.98, 0.16, 0.03, 0.0)
+	# 1. Central 4-ridge diamond broadhead spine & blazing shaft (-1.08 -> +0.96)
+	var prof:= [
+		[-1.08, 0.002], [-0.94, 0.068], [-0.74, 0.135], [-0.52, 0.168],
+		[-0.30, 0.112], [-0.16, 0.048], [0.22, 0.036], [0.68, 0.030], [0.96, 0.018]
+	]
+	for pi in prof.size() - 1:
+		var z0: float = prof[pi][0]; var r0: float = prof[pi][1]
+		var z1: float = prof[pi + 1][0]; var r1: float = prof[pi + 1][1]
+		var col0:= c_hot if z0 < -0.25 else c_gold
+		var col1:= c_hot if z1 < -0.25 else c_gold
+		for s in 6:
+			var a0:= TAU * s / 6.0
+			var a1:= TAU * (s + 1) / 6.0
+			var d0:= Vector3(cos(a0), sin(a0) * 0.78, 0.0)
+			var d1:= Vector3(cos(a1), sin(a1) * 0.78, 0.0)
+			k._quad_c(d0 * r0 + Vector3(0, 0, z0), d1 * r0 + Vector3(0, 0, z0), d1 * r1 + Vector3(0, 0, z1), d0 * r1 + Vector3(0, 0, z1), (d0 + d1).normalized(), col0, col0, col1, col1)
+	# 2. Eight swept-back jagged phoenix/broadhead flame wings (4 cardinal + 4 diagonal barbs)
+	for w in 8:
+		var ang:= TAU * w / 8.0
+		var cardinal:= (w % 2 == 0)
+		var horiz:= (w % 4 == 0)
+		var span_scale:= 0.48 if horiz else (0.35 if cardinal else 0.27)
+		var r_dir:= Vector3(cos(ang), sin(ang), 0.0)
+		var n_dir:= Vector3(-sin(ang), cos(ang), 0.0)
+		# Three layered jagged swept-back flame teeth per wing
+		for tooth in 3:
+			var z_root0:= -0.96 + tooth * 0.23
+			var z_root1:= z_root0 + 0.26
+			var w_reach:= span_scale * (0.62 + 0.24 * tooth)
+			var z_mid:= z_root0 + 0.24 + tooth * 0.08
+			var z_tip:= z_root1 + 0.30 + tooth * 0.11
+			var p_r0:= r_dir * 0.03 + Vector3(0, 0, z_root0)
+			var p_r1:= r_dir * 0.04 + Vector3(0, 0, z_root1)
+			var p_m0:= r_dir * (w_reach * 0.56) + n_dir * (0.024 * (1 if tooth % 2 == 0 else -1)) + Vector3(0, 0, z_mid)
+			var p_m1:= r_dir * (w_reach * 0.48) + Vector3(0, 0, z_root1 + 0.14)
+			var p_tip:= r_dir * w_reach + n_dir * (0.035 * sin(w * 1.7 + tooth)) + Vector3(0, 0, z_tip)
+			k._quad_c(p_r0, p_r1, p_m1, p_m0, n_dir, c_hot, c_gold, c_orange, c_gold)
+			k._tri_c(p_m0, p_m1, p_tip, n_dir, c_gold, c_orange, c_red)
+	# 3. Three helical flame ribbons wrapping the shaft + 4 flaring nock fletching tongues
+	for h in 3:
+		var a_base:= TAU * h / 3.0
+		var prev_in:= Vector3.ZERO
+		var prev_out:= Vector3.ZERO
+		var prev_col:= c_gold
+		for si in 17:
+			var u:= float(si) / 16.0
+			var zz:= lerpf(-0.26, 0.94, u)
+			var ha:= a_base + u * TAU * 1.45
+			var rd:= Vector3(cos(ha), sin(ha), 0.0)
+			var env:= sin(u * PI)
+			var p_in:= rd * 0.028 + Vector3(0, 0, zz)
+			var p_out:= rd * (0.045 + 0.115 * env) + Vector3(0, 0, zz + 0.06 * env)
+			var cc:= Color(1.0, lerpf(0.82, 0.34, u), lerpf(0.32, 0.06, u), 0.85 * env)
+			if si > 0:
+				k._quad_c(prev_in, p_in, p_out, prev_out, rd, prev_col, cc, c_red, c_red)
+			prev_in = p_in
+			prev_out = p_out
+			prev_col = cc
+	for nf in 4:
+		var na:= TAU * nf / 4.0 + PI * 0.25
+		var nd:= Vector3(cos(na), sin(na), 0.0)
+		var nn:= Vector3(-sin(na), cos(na), 0.0)
+		var f0:= nd * 0.024 + Vector3(0, 0, 0.62)
+		var f1:= nd * 0.020 + Vector3(0, 0, 0.90)
+		var ft:= nd * 0.19 + Vector3(0, 0, 1.04)
+		k._tri_c(f0, f1, ft, nn, c_gold, c_orange, c_red)
+	return k.commit()
+
+func _fuga_bow_mesh() -> ArrayMesh:
+	# Sweeping curved upper & lower flame bow limbs centered at bow-hand (hand_l)
+	var k:= MeshKit.new()
+	var c_hot:= Color(1.0, 0.98, 0.84, 1.0)
+	var c_gold:= Color(1.0, 0.72, 0.20, 0.92)
+	var c_orange:= Color(1.0, 0.38, 0.07, 0.78)
+	var c_fade:= Color(0.98, 0.14, 0.02, 0.0)
+	for limb: float in [-1.0, 1.0]:
+		for plane in 2:
+			var prev_c:= Vector3.ZERO
+			var prev_a:= Vector3.ZERO
+			var prev_b:= Vector3.ZERO
+			var prev_col:= c_hot
+			for i in 17:
+				var u:= float(i) / 16.0
+				var yy:= limb * u * (1.02 if limb > 0.0 else 0.96)
+				var zz:= 0.36 * u * u + 0.04 * sin(u * PI * 3.0)
+				var xx:= 0.025 * sin(u * 7.0) * limb
+				var spine_p:= Vector3(xx, yy, zz)
+				var w:= (0.16 * pow(sin(maxf(0.04, u) * PI * 0.92), 0.62) + 0.02) * (1.0 - 0.35 * u)
+				var side:= Vector3(w, 0, 0) if plane == 0 else Vector3(0, 0, w * 1.15)
+				var nrm:= Vector3.BACK if plane == 0 else Vector3.RIGHT
+				var col:= Color(1.0, lerpf(0.96, 0.38, u), lerpf(0.78, 0.06, u), pow(1.0 - u * 0.88, 0.65))
+				var pa:= spine_p - side * 0.45
+				var pb:= spine_p + side * (1.25 if plane == 1 else 1.0)
+				if i > 0:
+					k._quad_c(prev_a, pa, spine_p, prev_c, nrm, c_fade, c_fade, col, prev_col)
+					k._quad_c(prev_c, spine_p, pb, prev_b, nrm, prev_col, col, c_fade, c_fade)
+				prev_c = spine_p
+				prev_a = pa
+				prev_b = pb
+				prev_col = col
+		# Jagged outer flame barbs flaring off each bow limb
+		for jb in 4:
+			var fu:= 0.20 + jb * 0.19
+			var root:= Vector3(0.0, limb * fu * 0.96, 0.36 * fu * fu)
+			var barb_tip:= root + Vector3(0.07 * (1 if jb % 2 == 0 else -1), limb * (0.20 + 0.04 * jb), 0.22 + 0.05 * jb)
+			var barb_mid:= root + Vector3(0.0, limb * 0.09, -0.07)
+			k._tri_c(root, barb_mid, barb_tip, Vector3.RIGHT, c_gold, c_orange, c_fade)
+	return k.commit()
+
+func fuga_bow(hand_l: Vector3, hand_r: Vector3, aim_dir: Vector3, progress: float, t: float, big:= false) -> void:
+	var sc:= 1.24 if big else 1.0
+	var dir:= aim_dir.normalized() if aim_dir.length_squared() > 0.001 else Vector3.BACK
+	var up:= Vector3.UP if absf(dir.y) < 0.96 else Vector3.RIGHT
+	var bas:= Basis.looking_at(dir, up)
+	if progress < 0.18:
+		# Stage 1: Igniting & sandwiching condensed furnace flame between Sukuna's palms
+		var mid:= hand_l.lerp(hand_r, 0.5)
+		var ign:= clampf(progress / 0.18, 0.0, 1.0)
+		var pulse:= 1.0 + 0.14 * sin(t * 38.0)
+		flash(mid, Color(1.0, 0.94, 0.72, 0.92), (0.16 + 0.20 * ign) * sc * pulse, 0.075)
+		flash(mid, Color(1.0, 0.42, 0.08, 0.75), (0.28 + 0.32 * ign) * sc * pulse, 0.085)
+		if fmod(t, 0.07) < 0.032:
+			spawn(flare, Transform3D(Basis(Vector3.UP, t * 7.5), mid - Vector3(0, 0.12, 0)), Color("ff7a1ad8"), 0.18, "coil", Vector3.ONE * 0.16 * sc, Vector3(0.52, 0.85, 0.52) * sc)
+		return
+	# Stage 2 & 3: Splitting hands into sideways archer bow-draw, forming barbed flame arrow & curved bow limbs
+	var draw:= clampf((progress - 0.16) / 0.46, 0.0, 1.0)
+	var span:= clampf(hand_l.distance_to(hand_r), 0.35, 1.35)
+	var flk:= 1.0 + 0.055 * sin(t * 43.0) + 0.03 * cos(t * 67.0)
+	var arrow_dir:= (hand_l - hand_r)
+	if arrow_dir.length_squared() > 0.04:
+		var blended:= (dir * 0.68 + arrow_dir.normalized() * 0.32).normalized()
+		bas = Basis.looking_at(blended, Vector3.UP if absf(blended.y) < 0.96 else Vector3.RIGHT)
+		dir = blended
+	# Position arrow so shaft passes right through hand_l, nock sits at hand_r, and jagged broadhead juts forward past hand_l
+	var arrow_len:= (0.72 + 0.62 * draw) * sc
+	var arrow_w:= (0.58 + 0.54 * draw) * sc * flk
+	var arrow_center:= hand_l + dir * (0.14 * arrow_len)
+	var roll_b:= bas * Basis(Vector3.FORWARD, sin(t * 21.0) * 0.06)
+	spawn(mesh_arrow, Transform3D(roll_b, arrow_center), Color(1.0, 0.62, 0.16, 0.95), 0.084, "flash", Vector3(arrow_w, arrow_w, arrow_len), Vector3(arrow_w * 1.04, arrow_w * 1.04, arrow_len))
+	spawn(mesh_arrow, Transform3D(roll_b, arrow_center + dir * 0.03), Color(1.0, 0.97, 0.82, 0.90), 0.078, "flash", Vector3(arrow_w * 0.54, arrow_w * 0.54, arrow_len * 0.94), Vector3(arrow_w * 0.56, arrow_w * 0.56, arrow_len * 0.94))
+	# Curved upper & lower flame bow limbs erupting from bow-hand (hand_l)
+	var bow_h:= (0.38 + 0.76 * draw) * sc * flk
+	var bow_w:= (0.55 + 0.50 * draw) * sc
+	spawn(mesh_fuga_bow, Transform3D(bas, hand_l), Color(1.0, 0.58, 0.14, 0.90 * draw), 0.084, "flash", Vector3(bow_w, bow_h, bow_w), Vector3(bow_w, bow_h * 1.03, bow_w))
+	# Taut blazing flame bowstrings from upper/lower bow tips to drawn right hand knuckles (hand_r)
+	if draw > 0.18:
+		var bow_up:= bas * Vector3.UP
+		var tip_hi:= hand_l + bow_up * (0.88 * bow_h) - dir * (0.28 * bow_w)
+		var tip_lo:= hand_l - bow_up * (0.84 * bow_h) - dir * (0.26 * bow_w)
+		bolt(tip_hi, hand_r, Color(1.0, 0.78, 0.28, 0.88 * draw), 0.080, 0.55 * sc)
+		bolt(tip_lo, hand_r, Color(1.0, 0.56, 0.14, 0.84 * draw), 0.080, 0.55 * sc)
+		bolt(hand_r, hand_l + dir * (0.86 * arrow_len), Color(1.0, 0.96, 0.76, 0.92), 0.078, 0.65 * sc)
+	# Searing flame collar around splayed left palm + draw-knuckle flame on right fist
+	flash(hand_l + dir * 0.08, Color(1.0, 0.86, 0.44, 0.88), (0.20 + 0.14 * draw) * sc * flk, 0.084)
+	flash(hand_r, Color(1.0, 0.64, 0.18, 0.86), (0.13 + 0.09 * draw) * sc * flk, 0.084)
+	if fmod(t, 0.085) < 0.032:
+		impact_star(hand_l + dir * (0.82 * arrow_len), Color(1.0, 0.92, 0.62, 0.85), (0.34 + 0.36 * draw) * sc, 0.09)
+		var foot:= Vector3(hand_l.x - dir.x * 0.55, maxf(0.12, hand_l.y - 1.38), hand_l.z - dir.z * 0.55)
+		spawn(flare, Transform3D(Basis(Vector3.UP, t * 5.4), foot), Color("ff6e18b8"), 0.24, "coil", Vector3(0.45, 0.3, 0.45) * sc, Vector3(1.45, 1.85, 1.45) * sc)
+	if fmod(t, 0.16) < 0.032 and span > 0.4:
+		sparks(hand_l + dir * 0.35, Color("ffb84d"), 1.25 * sc)
 
 var whirl: ArrayMesh
 var flare: ArrayMesh

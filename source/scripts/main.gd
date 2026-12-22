@@ -13,7 +13,7 @@ var panels:= {}
 var _theme: Theme
 var _show_rigs: Array[Rig] = []
 var _title_t:= 0.0
-const BAKE_EXPECTED:= 758
+const BAKE_EXPECTED:= 762
 var _args:= {}
 var _last_result:= {}
 var _app_active:= true
@@ -35,7 +35,9 @@ func _ready() -> void:
 	_build_menus()
 	apply_quality()
 	print("TIMING startup_build_ms=%.1f" % ((Time.get_ticks_usec() - t0) / 1000.0))
-	if _args.has("codextest"):
+	if _args.has("motion202"):
+		_test_motion202.call_deferred()
+	elif _args.has("codextest"):
 		_codex_suite.call_deferred()
 	elif _args.has("v20test"):
 		_v20_suite.call_deferred()
@@ -6651,7 +6653,7 @@ func _enable_ai() -> void:
 				api_info.text=Settings.codex.status_text()+"。可切到 Termux 备用方式或改用 DeepSeek。"
 				return
 			if not Settings.codex.usable():
-				api_info.text="请先在上方登录 ChatGPT 账号，完成后再点「启用并返回」。"
+				api_info.text=Settings.codex.status_text() if Settings.codex.login=="apikey" else "请先在上方登录 ChatGPT 账号，完成后再点「启用并返回」。"
 				return
 		elif pair_box.text.strip_edges().length()!=12 or not pair_box.text.strip_edges().is_valid_hex_number():
 			api_info.text="请填写手机端脚本给出的 12 位配对码。"
@@ -8036,7 +8038,7 @@ exit 1
 	OS.set_environment("OPENAI_API_KEY", "should-be-cleared")
 	Settings.codex.override_binary = mock_bin
 	Settings.codex.setup()
-	ck.call("env sanitized", OS.get_environment("OPENAI_API_KEY") == "")
+	ck.call("parent environment intact", OS.get_environment("OPENAI_API_KEY") == "should-be-cleared")
 	ck.call("mock binary located", Settings.codex.available() and Settings.codex.binary == mock_bin)
 	Settings.codex.check()
 	await _codex_wait(func(): return Settings.codex.login != "checking" and Settings.codex.login != "unknown")
@@ -8134,6 +8136,19 @@ exit 1
 		probe_codes.append(got[0])
 		ph.queue_free()
 	ck.call("error classification 404/429/504/401", probe_codes == [404, 429, 504, 401] and Settings.codex.login == "none")
+	var host = Settings.codex
+	ck.call("limit wins over hp",host.classify("hp=1401\n429 rate limit exceeded")==429)
+	ck.call("id not status",host.classify("request id=4012 failed")==502 and host.classify("hp=429")==502)
+	ck.call("http auth",host.classify("unexpected status 401: session expired")==401)
+	ck.call("log links",host.parse_login("https://example.org/ https://auth.openai.com/ok").url=="https://auth.openai.com/ok")
+	host.login="apikey"
+	ck.call("billing mode blocked",not host.usable() and not Settings.active("judge"))
+	var jt:=[{"name":"judge_vow"}]
+	ck.call("empty judge",host.convert_reply("{}","judge",jt).is_empty() and host.convert_reply('{"calls":[]}',"judge",jt).is_empty())
+	ck.call("empty award",host.convert_reply('{"accept":true,"reason":"ok","id":2}',"judge",jt,2).is_empty())
+	var denial:='{"accept":false,"reason":"wait","id":2}'
+	ck.call("id integrity",host.convert_reply(denial,"judge",jt,1).is_empty() and not host.convert_reply(denial,"judge",jt,2).is_empty())
+	ck.call("deliberate silence",not host.convert_reply('{"beats":[]}',"ending",[]).is_empty() and not host.convert_reply('{"speech":""}',"reply",[]).is_empty())
 	# Re-login to test cancellation
 	Settings.codex.login = "chatgpt"
 	var ch:= HTTPRequest.new()
@@ -8173,3 +8188,118 @@ exit 1
 	await get_tree().create_timer(0.35).timeout
 	print("CODEX DONE ", score)
 	get_tree().quit(0 if score[1] == 0 else 1)
+
+func _test_motion202() -> void:
+	Settings.ai_on=false
+	Settings.sfx_volume=0
+	var score:=[0,0]
+	var ck:=func(label:String,ok:bool):
+		score[0 if ok else 1]+=1
+		print("MOTION ", "PASS " if ok else "FAIL ",label)
+	var extra:=["slip_left","slip_right","body_hook","rising_strike","palm_recoil","knee_drive","kick_recover","cross_block","ascend","drop","touchdown","pull_blue","prime_red","dual_orbit","converge","fuga_ignite","draw_fire","bow","release_fire","enmaten","world_point","gavel_raise","gavel_court","trumpet_call","boogie_clap","piercing_blood","iai_draw","iai_slash","spear_thrust","shadow_dog","shadow_bird","shadow_elephant","wheel_brace","wheel_rise","voice_focus","voice_burst"]
+	var all_tris:=0
+	for kit in Kits.ORDER:
+		var r:=Rig.build_player(kit,false)
+		add_child(r)
+		r.pose("maho_idle" if kit=="mahoraga" else "relaxed")
+		r.snap()
+		for item in r.find_children("*","MeshInstance3D",true,false):
+			if item.is_visible_in_tree() and item.mesh!=null:
+				for surf in item.mesh.get_surface_count():
+					var count:int=item.mesh.surface_get_array_index_len(surf)
+					if count<=0:
+						count=item.mesh.surface_get_array_len(surf)
+					all_tris+=count/3
+		var ok:=true
+		for p in extra:
+			ok=ok and r._pose_cache.has(p)
+			r.pose(p,64)
+			for fps in [120,60,30,24,15]:
+				r.animate(1.0/fps)
+				for j in Rig.JOINTS:
+					ok=ok and r.joints[j].global_transform.is_finite() and r._cur[j].length()<6.0
+		ck.call(kit+" joints",ok)
+		r.free()
+	print("LIVE TRIS ",all_tris)
+	ck.call("17 high-detail rigs (>=425k tris)",all_tris>=425000)
+	# Check the actual player state machine, canonical poses, and first-person rig at 60 Hz.
+	for spec in [
+		["gojo","blue_max",0.22,"pull_blue"],
+		["gojo","red_max",0.22,"prime_red"],
+		["gojo","purple",0.4,"dual_orbit"],
+		["gojo","purple",0.95,"converge"],
+		["yuji","divergent",0.14,"rising_strike"],
+		["yuji","blood",0.08,"piercing_blood"],
+		["sukuna_yuji","sfuga",0.04,"fuga_ignite"],
+		["sukuna_yuji","sfuga",0.14,"draw_fire"],
+		["sukuna_yuji","sfuga",0.48,"bow"],
+		["sukuna_yuji","sfuga",0.76,"release_fire"],
+		["sukuna_true","domain",0.25,"enmaten"],
+		["higuruma","domain",0.25,"gavel_court"],
+		["angel","ladder",0.35,"trumpet_call"],
+		["todo","swap",0.06,"boogie_clap"],
+		["maki","iai",0.12,"iai_slash"],
+		["toji","spear",0.08,"spear_thrust"],
+		["megumi","dogs",0.15,"shadow_dog"],
+		["megumi","nue",0.12,"shadow_bird"],
+		["megumi","elephant",0.15,"shadow_elephant"],
+		["inumaki","assist_red",0.22,"voice_burst"],
+		["mahoraga","wheel_purple",0.58,"wheel_rise"]
+	]:
+		await _v12_fresh(spec[0])
+		var g:Gojo=battle.gojo
+		g.start_action(spec[1])
+		g.action_t=spec[2]
+		for n in 6:
+			g._body_pose(1.0/60.0)
+			g.rig.animate(1.0/60.0)
+			battle.vm.update(1.0/60.0,g)
+		ck.call(spec[0]+":"+spec[3],g.rig.active_pose==spec[3] and battle.vm.arm_l.transform.is_finite() and battle.vm.arm_r.transform.is_finite())
+	# Verify Furnace Open (灶·开) sideways archer alignment & 1st/3rd person flame bow-and-arrow VFX
+	await _v12_fresh("sukuna_yuji")
+	var sg:Gojo=battle.gojo
+	sg.rotation = Vector3.ZERO
+	sg.look_yaw = 0.0
+	sg.start_action("sfuga")
+	sg.action_t = 0.48
+	sg._body_pose(1.0/60.0)
+	sg.rig.look_w = 0.0
+	sg.rig.snap()
+	sg.rig.animate(0.0)
+	battle.vm.update(1.0/60.0, sg)
+	var hl_local:= sg.rig.global_transform.affine_inverse() * sg.rig.hand_l.global_position
+	var hr_local:= sg.rig.global_transform.affine_inverse() * sg.rig.hand_r.global_position
+	var bow_aim:= (hl_local - hr_local).normalized()
+	var l_open: bool = (sg.rig._hands["l"]["open"] as MeshInstance3D).visible
+	var r_fist: bool = (sg.rig._hands["r"]["fist"] as MeshInstance3D).visible
+	ck.call("fuga archer bow alignment + open left / drawn right fist", bow_aim.z > 0.90 and hl_local.z > 0.65 and hr_local.z < 0.05 and l_open and r_fist)
+	ck.call("fuga 1st-person flame arrow & bow visible + single-surface fx meshes",
+		battle.vm._fuga_arrow != null and battle.vm._fuga_arrow.visible and battle.vm._fuga_bow != null and battle.vm._fuga_bow.visible
+		and battle.fx.mesh_arrow.get_surface_count() == 1 and battle.fx.mesh_fuga_bow.get_surface_count() == 1)
+	await _v12_fresh("yuji")
+	var player:Gojo=battle.gojo
+	player.position.y=1.2
+	player.vel.y=6.0
+	player._body_pose(0.016)
+	ck.call("ascend",player.rig.active_pose=="ascend")
+	player.vel.y=-6.0
+	player._body_pose(0.016)
+	ck.call("drop",player.rig.active_pose=="drop")
+	player.position.y=0
+	player._body_pose(0.016)
+	ck.call("touchdown",player.rig.active_pose=="touchdown")
+	player.rig.parry_left=0.13
+	player.rig.animate(0.016)
+	ck.call("parry",player.rig.active_pose=="cross_block")
+	for i in 20:
+		player._body_pose(0.016)
+		player.rig.animate(0.016)
+	ck.call("release",player.rig.active_pose not in ["cross_block","touchdown"])
+	hud.unbind()
+	battle.queue_free()
+	battle=null
+	await get_tree().process_frame
+	Sfx.shutdown()
+	await get_tree().create_timer(0.4).timeout
+	print("MOTION DONE ",score)
+	get_tree().quit(0 if score[1]==0 else 1)

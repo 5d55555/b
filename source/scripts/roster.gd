@@ -945,7 +945,8 @@ func _tick_shots(dt: float) -> void:
 				mi.global_transform = Transform3D(s["basis"], pos)
 				match s["kind"]:
 					"pfuga":
-						mi.scale = Vector3(0.2, 0.2, 2.4)
+						mi.global_transform = Transform3D((s["basis"] as Basis) * Basis(Vector3.FORWARD, float(s["t"]) * 15.0), pos)
+						mi.scale = Vector3(1.22, 1.22, 1.72) if g.kit == "sukuna_true" else Vector3(1.12, 1.12, 1.58)
 					"lance":
 						mi.scale = Vector3(0.12, 0.12, 2.6)
 					"pdis":
@@ -1140,21 +1141,25 @@ func player_cleave(_g: Gojo) -> void:
 			deal(e, 50.0 + e.max_hp * 0.02 * _power(), "red", f * 6.0, 0.5, -1.0, Vector3.INF, "捌")
 		b.fx.slash(e.center(), f.rotated(Vector3.UP, 1.4), Color(1, 0.3, 0.3, 0.95), 3.0, 0.12, 0.2)
 func fuga_charge_fx(_g: Gojo, t: float) -> void:
-	if fmod(t, 0.06) < 0.02:
-		var rt:= Vector3(- cos(g.look_yaw), 0, sin(g.look_yaw))
-		var p:= g.eye() + g.aim_dir() * 1.6 - Vector3(0, 0.42, 0) - rt * 0.32
-		b.fx.flash(p, Color(1, 0.5, 0.1, 0.7), 0.06 + t * 0.16, 0.1)
+	var big:= g.kit == "sukuna_true"
+	var prog:= clampf(t / 0.7, 0.0, 1.0)
+	if fmod(t, 0.028) < 0.020 and g.rig != null and g.rig.hand_l != null and g.rig.hand_r != null:
+		b.fx.fuga_bow(g.rig.hand_l.global_position, g.rig.hand_r.global_position, g.aim_dir(), prog, t, big)
 	if g.at(0.0, "fuga_say"):
-		b.hud.subtitle("宿傩：「开」", 1.0, Color(1, 0.6, 0.3))
+		b.hud.subtitle("宿傩：灶·「开」", 1.05, Color(1, 0.62, 0.28))
 		Sfx.play("fuga_charge", 0.0)
 func player_fuga(_g: Gojo) -> void:
+	var big:= g.kit == "sukuna_true"
 	var target: Vector3 = b._aim_point(g, 70.0, 0.4)
 	if g.aim_target != null and g.aim_target.alive and g.dist_to(g.aim_target) < 70.0:
 		target = g.aim_target.center()
 	var from:= g.eye() + g.aim_dir() * 1.2 - Vector3(0, 0.2, 0)
 	var dir:= (target - from).normalized()
-	var bas:= Basis.looking_at(dir, Vector3.UP)
-	var vis: Dictionary = b.fx.spawn(b.fx.mesh_box, Transform3D(bas, from), Color(1, 0.55, 0.12, 1.0), 3.0, "keep", Vector3(0.2, 0.2, 2.4), Vector3.ONE)
+	var bas:= Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.96 else Vector3.RIGHT)
+	var sc:= Vector3(1.22, 1.22, 1.72) if big else Vector3(1.12, 1.12, 1.58)
+	var vis: Dictionary = b.fx.spawn(b.fx.mesh_arrow, Transform3D(bas, from), Color(1.0, 0.72, 0.20, 1.0), 3.0, "keep", sc, Vector3.ONE)
+	b.fx.ring(from, Color(1.0, 0.84, 0.38, 0.92), 0.32, 3.0, 0.22, dir)
+	b.fx.impact_star(from + dir * 0.4, Color(1.0, 0.95, 0.74, 0.95), 1.35, 0.16)
 	_shot("pfuga", from, dir * 40.0, 0.6, 0.0, from.distance_to(target) / 40.0 + 0.05, {"vis": vis, "basis": bas, "target": target})
 	Sfx.play("whoosh", 2.0, 0.7)
 	b.stats["p_fuga"] = int(b.stats.get("p_fuga", 0)) + 1

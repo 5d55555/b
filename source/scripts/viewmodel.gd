@@ -66,6 +66,10 @@ const ARMS:= {
 }
 var lower_l: MeshInstance3D
 var lower_r: MeshInstance3D
+var _fuga_arrow: MeshInstance3D
+var _fuga_bow: MeshInstance3D
+var _fa_mat: StandardMaterial3D
+var _fb_mat: StandardMaterial3D
 func build(per_vertex: bool, kit_name:= "gojo") -> void:
 	kit = kit_name if ARMS.has(kit_name) else "gojo"
 	style = Kits.STYLE.get(kit, "fist")
@@ -89,6 +93,25 @@ func build(per_vertex: bool, kit_name:= "gojo") -> void:
 		sm = MeshKit.bake("vm_glow", MeshKit.new().sphere(Transform3D(), 1.0, 10, 7, Color.WHITE).commit())
 	glow_l = _glow(sm, _gl_mat, arm_l)
 	glow_r = _glow(sm, _gr_mat, arm_r)
+	if kit.begins_with("sukuna"):
+		var am:= MeshKit.baked("fx_arrow")
+		var bm:= MeshKit.baked("fx_fuga_bow")
+		if am != null:
+			_fa_mat = Fx.add_material(Color(1.0, 0.76, 0.24, 0.96))
+			_fuga_arrow = MeshInstance3D.new()
+			_fuga_arrow.mesh = am
+			_fuga_arrow.material_override = _fa_mat
+			_fuga_arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_fuga_arrow.visible = false
+			add_child(_fuga_arrow)
+		if bm != null:
+			_fb_mat = Fx.add_material(Color(1.0, 0.58, 0.14, 0.88))
+			_fuga_bow = MeshInstance3D.new()
+			_fuga_bow.mesh = bm
+			_fuga_bow.material_override = _fb_mat
+			_fuga_bow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_fuga_bow.visible = false
+			add_child(_fuga_bow)
 	_set_shape(true, "relax")
 	_set_shape(false, "relax")
 	if kit == "sukuna_true":
@@ -280,13 +303,19 @@ func _arm_mesh(side: float, shape: String) -> ArrayMesh:
 	if not bare:
 		k.cyl(Transform3D(to_fwd, Vector3(0, 0, -0.31)), 0.051 * aw, 0.05 * aw, 0.04, 18, cuff)
 		k.cyl(Transform3D(to_fwd,Vector3(0,0,-0.344)),0.0508*aw,0.0508*aw,0.0035,18,cuff.lightened(0.18),false)
-	k.cyl(Transform3D(to_fwd, Vector3(0, 0, -0.35)), 0.027, 0.03, 0.04, 10, skin2)
+	k.cyl(Transform3D(to_fwd, Vector3(0, 0, -0.35)), 0.027, 0.03, 0.04, 10, Color("8c1a24") if kit == "yuji" else skin2)
+	if kit == "yuji":
+		# Shinjuku Awakened Yuji crimson Death-Painting / Cursed-Tool forearm gauntlets & dorsal fin ridge
+		var g_red:= Color("9c1d28"); var g_dark:= Color("4c0d14")
+		k.cyl(Transform3D(to_fwd, Vector3(0, 0, -0.21)), 0.054 * aw, 0.038 * aw, 0.16, 16, g_red, false, g_dark)
+		Rig._seg(k, Vector3(-0.012 * side, 0.054 * aw, -0.20), Vector3(-0.006 * side, 0.038 * aw, -0.37), 0.010, 0.004, 6, g_dark, true, g_red.lightened(0.16))
 	if kit in ["sukuna_yuji", "sukuna_true"]:
 		for z: float in [-0.25, -0.2, -0.12]:
 			var rr:= (0.0725 + 0.104 * z) * aw
 			k.cyl(Transform3D(to_fwd, Vector3(0, 0, z)), rr, rr, 0.012, 12, Color("1d0d12"))
-	k.sphere(Transform3D(Basis(), PALM + Vector3(0, 0, 0.004)), 0.044, 12, 8, skin, Vector3(0.95, 0.36, 1.0))
-	k.sphere(Transform3D(Basis(), PALM + Vector3(0, -0.002, 0.03)), 0.03, 10, 7, skin, Vector3(1.0, 0.5, 0.8))
+	var palm_c:= Color("961c26", 0.5) if kit == "yuji" else skin
+	k.sphere(Transform3D(Basis(), PALM + Vector3(0, 0, 0.004)), 0.044, 12, 8, palm_c, Vector3(0.95, 0.36, 1.0))
+	k.sphere(Transform3D(Basis(), PALM + Vector3(0, -0.002, 0.03)), 0.03, 10, 7, palm_c, Vector3(1.0, 0.5, 0.8))
 	for i in 4:
 		var yaw:= - fan * float(FINGER_FAN[i]) * side
 		var lift:= 0.0
@@ -305,16 +334,16 @@ func _arm_mesh(side: float, shape: String) -> ArrayMesh:
 		var c: float = curl[i + 1]
 		var base:= Vector3(float(FINGER_X[i]) * side, lift, -0.46)
 		var lens: Array = FINGER_L[i]
-		_finger(k, base, Basis(Vector3.UP, yaw), c, lens[0], lens[1], 0.0165, skin, skin2)
-		if kit == "yutajo" and side > 0.0 and i == 2:
+		_finger(k, base, Basis(Vector3.UP, yaw), c, lens[0], lens[1], 0.0165, palm_c, Color("6e121b", 0.5) if kit == "yuji" else skin2)
+		if kit in ["yuta", "yutajo"] and side > 0.0 and i == 2:
 			var axis:= Basis(Vector3.UP,yaw) * Basis(Vector3.RIGHT,-c*1.45) * Vector3.FORWARD
-			Rig._seg(k,base+axis*0.009,base+axis*0.017,0.0107,0.0107,16,Color("f0e4b6",0.3))
+			Rig._seg(k,base+axis*0.009,base+axis*0.017,0.0107,0.0107,16,Color("dce2ee",0.25))
 			k.sphere(MeshKit.t(base+axis*0.013+Vector3(0,0.009,0)),0.0045,10,7,Color("5772a6",0.2))
 	var tc: float = curl[0]
 	var tb:= Basis(Vector3.UP, lerpf(-0.6, 1.3, tc) * side) * Basis(Vector3.FORWARD, 0.5 * side) * Basis(Vector3.RIGHT, -0.35 * tc)
 	if special == "together":
 		tb = Basis(Vector3.UP, -0.2 * side) * Basis(Vector3.RIGHT, 0.6)
-	_finger(k, Vector3(0.04 * side, -0.004, -0.4), tb, tc * 0.6, 0.039, 0.033, 0.021, skin, skin2)
+	_finger(k, Vector3(0.04 * side, -0.004, -0.4), tb, tc * 0.6, 0.039, 0.033, 0.021, palm_c, Color("6e121b", 0.5) if kit == "yuji" else skin2)
 	return k.commit()
 func _vibraslap_arm(skin: Color) -> ArrayMesh:
 	var k:= MeshKit.new()
@@ -345,7 +374,7 @@ func _finger(k: MeshKit, base: Vector3, root: Basis, c: float, l1: float, l2: fl
 	k.sphere(Transform3D(b2,mid),w*0.452,9,6,col2)
 	Rig._seg(k,mid,tip,w*0.45,w*0.388,10,col,false)
 	k.sphere(Transform3D(tip_basis,tip),w*0.39,10,6,col)
-	var nail:= Color("f2d0bd",0.02) if not kit.begins_with("sukuna") else Color("321e2a",0.04)
+	var nail:= Color("f2d0bd",0.02) if not (kit.begins_with("sukuna") or kit == "yuji") else Color("2b1620",0.04)
 	k.sphere(Transform3D(tip_basis,tip + tip_basis*Vector3(0,w*0.367,w*0.23)),w,10,6,nail,Vector3(0.29,0.07,0.42))
 func _set_shape(left: bool, s: String) -> void:
 	if left:
@@ -386,7 +415,7 @@ func update(dt: float, g: Gojo) -> void:
 	if not visible:
 		return
 	_clock += dt
-	var in_air:= g.position.y > 0.18 and not g.flying
+	var in_air:= g.air_last
 	if _was_air and not in_air:
 		_land_dip = 1.0
 	_was_air = in_air
@@ -423,6 +452,87 @@ func update(dt: float, g: Gojo) -> void:
 		act = "clash"
 	var tremor:= 0.0
 	match act:
+		"sfuga":
+			var draw:= smoothstep(0.08, 0.60, t)
+			var loose:= smoothstep(0.69, 0.76, t)
+			# Stage 1: sandwich palms together at solar plexus -> Stage 2/3: thrust splayed left hand straight out, draw right fist back to cheek
+			L = Vector3(-0.04 - 0.045 * draw - 0.02 * loose, -0.13 + 0.065 * draw + 0.025 * loose, -0.39 - 0.27 * draw - 0.03 * loose)
+			R = Vector3(0.04 + 0.23 * draw + 0.08 * loose, -0.09 + 0.035 * draw + 0.02 * loose, -0.41 + 0.23 * draw - 0.04 * loose)
+			rl = Vector3(1.08 + 0.22 * draw, -0.22 + 0.08 * draw, 0.92 - 0.62 * draw)
+			rr = Vector3(0.96 - 0.32 * draw, -0.24 - 0.22 * draw + 0.35 * loose, -0.95 - 0.25 * draw)
+			sl = "palm"
+			sr = "palm" if (draw < 0.14 or loose > 0.05) else "fist"
+			gl = (0.52 + 0.46 * draw) * (1.0 - loose)
+			gr = (0.44 + 0.36 * draw) * (1.0 - loose)
+			gl_at = Vector3(0.0, 0.02, -0.48)
+			gr_at = Vector3(-0.02, 0.02, -0.45)
+			tremor = 0.0045 * draw * (1.0 - loose)
+			speed = 34.0
+		"scleave","sdis","sworld":
+			var cut_at:=0.12 if act=="scleave" else (0.06 if act=="sdis" else (0.30 if kit=="sukuna_true" else 1.0))
+			if act == "sworld" and t < cut_at - 0.06:
+				# Enmaten two-handed mudra during World Cutting Slash incantation
+				L = Vector3(-0.055, -0.11, -0.36); R = Vector3(0.055, -0.11, -0.36)
+				rl = Vector3(1.32, -0.22, 0.45); rr = Vector3(1.32, 0.22, -0.45)
+				sl = "palm"; sr = "palm"
+				gl = 0.55; gr = 0.55
+				tremor = 0.003
+				speed = 28.0
+			else:
+				var cut:=smoothstep(cut_at-0.05,cut_at+0.04,t)
+				var back:=smoothstep(cut_at+0.04,cut_at+0.22,t)
+				var amp:=1.0 if act!="sdis" else 0.52
+				R=Vector3(0.25-amp*cut*0.42+0.18*back,-0.035-0.14*cut,-0.31-0.23*cut+0.15*back)
+				rr=Vector3(0.48+0.58*cut,0.57-1.43*cut,-0.75+0.67*cut)
+				L=Vector3(-0.18+0.12*cut,-0.17+0.08*cut,-0.36)
+				sl="claw" if act=="sworld" else "fist"
+				sr="point" if act in ["sdis", "sworld"] else "palm"
+				speed=55
+		"ladder":
+			# Angel / Hana conjuring and sounding the golden Trumpet of Light with both hands
+			var fire_l:= smoothstep(0.76, 0.86, t)
+			L = Vector3(-0.055 - 0.14 * fire_l, -0.075 - 0.02 * fire_l, -0.32 - 0.14 * fire_l)
+			R = Vector3(0.055 + 0.14 * fire_l, -0.065 - 0.02 * fire_l, -0.29 - 0.17 * fire_l)
+			rl = Vector3(1.36 - 0.2 * fire_l, -0.26, 0.52 - 0.35 * fire_l)
+			rr = Vector3(1.42 - 0.25 * fire_l, 0.26, -0.52 + 0.35 * fire_l)
+			sl = "palm" if fire_l > 0.3 else "cup"
+			sr = "palm" if fire_l > 0.3 else "cup"
+			gl = 0.88 * (1.0 - 0.5 * fire_l)
+			gr = gl
+			tremor = 0.003
+			speed = 28.0
+		"dogs", "nue", "elephant", "smaho", "mahoraga":
+			if act in ["smaho", "mahoraga"]:
+				# Furube Yurayura: both arms extended forward, fists pressed horizontally knuckle-to-knuckle
+				L = Vector3(-0.052, -0.09, -0.52); R = Vector3(0.052, -0.09, -0.52)
+				rl = Vector3(0.25, -0.08, 1.48); rr = Vector3(0.25, 0.08, -1.48)
+				sl = "fist"; sr = "fist"
+			elif act == "nue":
+				# Bird-wings crossed-wrists shadow puppet
+				L = Vector3(0.025, -0.08, -0.40); R = Vector3(-0.025, -0.08, -0.42)
+				rl = Vector3(1.25, 0.32, -0.42); rr = Vector3(1.25, -0.32, 0.42)
+				sl = "palm"; sr = "palm"
+			elif act == "elephant":
+				# Max Elephant: left palm facing down, right hand stacked on top
+				L = Vector3(-0.02, -0.14, -0.44); R = Vector3(0.01, -0.085, -0.43)
+				rl = Vector3(0.18, -0.25, 0.05); rr = Vector3(0.22, 0.25, -0.05)
+				sl = "claw"; sr = "palm"
+			else:
+				# Divine Dogs: wolf-head shadow puppet
+				L = Vector3(-0.048, -0.11, -0.40); R = Vector3(0.048, -0.11, -0.40)
+				rl = Vector3(1.28, -0.22, 0.36); rr = Vector3(1.28, 0.22, -0.36)
+				sl = "peace"; sr = "peace"
+			gl = 0.68; gr = 0.68
+			speed = 36.0
+		"spear", "chain", "lance":
+			var th:= smoothstep(0.0, 0.14, t)
+			R = Vector3(0.14 - 0.08 * th, -0.14 + 0.04 * th, -0.34 - 0.26 * th)
+			rr = Vector3(0.22, 0.14 - 0.14 * th, -0.32)
+			L = Vector3(-0.18, -0.21, -0.34)
+			sr = "point" if act == "lance" else "fist"
+			sl = "fist"
+			gr = 0.75 if act == "lance" else 0.0
+			speed = 54.0
 		"wheel_blue":
 			var swipe:= smoothstep(0.09,0.25,t)
 			speed = 32
@@ -492,25 +602,46 @@ func update(dt: float, g: Gojo) -> void:
 			gr_at = Vector3(-0.027, 0.0, -0.56)
 			tremor = 0.005 if big2 else 0.0
 		"divergent", "flurry":
-			var e3:= clampf(_jab_ext(fmod(t, 0.19 if act == "flurry" else 0.42), 0.12), 0.0, 1.0)
+			var e3:= clampf(_jab_ext(t-mini(6,int(t/0.19))*0.19 if act=="flurry" else t,0.08 if act=="flurry" else 0.14),0.0,1.0)
 			R = Vector3(0.12 - 0.08 * e3, -0.18 + 0.04 * e3, -0.36 - 0.28 * e3); rr = Vector3(0.1, 0.12 - 0.1 * e3, -0.35); sr = "fist"
 			L = Vector3(-0.16, -0.2, -0.34); sl = "fist"
-			gr = 0.7 if act == "divergent" else 0.3
+			if act=="flurry" and mini(6,int(t/0.19))%2==1:
+				L=Vector3(-R.x,R.y,R.z)
+				rl=Vector3(rr.x,-rr.y,-rr.z)
+				R=Vector3(0.16,-0.18,-0.35)
+				rr=Vector3(0.18,0.15,-0.35)
+				gl=0.3
+			else:
+				gr = 0.7 if act == "divergent" else 0.3
 			gr_at = Vector3(0, 0, -0.47)
 			speed = 60.0
 		"blood", "beam", "railgun":
 			var fired2: bool = g._action_flags.has("fired")
-			L = Vector3(-0.07, -0.12, -0.42 - (0.12 if fired2 else 0.0)); R = Vector3(0.07, -0.12, -0.42 - (0.12 if fired2 else 0.0))
-			rl = Vector3(1.3, -0.1, 0.1); rr = Vector3(1.3, 0.1, -0.1); sl = "palm"; sr = "palm"
+			if act == "blood":
+				# Choso/Yuji Piercing Blood: palms pressed flat together straight ahead aiming compressed blood jet
+				L = Vector3(-0.032, -0.105, -0.46 - (0.08 if fired2 else 0.0))
+				R = Vector3(0.032, -0.105, -0.46 - (0.08 if fired2 else 0.0))
+				rl = Vector3(1.18, -0.18, 0.52); rr = Vector3(1.18, 0.18, -0.52)
+			else:
+				L = Vector3(-0.07, -0.12, -0.42 - (0.12 if fired2 else 0.0)); R = Vector3(0.07, -0.12, -0.42 - (0.12 if fired2 else 0.0))
+				rl = Vector3(1.3, -0.1, 0.1); rr = Vector3(1.3, 0.1, -0.1)
+			sl = "palm"; sr = "palm"
 			gl = 0.9 if not fired2 else 0.3
 			gr = gl
 			gl_at = Vector3(-0.03, -0.03, -0.45)
 			gr_at = Vector3(0.03, -0.03, -0.45)
 			tremor = 0.004
 		"ydis", "gavel_throw", "iai":
-			var p2:= clampf(t / 0.3, 0.0, 1.0)
-			R = Vector3(0.3 - 0.45 * p2, -0.08, -0.42); rr = Vector3(1.0, 0.9 - 1.4 * p2, -1.3); sr = "palm" if act == "ydis" else "fist"
-			speed = 45.0
+			var p2:= clampf(t / (0.18 if act == "iai" else 0.3), 0.0, 1.0)
+			if act == "iai":
+				# Maki Iaijutsu: low left-hip draw -> razor horizontal sweep
+				R = Vector3(-0.18 + 0.52 * p2, -0.16 + 0.10 * p2, -0.38 - 0.12 * sin(p2 * PI))
+				rr = Vector3(0.65, -0.85 + 1.75 * p2, -0.55)
+				L = Vector3(-0.18, -0.19, -0.36); sl = "fist"; sr = "fist"
+				speed = 58.0
+			else:
+				R = Vector3(0.3 - 0.45 * p2, -0.08, -0.42); rr = Vector3(1.0, 0.9 - 1.4 * p2, -1.3); sr = "palm" if act == "ydis" else "fist"
+				speed = 45.0
 			if act == "ydis":
 				gr = 0.7
 				gr_at = Vector3(0, 0, -0.5)
@@ -539,10 +670,17 @@ func update(dt: float, g: Gojo) -> void:
 			rl = Vector3(1.35, -0.6, 0.3); rr = Vector3(1.0, 0.7, -0.4); sl = "palm"; sr = "fist"
 			tremor = 0.002
 		"swap", "feint":
-			var p4:= clampf(t / 0.08, 0.0, 1.0)
-			L = Vector3(-0.2 + 0.13 * p4, -0.14, -0.4); R = Vector3(0.2 - 0.13 * p4, -0.14, -0.4)
-			rl = Vector3(1.3, -0.3, 0.6); rr = Vector3(1.3, 0.3, -0.6); sl = "palm"; sr = "palm"
-			speed = 70.0
+			var p4:= sin(PI * clampf(t / 0.14, 0.0, 1.0))
+			if kit == "todo":
+				# Todo slapping right hand onto his left-arm Vibraslap ball
+				L = Vector3(-0.065, -0.135, -0.41)
+				R = Vector3(0.20 - 0.22 * p4, -0.12 + 0.02 * p4, -0.40 - 0.03 * p4)
+				rl = Vector3(1.18, -0.25, 0.42); rr = Vector3(1.28, 0.35 - 0.25 * p4, -0.65)
+				sr = "palm"
+			else:
+				L = Vector3(-0.2 + 0.13 * p4, -0.14, -0.4); R = Vector3(0.2 - 0.13 * p4, -0.14, -0.4)
+				rl = Vector3(1.3, -0.3, 0.6); rr = Vector3(1.3, 0.3, -0.6); sl = "palm"; sr = "palm"
+			speed = 72.0
 		"purple":
 			var k:= clampf(t / (Gojo.PURPLE_CHARGE * 0.9), 0.0, 1.0)
 			var fired: bool = g._action_flags.has("fired")
@@ -561,8 +699,25 @@ func update(dt: float, g: Gojo) -> void:
 				gl = 0.0
 				gr = 0.0
 		"domain", "clash":
-			R = Vector3(0.06, -0.05, -0.3); rr = Vector3(1.4, 0.35, 0.55); sr = "cross"
-			L = Vector3(-0.2, -0.26, -0.36); sl = "relax"
+			if kit == "higuruma":
+				# Higuruma opens Deadly Sentencing by raising and slamming his gavel ("开庭!")
+				var slam_p:= smoothstep(0.14, 0.30, t)
+				R = Vector3(0.10, 0.22 - 0.38 * slam_p, -0.33 - 0.13 * slam_p)
+				rr = Vector3(1.85 - 1.65 * slam_p, 0.12, -0.12)
+				L = Vector3(-0.18, -0.24, -0.36)
+				sr = "fist"; sl = "relax"
+				speed = 42.0
+			elif kit in ["gojo", "yutajo"]:
+				# One-handed Taishakuten (Indra) mudra for Unlimited Void
+				R = Vector3(0.06, -0.05, -0.3); rr = Vector3(1.4, 0.35, 0.55); sr = "cross"
+				L = Vector3(-0.2, -0.26, -0.36); sl = "relax"
+			else:
+				# Two-handed canonical mudras: Sukuna Enmaten, Megumi Chimera Shadow Garden, Yuta Dakini-ten, Yuji Jizo
+				L = Vector3(-0.048, -0.085, -0.34); R = Vector3(0.048, -0.085, -0.34)
+				rl = Vector3(1.35, -0.24, 0.48); rr = Vector3(1.35, 0.24, -0.48)
+				sl = "cross" if kit == "megumi" else "palm"
+				sr = "cross" if kit == "megumi" else "palm"
+				gl = 0.45; gr = 0.45
 			tremor = 0.004 if act == "clash" else 0.0
 		"heal":
 			L = Vector3(-0.085, -0.17, -0.36); R = Vector3(0.085, -0.17, -0.36)
@@ -585,6 +740,18 @@ func update(dt: float, g: Gojo) -> void:
 			var p:= clampf(t / 0.12, 0.0, 1.0)
 			R = Vector3(0.3 - 0.4 * p, -0.12, -0.4); rr = Vector3(1.1, 0.9 - 1.2 * p, -1.4); sr = "palm"
 			speed = 40.0
+	if act=="" and g.land_left>0:
+		var brace:=sin(PI*clampf(g.land_left/0.17,0.0,1.0))
+		L+=Vector3(-0.06,-0.05,-0.085)*brace
+		R+=Vector3(0.06,-0.045,-0.08)*brace
+		rl.z+=0.4*brace
+		rr.z-=0.4*brace
+		speed=31
+	elif act=="" and in_air and not g.flying:
+		var rise:=clampf(g.vel.y/7.0,-1.0,1.0)
+		L+=Vector3(-0.032,0.084*rise,-0.07*rise)
+		R+=Vector3(0.035,-0.058*rise,0.04*rise)
+		sl="palm" if rise<0 else "claw"
 	if g.amber_t > 0.0:
 		tremor = maxf(tremor, 0.002)
 	if (g.sword_t > 0.0) != sword_on:
@@ -652,8 +819,15 @@ func update(dt: float, g: Gojo) -> void:
 			L += sway * (1.0 if g.combo == 3 else 0.45)
 			rr.z += 0.28*arc
 		if g.combo == 2:
-			R.y += 0.056 * arc
-			R.z -= 0.085 * arc
+			if kit in ["yuji","todo","sukuna_yuji"] and style=="fist":
+				var up:=smoothstep(at_hit*0.36,at_hit,t)
+				R.y+=lerpf(-0.16,0.145,up)*arc
+				R.z-=0.098*arc
+				rr.x+=0.86*arc
+				rr.z+=0.68*arc
+			else:
+				R.y-=0.035*arc
+				R.z-=0.085*arc
 		if t > at_hit + 0.035:
 			speed = 26.0
 	elif act in ["red","blue","red_max","blue_max"]:
@@ -664,6 +838,25 @@ func update(dt: float, g: Gojo) -> void:
 		else:
 			L += Vector3(-0.035,0.036,-0.065)*cast
 			rl.z += 0.25*cast
+	if act=="purple":
+		var draw:=sin(PI*clampf(t/Gojo.PURPLE_CHARGE,0.0,1.0))
+		var recoil:=sin(PI*clampf((t-Gojo.PURPLE_CHARGE)/0.25,0.0,1.0))
+		L+=Vector3(-0.09,0.095,0.012)*draw+Vector3(-0.09,0.046,0.12)*recoil
+		R+=Vector3(0.09,-0.014,0.048)*draw+Vector3(0.09,0.046,0.12)*recoil
+		rl.z-=0.41*draw
+		rr.z+=0.41*draw
+	elif act=="heal":
+		var wave:=sin(minf(t,0.55)*PI/0.55)
+		L+=Vector3(0.032,0.04,0.026)*wave
+		R+=Vector3(-0.032,0.04,0.026)*wave
+	if g.rig.parry_left>0.0:
+		L=Vector3(-0.045,-0.060,-0.35)
+		R=Vector3(0.035,-0.090,-0.41)
+		rl=Vector3(1.2,-0.8,-0.48)
+		rr=Vector3(1.5,0.7,0.62)
+		sl="fist"
+		sr="fist"
+		speed=55
 	var k2:= 1.0 - exp(- speed * dt)
 	_place(arm_l, L + bob + kick + shake, rl, k2)
 	_place(arm_r, R + bob + kick - shake, rr, k2)
@@ -701,6 +894,32 @@ func update(dt: float, g: Gojo) -> void:
 	glow_r.scale = Vector3.ONE * gs
 	glow_l.visible = gl > 0.01 or act == "heal"
 	glow_r.visible = gr > 0.01 or act == "heal"
+	var show_fuga:= act == "sfuga" and t < 0.70 and not g._action_flags.has("fired")
+	if _fuga_arrow != null:
+		_fuga_arrow.visible = show_fuga
+		if show_fuga:
+			var draw_k:= smoothstep(0.08, 0.60, t)
+			var flk:= 1.0 + 0.055 * sin(_clock * 47.0) + 0.03 * cos(_clock * 71.0)
+			var lp:= L + bob + kick + shake + Vector3(0.02, 0.01, -0.04)
+			var rp:= R + bob + kick - shake
+			var aim_f:= ((lp - rp).normalized() * 0.45 + Vector3(-0.02, 0.01, -1.0).normalized() * 0.55).normalized()
+			var ab:= Basis.looking_at(aim_f, Vector3.UP) * Basis(Vector3.FORWARD, sin(_clock * 23.0) * 0.06)
+			var alen:= 0.34 + 0.48 * draw_k
+			var awid:= (0.22 + 0.30 * draw_k) * flk
+			_fuga_arrow.transform = Transform3D(ab, lp + aim_f * (0.18 * alen))
+			_fuga_arrow.scale = Vector3(awid, awid, alen)
+			_fa_mat.albedo_color = Color(1.0, 0.76, 0.24, 0.72 + 0.26 * draw_k)
+	if _fuga_bow != null:
+		var show_bow:= show_fuga and t > 0.14
+		_fuga_bow.visible = show_bow
+		if show_bow:
+			var draw_b:= smoothstep(0.14, 0.62, t)
+			var flk2:= 1.0 + 0.05 * sin(_clock * 43.0)
+			var lp2:= L + bob + kick + shake + Vector3(0.02, 0.01, -0.04)
+			var bb:= Basis.looking_at(Vector3(-0.02, 0.01, -1.0).normalized(), Vector3.UP)
+			_fuga_bow.transform = Transform3D(bb, lp2)
+			_fuga_bow.scale = Vector3(0.36 * draw_b, (0.22 + 0.48 * draw_b) * flk2, 0.36 * draw_b)
+			_fb_mat.albedo_color = Color(1.0, 0.56, 0.14, 0.86 * draw_b)
 func _swing(i: int, e: float) -> Array:
 	match style:
 		"gavel":
@@ -720,6 +939,8 @@ func _swing(i: int, e: float) -> Array:
 			return [Vector3(0.3 - 0.55 * e, -0.1, -0.42), Vector3(0.3, 1.0 - 1.9 * e, -1.5)]
 	return [Vector3(0.08, 0.22 - 0.42 * e, -0.3 - 0.2 * e), Vector3(2.0 - 1.9 * e, 0.0, -0.2)]
 func _kit_glow(act: String, g: Gojo) -> Array:
+	if act=="sfuga":
+		return [Color("ffab32"),Color("ff511f")]
 	match kit:
 		"kashimo":
 			return [Color(0.55, 0.92, 1.0), Color(0.55, 0.92, 1.0)]

@@ -242,7 +242,14 @@ func tick(dt: float) -> void:
 	judging = int(b.vow_request.get("id",-1)) if mode=="judge" or (mode=="combat" and b.referee==null) else -1
 	var role_id: String="judge" if judging>=0 else mode
 	if not Settings.active(role_id):
+		if judging>=0:
+			b.verdict(judging,"模型已离线 · 保留代价")
+			judging=-1
 		return
+	if Settings.codex_via==0 and Settings.route(role_id).source==2:
+		if Settings.codex.main_full() or (role_id=="combat" and not b.vow_request.is_empty() and not b.vow_request.get("sent",false)):
+			next = 0.12
+			return
 	busy = true
 	if judging>=0:
 		b.vow_request.sent = true
@@ -262,12 +269,12 @@ func tick(dt: float) -> void:
 func _failed(code: int) -> void:
 	busy = false
 	if judging>=0:
-		b.verdict(judging,"联网失败 · 保留代价")
+		b.verdict(judging, {460:"裁决格式异常",429:"额度或频率限制",401:"登录失效",504:"请求超时"}.get(code,"联网失败")+" · 保留代价")
 	judging = -1
 	failures += 1
 	disabled = code in [400,401,402,403,404,422] or failures>=4
 	next = 30.0 if code==429 else minf(24,5.0*failures)
-	var hint: String = {401: "登录失效", 403: "鉴权拒绝", 404: "模型不可用", 429: "频率限制", 504: "请求超时"}.get(code, "")
+	var hint: String = {460: "裁决格式异常", 401: "登录失效", 403: "鉴权拒绝", 404: "模型不可用", 429: "频率限制", 504: "请求超时"}.get(code, "")
 	status = ("本地接管 · " + hint) if hint != "" else ("本地接管 " + str(code) if code else "本地接管 · 网络")
 	if disabled:
 		if (mode=="judge" or (mode=="combat" and b.referee==null)) and not b.vow_request.is_empty():

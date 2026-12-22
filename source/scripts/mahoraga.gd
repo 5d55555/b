@@ -281,7 +281,7 @@ func _run(dt: float) -> void:
 				position += flat_dir_to(player.position) * minf((5.0 + speed) * dt, maxf(0.0, dist_to(player) - 2.0))
 			face_toward(player.position, dt, 5.0 if action_t < 0.6 else 0.0)
 			if action_t < 0.38:
-				rig.pose("sword_sink", 7.0)
+				rig.pose("wheel_brace" if action_t<0.19 else "sword_sink", 18.0)
 			elif action_t < 0.7:
 				rig.pose("sword_wind", 10.0)
 			elif action_t < 0.86:
@@ -314,7 +314,14 @@ func _run(dt: float) -> void:
 				_tele = battle.fx.telegraph_circle(_slam_at, 4.6, 0.2, Color(1, 0.75, 0.2, 0.4))
 			if action_t < 0.78 and _tele != null:
 				_tele["t"] = 0.0
-			rig.pose("slam_wind" if action_t < 0.65 else "slam", 12.0)
+			if action_t<0.26:
+				rig.pose("ascend",18)
+			elif action_t<0.67:
+				rig.pose("slam_wind",16)
+			elif action_t<0.93:
+				rig.pose("slam",39)
+			else:
+				rig.pose("wheel_rise" if action_t<1.18 else rig.base_pose,14)
 			if at(0.78):
 				battle.enemy_aoe(self, position, 4.6, {"dmg": 75.0, "kind": "slam", "knock": 8.0, "stun": 0.8, "pierce": pierce})
 			if action_t >= 1.4:
@@ -322,7 +329,7 @@ func _run(dt: float) -> void:
 		"charge":
 			if action_t < 0.5:
 				face_toward(player.position, dt, 10.0)
-				rig.pose("dash", 10.0)
+				rig.pose("wheel_brace",14.0)
 			elif action_t < 1.4:
 				rig.pose("dash", 20.0)
 				if speed > 5.4:

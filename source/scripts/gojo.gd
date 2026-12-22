@@ -435,7 +435,18 @@ func _body_release() -> void:
 func _hold_pose(p: String, dur: float) -> void:
 	_pose_after = p
 	_pose_after_t = dur
+var air_last:=false
+var land_left:=0.0
+var fall_peak:=0.0
 func _body_pose(dt: float) -> void:
+	var air_now:=position.y>0.05 and not supported
+	land_left=maxf(0.0,land_left-dt)
+	if air_now:
+		fall_peak=maxf(fall_peak,-vel.y)
+	elif air_last:
+		land_left=0.17 if fall_peak>4.0 else 0.0
+		fall_peak=0.0
+	air_last=air_now
 	if action=="vow_chant":
 		rig.pose("chant",18)
 		return
@@ -444,12 +455,13 @@ func _body_pose(dt: float) -> void:
 		return
 	if action.begins_with("wheel_"):
 		if action=="wheel_blue":
-			rig.pose("sword_wind" if action_t<0.19 else "sword_follow",22)
+			rig.pose("wheel_brace" if action_t<0.09 else ("sword_wind" if action_t<0.155 else ("sword" if action_t<0.26 else "sword_follow")),52)
 		else:
-			rig.pose("slam_wind" if action_t<(0.44 if action=="wheel_purple" else 0.29) else "slam",22)
+			var drop_at:=0.44 if action=="wheel_purple" else 0.29
+			rig.pose("slam_wind" if action_t<drop_at-0.07 else ("slam" if action_t<drop_at+0.11 else "wheel_rise"),46)
 		return
 	if action.begins_with("assist_"):
-		rig.pose("heal" if action=="assist_sdomain" or (kit=="shoko" and action=="assist_red") else ("chant" if kit=="inumaki" else "palm"),24)
+		rig.pose("heal" if action=="assist_sdomain" or (kit=="shoko" and action=="assist_red") else (("voice_focus" if action_t<(0.32 if action=="assist_purple" else 0.14) else "voice_burst") if kit=="inumaki" else "palm"),24)
 		return
 	if dt <= 0.0:
 		return
@@ -474,11 +486,11 @@ func _body_pose(dt: float) -> void:
 			var style: String = Kits.STYLE.get(kit, "fist")
 			if style == "fist":
 				if t < hit * 0.35:
-					rig.pose(["coil_r", "coil_l", "coil_r", "brace"][combo], 68.0)
+					rig.pose(["coil_r", "coil_l", "slip_right", "brace"][combo], 68.0)
 				elif t < hit + 0.053:
-					rig.pose(["punch_r", "punch_l", "hook", "palm"][combo], 85.0)
+					rig.pose(["punch_r", "punch_l", "rising_strike" if kit in ["yuji","todo","sukuna_yuji"] else "body_hook", "palm"][combo], 85.0)
 				elif t < hit + 0.125:
-					rig.pose("cleave_follow" if combo == 2 else "guard", 24.0)
+					rig.pose(["slip_left","slip_right","cleave_follow","palm_recoil"][combo], 37.0)
 				else:
 					rig.pose("guard", 16.0)
 			elif style == "gavel":
@@ -492,10 +504,24 @@ func _body_pose(dt: float) -> void:
 					rig.pose("sword_follow" if combo % 2 == 0 else "cleave_follow", 20.0)
 			return
 		"divergent", "flurry":
-			rig.pose("punch_r" if fmod(t, 0.3) < 0.18 else "guard", 60.0)
+			if action=="divergent":
+				rig.pose("coil_r" if t<0.07 else ("rising_strike" if t<0.22 else "guard"),60)
+			else:
+				var n:=mini(6,int(t/0.19))
+				var phase:=t-n*0.19
+				var windup:="coil_r" if n%2==0 else "coil_l"
+				var strike:="rising_strike" if n==6 else ("punch_r" if n%2==0 else "punch_l")
+				rig.pose(windup if phase<0.027 else (strike if phase<0.124 else "guard"),82)
 			return
-		"blood", "speech", "zap", "bolt", "railgun", "beam":
-			rig.pose("fire" if _action_flags.has("fired") else "charge", 30.0)
+		"blood":
+			rig.pose("palm_recoil" if _action_flags.has("fired") else "piercing_blood", 36.0)
+			return
+		"speech":
+			rig.pose("voice_burst" if _action_flags.has("fired") else "voice_focus", 34.0)
+			return
+		"zap", "bolt", "railgun", "beam":
+			var st_k: String = Kits.STYLE.get(kit, "fist")
+			rig.pose("spear_thrust" if (st_k == "staff" and _action_flags.has("fired")) else ("fire" if _action_flags.has("fired") else "charge"), 32.0)
 			return
 		"ydis", "gavel_throw":
 			rig.pose("flick" if t < 0.3 else "flick2", 50.0)
@@ -503,11 +529,17 @@ func _body_pose(dt: float) -> void:
 		"gavel_big":
 			rig.pose("slam_wind" if t < 0.35 else "slam", 40.0)
 			return
-		"rika", "amber", "ambush", "swap", "feint":
+		"swap", "feint":
+			rig.pose("boogie_clap", 48.0)
+			return
+		"rika", "amber", "ambush":
 			rig.pose("sign" if action in ["rika", "amber"] else "hands_sign", 30.0)
 			return
-		"iai", "spear":
-			rig.pose("dash", 60.0)
+		"iai":
+			rig.pose("iai_draw" if t < 0.08 else "iai_slash", 58.0)
+			return
+		"spear":
+			rig.pose("spear_thrust", 56.0)
 			return
 		"sdis":
 			rig.pose("flick", 60.0)
@@ -516,19 +548,34 @@ func _body_pose(dt: float) -> void:
 			rig.pose("cleave_wind" if t < 0.1 else "cleave", 60.0)
 			return
 		"sfuga":
-			rig.pose("bow", 30.0)
+			rig.pose("fuga_ignite" if t < 0.08 else ("draw_fire" if t < 0.24 else ("bow" if t < 0.70 else "release_fire")), 34.0 if t < 0.70 else 55.0)
 			return
-		"sworld", "ladder":
-			rig.pose("chant" if not _action_flags.has("fired") else "flick", 30.0)
+		"sworld":
+			rig.pose("enmaten" if t < 0.14 else ("chant" if not _action_flags.has("fired") else "world_point"), 34.0)
+			return
+		"ladder":
+			rig.pose("trumpet_call" if not _action_flags.has("fired") else "spread", 30.0)
 			return
 		"smaho", "mahoraga":
-			rig.pose("summon", 20.0)
+			rig.pose("summon", 24.0)
 			return
-		"dogs", "nue", "elephant", "berserk":
-			rig.pose("hands_sign", 40.0)
+		"dogs":
+			rig.pose("shadow_dog", 40.0)
 			return
-		"lance", "chain":
-			rig.pose("throw", 50.0)
+		"nue":
+			rig.pose("shadow_bird", 40.0)
+			return
+		"elephant":
+			rig.pose("shadow_elephant", 40.0)
+			return
+		"berserk":
+			rig.pose("spread" if t < 0.18 else "guard", 42.0)
+			return
+		"chain":
+			rig.pose("spear_thrust", 52.0)
+			return
+		"lance":
+			rig.pose("cast_r" if t < 0.12 else "throw", 50.0)
 			return
 		"dispel":
 			rig.pose("block", 50.0)
@@ -537,17 +584,26 @@ func _body_pose(dt: float) -> void:
 			rig.pose("block", 40.0)
 			return
 		"blue", "blue_max":
-			rig.pose("cast_l", 28.0)
+			rig.pose("pull_blue" if action=="blue_max" or t<0.1 else "cast_l",33.0)
 			return
 		"red", "red_max":
-			rig.pose("cast_r", 28.0)
+			rig.pose("prime_red" if action=="red_max" or t<0.1 else "cast_r",33.0)
 			return
 		"purple":
 			var fired:= _action_flags.has("fired")
-			rig.pose("fire" if fired else "hands_sign", 50.0 if fired else 22.0)
+			rig.pose(("fire" if t<PURPLE_CHARGE+0.15 else "palm_recoil") if fired else ("dual_orbit" if t<PURPLE_CHARGE*0.56 else "converge"), 57.0 if fired else 19.0)
 			return
 		"domain":
-			rig.pose("sign", 30.0)
+			if kit == "higuruma":
+				rig.pose("gavel_raise" if t < 0.18 else "gavel_court", 36.0)
+			elif kit in ["gojo", "yutajo"]:
+				rig.pose("sign", 30.0)
+			elif kit.begins_with("sukuna"):
+				rig.pose("enmaten", 30.0)
+			elif kit == "megumi":
+				rig.pose("shadow_dog", 30.0)
+			else:
+				rig.pose("hands_sign", 30.0)
 			return
 		"blink":
 			rig.pose("dash", 60.0)
@@ -560,13 +616,15 @@ func _body_pose(dt: float) -> void:
 	elif _pose_after_t > 0.0:
 		rig.pose(_pose_after, 40.0)
 	elif clash_hold != "":
-		rig.pose("hands_sign" if clash_hold == "ball" else "sign", 24.0)
+		rig.pose("gavel_court" if kit == "higuruma" else ("enmaten" if kit.begins_with("sukuna") else ("sign" if kit in ["gojo", "yutajo"] else "hands_sign")), 24.0)
 	elif repair_t >= 0.0:
 		rig.pose("temple", 30.0)
 	elif heal_t >= 0.0:
 		rig.pose("heal", 40.0)
 	elif air:
-		rig.pose("float", 14.0)
+		rig.pose("ascend" if vel.y>2.0 else ("drop" if vel.y< -3.0 else "float"),21.0)
+	elif land_left>0.0:
+		rig.pose("touchdown",44.0)
 	elif aim_target != null and aim_target.dist_to(self) < 9.0:
 		rig.pose("guard", 10.0)
 	else:
@@ -1216,7 +1274,7 @@ func _kit_run(dt: float, inp: Dictionary, spd: float) -> float:
 				battle.roster.fuga_charge_fx(self, action_t)
 			if at(0.7, "fired"):
 				battle.roster.player_fuga(self)
-				_hold_pose("fire", 0.3)
+				_hold_pose("release_fire", 0.3)
 			if action_t >= 0.95:
 				end_action()
 		"sworld":
@@ -1225,7 +1283,7 @@ func _kit_run(dt: float, inp: Dictionary, spd: float) -> float:
 				battle.roster.world_chant(self)
 			if at(wind, "fired"):
 				battle.roster.player_world(self)
-				_hold_pose("flick", 0.3)
+				_hold_pose("world_point", 0.3)
 			if action_t >= wind + 0.3:
 				end_action()
 		"smaho", "mahoraga":
