@@ -321,7 +321,7 @@ func _build_title() -> void:
 	v.add_child(_button("设置", func (): _open_settings("title")))
 	v.add_child(_button("操作说明", func (): _show_panel("help")))
 	var note:= Label.new()
-	note.text = "v20.6   /   新宿 × 仙台    ·    %d 名角色可选    ·    非官方同人作品" % Kits.ORDER.size()
+	note.text = "v20.7   /   新宿 × 仙台    ·    %d 名角色可选    ·    非官方同人作品" % Kits.ORDER.size()
 	note.add_theme_font_size_override("font_size", 18)
 	note.add_theme_color_override("font_color", Color(0.85, 0.85, 0.9))
 	note.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
@@ -413,9 +413,10 @@ func _build_select() -> void:
 	back.add_theme_font_size_override("font_size",22)
 	btns.add_child(back)
 func _inspect_uro() -> void:
-	if _sel_kit!="uro" or is_instance_valid(_uro_view):
+	if _sel_kit not in ["uro","choso"] or is_instance_valid(_uro_view):
 		return
 	_uro_view=UroPreview.new()
+	_uro_view.kit=_sel_kit
 	_uro_view.closed.connect(_close_uro)
 	panels.select.hide()
 	menu_root.add_child(_uro_view)
@@ -437,7 +438,7 @@ func _select_kit(k: String) -> void:
 		var b: Button = _sel_btns[kk]
 		b.modulate = Color(1, 0.92, 0.55) if kk == _sel_kit else Color(1, 1, 1, 0.85)
 	var d: Dictionary = Kits.DEF[_sel_kit]
-	_uro_button.visible=_sel_kit=="uro"
+	_uro_button.visible=_sel_kit in ["uro","choso"]
 	_sel_name.add_theme_font_size_override("font_size",21 if _uro_button.visible else 26)
 	_sel_name.text = "%s · %s" % [str(d["name"]), str(d["title"])]
 	var extra:= []
@@ -519,7 +520,7 @@ func _show_panel(name: String) -> void:
 		p.position = (menu_root.size - p.size) * 0.5
 const HELP_PAGES:= [
 	["训练与视角", "在选角页点「训练场」，宿傩固定在原地，血量耗尽后回满。开场可直接使用领域。\n点暂停左侧的视角键，依次切换第一、第三和第二人称。第二人称从宿傩眼中看自己。点右侧切换锁定或滑动，电脑按 V 和 L。\n乌鹭在领域内可隔空扭曲目标周围的天空，石流龙在领域内咒力放出必中。术式熔断时，乌鹭的天空消失，飞行和偏转停止。"],
-	["仙台 · v20.6", "选角时可切换新宿与仙台。仙台站西口有两侧楼梯，可登上步行平台。向车站反方向走可到达定禅寺通的中央绿道。\n胀相 · 穿血命中后凝聚血珠。赤鳞跃动强化近身战，超新星消耗血珠。\n乌鹭亨子 · 扭空偏转正面攻击，反弹飞来的斩击，趁势打出宇守罗弹。\n石流龙 · 近战和花岗岩爆射命中积累输出，极射贯穿建筑。\n黑沐死 · 虫群持续啃噬，烂生刀延迟孵化。每场可再生一次。"],
+	["仙台 · v20.7", "选角时可切换新宿与仙台。仙台站西口有两侧楼梯，可登上步行平台。向车站反方向走可到达定禅寺通的中央绿道。\n胀相 · 穿血命中后凝聚血珠。赤鳞跃动强化近身战，超新星消耗血珠。\n乌鹭亨子 · 扭空偏转正面攻击，反弹飞来的斩击，趁势打出宇守罗弹。\n石流龙 · 近战和花岗岩爆射命中积累输出，极射贯穿建筑。\n黑沐死 · 虫群持续啃噬，烂生刀延迟孵化。每场可再生一次。"],
 	["新宿决战 · v16", "五条悟与乙骨悟　长按苍蓄力，松手进入维持。向上拖动升高，向左拖动左移。轻点取消，再次原地长按则发动牵引，绕自身一圈后消散。向维持中的苍发射赫可融合成无限制的虚式「茈」。\n点「结印」切换帝释天印。领域槽与咒力足够时直接点领域就能瞬发。结印时移速和拳力下降，对拳处于劣势。宿傩会瞄准结印与咏唱的空隙。\n双方近战命中时差小于 0.1 秒会互相格挡。拳击消耗咒力，咒力不足时威力下降。黑闪让反转术式在 12 秒内增强，冷却缩短。\n无量空处命中宿傩时，使其僵直 1 秒并受到 9 秒脑伤。伏魔御厨子按咒力维持，玩家再次点领域可以收起。"],
 	["束缚 · 语音与对手", "开启语音后，依次念出三段。\n第一段「束缚」。第二段选一个代价「献出体力」「献出咒力」「舍弃领域」「舍弃反转」。第三段选一个收益「强化输出」「提升速度」「恢复咒力」。\n举例「束缚，献出体力，强化输出」。付出 12% 最大体力，换取 15 秒输出提升 24%。宿傩在 12 米内能听到立誓。双方的束缚各自生效。\n选角页点「模型设置」可切换离线、DeepSeek 或本机 Codex CLI。启用后可选择账户模型与思考强度，由宿傩根据文字战报做判断。默认低强度，模型默认对束缚持保守态度。"],
 
@@ -8334,6 +8335,17 @@ func _test_motion202() -> void:
 			var upper:=r.joints.spine.get_node_or_null("sky_upper") as MeshInstance3D
 			var lower:=r.joints.hips.get_node_or_null("sky_lower") as MeshInstance3D
 			var bank:=MeshKit.group("body_uro")
+			r.sky_effect.set_enabled(false)
+			var body_only:=_visible_triangles(r)
+			ck.call("Uro visible body during burnout %d"%body_only,body_only>=120000 and body_only<tris)
+			r._set_hand("l","fist")
+			r._set_hand("r","fist")
+			var combat_tris:=_visible_triangles(r)
+			ck.call("Uro burnout closed fists %d"%combat_tris,combat_tris>=120000)
+			r._set_hand("l","open")
+			r._set_hand("r","open")
+			r.sky_effect.set_enabled(true)
+			ck.call("Uro sky restores separate count",_visible_triangles(r)==tris)
 			ck.call("Uro body is independent of runtime sky",bank.has("hair") and not bank.has("sky_upper") and not bank.has("sky_lower") and bank.size()==18)
 			var instance:=Rig.build_player("uro",true)
 			var sky:=r.sky_effect

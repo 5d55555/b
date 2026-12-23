@@ -46,9 +46,11 @@ static func _shell(k: MeshKit, upper: bool) -> void:
 			var y:=0.3+0.141*(v-0.5)+0.015*x-0.015*x*x+rise
 			if not upper:
 				y=-0.032+0.144*(v-0.5)+0.063*x*x+rise*0.7
-			var width:=(0.194 if upper else 0.205)+0.018*edge+chop*edge
-			var depth:=(0.16 if upper else 0.152)+0.008*sin(v*PI)+0.35*chop*edge
-			row.append(Vector3(width*x,y+chop*edge,depth*z+(0.016 if upper else 0.0)))
+			var width:=(0.199 if upper else 0.211)+0.018*edge+chop*edge
+			var depth:=(0.181 if upper else 0.187)+0.008*sin(v*PI)+0.35*chop*edge
+			# Keep the moving shell just ahead of the sculpted rib cage.
+			var arc:=maxf(0,z)*(0.032+0.021*sin(v*PI)) if upper else -0.014
+			row.append(Vector3(width*x,y+chop*edge,depth*z+arc))
 		var weight:=Color(1,1,1,edge*0.94)
 		if j:
 			var c:=Color(1,1,1,pow(absf((j-1)/7.0-1),2.8)*0.94)
@@ -93,13 +95,13 @@ static func _make(upper: bool) -> ArrayMesh:
 	var k:=MeshKit.new()
 	_shell(k,upper)
 	if upper:
-		_fold(k,Vector3(-0.079,0.309,0.147),Vector3(-0.209,0.695,0.029),Vector3(-0.048,0.017,-0.02),0.071,1.4)
+		_fold(k,Vector3(-0.079,0.309,0.197),Vector3(-0.209,0.695,0.029),Vector3(-0.048,0.017,-0.02),0.071,1.4)
 		_fold(k,Vector3(-0.106,0.335,-0.041),Vector3(-0.449,0.566,-0.104),Vector3(-0.062,0.004,-0.093),0.099,2.5)
-		_fold(k,Vector3(0.01,0.302,0.144),Vector3(0.081,0.452,0.124),Vector3(0.017,0,0.031),0.041,4.2)
-		_fold(k,Vector3(0.059,0.316,0.136),Vector3(0.291,0.343,0.033),Vector3(0.025,0.019,-0.019),0.062,3.9)
-		_fold(k,Vector3(0.056,0.322,0.12),Vector3(0.151,0.215,0.158),Vector3(0.044,0.012,0.032),0.032,1.5)
-		_fold(k,Vector3(-0.03,0.309,0.155),Vector3(-0.261,0.235,0.105),Vector3(-0.03,0.017,0.019),0.039,3.7)
-		_fold(k,Vector3(-0.07,0.305,0.11),Vector3(-0.154,0.193,0.152),Vector3(-0.047,-0.005,0.01),0.043,1.6)
+		_fold(k,Vector3(0.01,0.302,0.203),Vector3(0.081,0.452,0.124),Vector3(0.017,0,0.031),0.041,4.2)
+		_fold(k,Vector3(0.059,0.316,0.196),Vector3(0.291,0.343,0.033),Vector3(0.025,0.019,-0.019),0.062,3.9)
+		_fold(k,Vector3(0.056,0.322,0.18),Vector3(0.151,0.215,0.158),Vector3(0.044,0.012,0.032),0.032,1.5)
+		_fold(k,Vector3(-0.03,0.309,0.205),Vector3(-0.261,0.235,0.105),Vector3(-0.03,0.017,0.019),0.039,3.7)
+		_fold(k,Vector3(-0.07,0.305,0.165),Vector3(-0.154,0.193,0.152),Vector3(-0.047,-0.005,0.01),0.043,1.6)
 		_fold(k,Vector3(0.044,0.31,-0.122),Vector3(0.201,0.381,-0.185),Vector3(0.052,-0.025,-0.027),0.046,1.9)
 	else:
 		_fold(k,Vector3(-0.035,-0.035,0.141),Vector3(-0.262,0.184,0.072),Vector3(-0.068,0.002,0.025),0.079,2.1)

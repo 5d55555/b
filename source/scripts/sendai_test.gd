@@ -24,7 +24,7 @@ func run(m: Node) -> void:
 	check("shared street props",a.car_mesh.get_aabb().size.z>4.3 and a._lamp_mm.mesh.get_aabb().size.y>7.1)
 	var font:= ThemeDB.fallback_font
 	var sample:= "仙台駅西口定禅寺通胀相穿血百敛赤鳞跃动超新星乌鹭亨子折面扭空宇守罗弹石流龙花岗岩爆射轰拳黑沐死蜚蠊群烂生刀孵化土中蠕定单性生殖"
-	sample+="预览近景扭空返回全身左右拖动旋转训练场第一二三人称锁定视角滑动天幕折界花岗岩炮阵必中隔空抓取"
+	sample+="侧面正面预览近景扭空返回全身左右拖动旋转训练场第一二三人称锁定视角滑动天幕折界花岗岩炮阵必中隔空抓取"
 	var missing:= ""
 	for i in sample.length():
 		if not font.has_char(sample.unicode_at(i)):
@@ -36,6 +36,16 @@ func run(m: Node) -> void:
 		await m.get_tree().process_frame
 		var sz: Vector2 = m.panels.select.size
 		check("%s selection %s"%[kit,sz],m._sel_kit==kit and sz.x<=1280 and sz.y<=720)
+		if kit=="choso":
+			m._uro_button.pressed.emit()
+			await m.get_tree().process_frame
+			var viewer=m._uro_view
+			check("Choso has his own preview",viewer.kit=="choso" and not viewer.model.sky_effect and viewer.find_child("熔断",true,false)==null)
+			viewer.find_child("侧面",true,false).pressed.emit()
+			viewer._process(0.08)
+			check("Choso profile",is_equal_approx(viewer.model.rotation.y,-PI*0.5))
+			m._on_back()
+			await m.get_tree().process_frame
 		if kit=="uro":
 			m._uro_button.pressed.emit()
 			await m.get_tree().process_frame

@@ -57,7 +57,7 @@ static func _shape(rows: Array, seg:=32) -> MeshKit:
 	var p:= []
 	for r: Array in rows:
 		p.append([r[0]*UNIT,r[1]*UNIT,r[2]*UNIT,r[3]*UNIT,r[4] if r.size()>4 else SKIN])
-	k.loft(Transform3D(),MeshKit._profile(p),seg)
+	k.loft(Transform3D(),MeshKit._profile(MeshKit._profile(p)),seg)
 	return k
 
 # Face rings (height in the reference, width, center, depth). Project each
@@ -169,7 +169,7 @@ static func _lock(k: MeshKit, path: Array, tone: Color, grooves: Array, thick:=0
 	for g in grooves:
 		strokes.append([])
 	const SEGMENTS:= 9
-	const SIDES:= 24
+	const SIDES:= 28
 	var steps:=(path.size()-1)*SEGMENTS
 	for j in steps+1:
 		var i:=mini(j/SEGMENTS,path.size()-2)
@@ -189,7 +189,7 @@ static func _lock(k: MeshKit, path: Array, tone: Color, grooves: Array, thick:=0
 			var ang:=TAU*l/SIDES
 			var rad:=side*cos(ang)+Vector3.BACK*sin(ang)*thick
 			var col:=tone.lerp(LILAC,0.15*(1-t)+0.74*smoothstep(0.61,1,absf(cos(ang))))
-			if l in [7,17]:
+			if l in [8,20]:
 				col=col.lightened(0.13)
 			col.a=0.65
 			row.append(center+rad*width)
@@ -295,12 +295,12 @@ static func _hand(right: bool) -> MeshKit:
 
 static func _leg(p: Dictionary, side: String) -> void:
 	var sd:= 1.0 if side=="l" else -1.0
-	var thigh:= _shape([[-269,26,29,4,Color(SKIN,0.02)],[-250,31,34,3,Color(SKIN,0.44)],[-221,33,36,0],[-183,37,40,-4],
-		[-130,47,50,-6],[-66,55.8,59,0],[-27,56.3,61,0],[7,55.1,58,-1],[34,44,42,0],[49,22,21,0]],38)
-	_oval(thigh,Vector3(0,-257,3),Vector3(31.2,32,32),Color(SKIN,0.48),Vector3.ZERO,24)
+	var thigh:= _shape([[-269,26,29,4,Color(SKIN,0.02)],[-250,31,34,3,Color(SKIN,0.44)],[-221,33,38,0],[-184,38,44,-3],
+		[-130,48.5,56,-4],[-88,54.5,64,-2],[-53,57,70,-3],[-22,57.8,72,-5],[7,55.7,68,-6],[34,47,50,-4],[49,23,26,-4]],62)
+	_oval(thigh,Vector3(0,-257,3),Vector3(31.2,32.5,33),Color(SKIN,0.48),Vector3.ZERO,24)
 	p["hip_"+side]=thigh
 	var shin:= _shape([[-307,19.5,18,-4,Color(SKIN,0.05)],[-273,20,21,-9],[-242,19,21,-9],[-205,19.5,24,-12],
-		[-151,26,29,-11],[-102,34,37,-10],[-67,36,39,-7],[-33,32,32,-2],[-10,30,31,0,Color(SKIN,0.42)],[8,28,30,0,Color(SKIN,0.02)]],36)
+		[-151,27,31,-12],[-102,34,39,-12],[-67,36,41,-9],[-33,32,32,-2],[-10,30,31,0,Color(SKIN,0.42)],[8,28,30,0,Color(SKIN,0.02)]],56)
 	_sweep(shin,[Vector4(sd*17,4,29,0.15),Vector4(sd*18,-12,27,1.2),Vector4(sd*21,-26,23,0.2)],Color("b58b7b",0))
 	_sweep(shin,[Vector4(-sd*9,-5,31,0.2),Vector4(-sd*5,-19,31,2.1),Vector4(sd*4,-32,30,0.1)],Color("d5ad9c",0))
 	_oval(shin,Vector3(sd*16.1,-269,-8),Vector3(6,12,9.5),Color(SKIN,0.26),Vector3.ZERO,18)
@@ -328,6 +328,130 @@ static func _leg(p: Dictionary, side: String) -> void:
 		shin.c.append(k.c[j])
 	p["kn_"+side]=shin
 
+# The profiles use drawing units. Shape the front, back and sides independently
+# around a common ring so the three-quarter silhouette has no overlapping shells.
+const RIBS:=[
+	[-58,83,61,-1],[-29,85,64,-1],[8,80,61,0],[35,72,57,1],[59,67,55,2],
+	[75,66,55,2],[96,69,58,3],[121,78,63,4],[138,83,66,5],[158,86,68,5],
+	[178,88,69,5],[198,89,68,4],[216,90,66,3],[235,91,61,1],[248,99,54,0],
+	[256,102,48,0],[265,92,43,-1],[272,71,39,-2],[278,51,35,-1],[286,33,30,0],
+	[296,26,25,-1],[314,25,24,-1],[331,24,23,-1],[358,23,21,0]]
+const PELVIS:=[
+	[-53,37,41,0],[-47,60,54,-3],[-39,86,65,-6],[-25,102,74,-7],
+	[-4,110,80,-8],[16,109,79,-7],[37,102,73,-5],[57,92,68,-3],
+	[75,81,62,0],[89,71,55,1]]
+
+# Hermite interpolation using the physical spacing of the sections.
+static func _section(rows: Array, y: float) -> Vector3:
+	for i in rows.size()-1:
+		var b: Array=rows[i]
+		var c: Array=rows[i+1]
+		if y>c[0]:
+			continue
+		var a: Array=rows[maxi(0,i-1)]
+		var d: Array=rows[mini(rows.size()-1,i+2)]
+		var h: float=c[0]-b[0]
+		var t:=clampf((y-b[0])/h,0,1)
+		var result:=Vector3.ZERO
+		for j in 3:
+			var l:= j+1
+			var u: float=(c[l]-a[l])*h/(c[0]-a[0])
+			var v: float=(d[l]-b[l])*h/(d[0]-b[0])
+			result[j]=lerpf(b[l],c[l],t*t*(3-2*t))+t*(1-t)*((1-t)*u-t*v)
+		return result
+	var last: Array=rows.back()
+	return Vector3(last[1],last[2],last[3])
+
+static func _bell(x: float,y: float) -> float:
+	return exp(-x*x-y*y)
+
+static func _surface(x: float,y: float,front: bool,hip: bool,section: Vector3) -> Vector3:
+	var u:=absf(x)
+	var edge:=sqrt(maxf(0,1-pow(x/section.x,2)))
+	var z:=section.z+section.y*edge*(1.0 if front else -1.0)
+	if hip:
+		if front:
+			z+=3.2*_bell(u/51,(y-26)/31)*edge
+		else:
+			z-=8.8*_bell((u-46)/43,(y+4)/41)*edge
+	elif front:
+		# Continuous transition from the shoulder girdle to the rib cage.
+		var v:=(y-174)/(72.0 if y>174 else 45.0)
+		v*=0.78+0.27*absf(v)
+		var lung:=_bell((u-43)/46,v)+_bell((u+43)/46,v)
+		var lift:=51.0*lung-16.0*_bell(u/17,(y-177)/45)
+		var rib:=2.5*_bell((u-46)/34,(y-117)/16)
+		var upper:=2.6*_bell((u-37)/40,(y-262)/7)
+		var abdomen:=4.7*_bell(u/51,(y-41)/45)-2.1*_bell(u/9,(y-70)/41)
+		z+=(lift+rib+upper+abdomen)*smoothstep(0,0.57,edge)
+	else:
+		var blade:=6.8*_bell((u-41)/29,(y-213)/53)
+		var hollow:=4.6*_bell(u/12,(y-172)/105)+5.3*_bell(u/62,(y-77)/56)
+		z+=(hollow-blade)*edge
+	return Vector3(x,y,z)
+
+static func _trunk(hip: bool) -> MeshKit:
+	var rows:=PELVIS if hip else RIBS
+	var k:=_mesh()
+	var n:=96 if hip else 128
+	var count:=52 if hip else 140
+	var prev:=PackedVector3Array()
+	var previous:=PackedColorArray()
+	for h in count+1:
+		var y:=lerpf(rows[0][0],rows.back()[0],float(h)/count)
+		var section:=_section(rows,y)
+		var row:=PackedVector3Array()
+		var colors:=PackedColorArray()
+		for i in n:
+			var a:=TAU*i/n
+			var x:=section.x*sin(a)
+			var p:=_surface(x,y,cos(a)>=0,hip,section)
+			var pigment:=SKIN
+			if not hip and cos(a)>0:
+				var shadow:=0.34*_bell((absf(x)-41)/31,(y-133)/10)+0.24*_bell(absf(x)/21,(y-282)/16)
+				pigment=SKIN.lerp(Color("c68579"),shadow)
+			row.append(p*UNIT)
+			colors.append(pigment)
+		if h>0:
+			for i in n:
+				var j:=(i+1)%n
+				var a:=TAU*(i+0.5)/n
+				k._quad_c(prev[i],prev[j],row[j],row[i],Vector3(sin(a),0,cos(a)),
+					previous[i],previous[j],colors[j],colors[i])
+		if h==0 or h==count:
+			for i in n:
+				k._tri(row[i],row[(i+1)%n],Vector3(0,y,section.z)*UNIT,Vector3.DOWN if h==0 else Vector3.UP,SKIN)
+		prev=row
+		previous=colors
+	return k
+
+# Project a tapered ink stroke onto the actual curved surface.
+static func _contour(k: MeshKit,points: Array,sd: float,tint: Color,front:=true) -> void:
+	var line:=[]
+	for i in points.size()-1:
+		var b:=Vector3(points[i][0],points[i][1],points[i][2])
+		var c:=Vector3(points[i+1][0],points[i+1][1],points[i+1][2])
+		for j in (7 if i==points.size()-2 else 6):
+			var v:=b.lerp(c,j/6.0)
+			var p:=_surface(v.x*sd,v.y,front,false,_section(RIBS,v.y))
+			line.append(Vector4(p.x,p.y,p.z+(0.52 if front else -0.52),v.z))
+	_sweep(k,line,tint,8,0.50)
+
+static func _torso() -> MeshKit:
+	var k:=_trunk(false)
+	for side: float in [-1,1]:
+		_contour(k,[[4,255,0.1],[12,263,1.2],[26,267,1.05],[44,266,0.85],[66,264,0.09]],side,Color("875854",0))
+		_contour(k,[[20,294,0.1],[22,285,0.83],[28,278,0.74],[39,271,0.1]],side,SKETCH)
+		_contour(k,[[15,139,0.1],[27,134,1.04],[40,132,1.08],[53,133,0.77],[65,138,0.1]],side,Color("a87566",0))
+		_contour(k,[[34,96,0.12],[37,72,0.78],[41,53,1.0],[42,38,0.15]],side,Color("bd8e7c",0))
+		_contour(k,[[21,254,0.1],[39,239,0.74],[52,217,0.5],[51,200,0.1]],side,Color("dbafa0",0),false)
+		_contour(k,[[22,106,0.08],[26,81,0.61],[36,49,0.14]],side,Color("d3a293",0),false)
+	_contour(k,[[0,260,0.07],[0,215,0.55],[0,186,0.56],[0,164,0.09]],1,Color("d8ab9c",0),false)
+	_contour(k,[[-1.7,65,0.1],[0,53,1.25],[0.3,47,1.07],[0,39,0.13]],1,SKETCH)
+	_sweep(k,[Vector4(0,297,-1,27),Vector4(0,299,-1,28),Vector4(0,310,-1,28),Vector4(0,312,-1,26)],BLACK,44)
+	_sweep(k,[Vector4(-20,307,19,0.1),Vector4(-12,307,25,0.64),Vector4(1,307,27.2,0.68),Vector4(12,307,25,0.14)],Color("584050",0))
+	return k
+
 static func sculpt(p: Dictionary) -> void:
 	var h:= _mesh()
 	_face(h)
@@ -341,32 +465,17 @@ static func sculpt(p: Dictionary) -> void:
 	_oval(p.lid,Vector3.ZERO,Vector3(17,11.6,4),SKIN)
 	p.mouth=_mesh()
 	_oval(p.mouth,Vector3.ZERO,Vector3(14,7,2.5),Color("622d40",0))
-	var torso:= _shape([[-58,84,55,0],[-29,81,55,0],[8,77,54,0],[45,65,49,0],[75,62,46,0],
-		[100,65,48,1],[127,74,54,2],[152,80,58,5],[183,92,66,9],[207,92,65,8],
-		[236,86,52,2],[257,102,43,0],[268,85,39,-2],[277,51,32,0],[287,30,27,0],[299,26,25,-1],
-		[320,24,23,-2],[344,23,23,-1],[358,23,21,0]],52)
-	# Clavicles, sternum, abdomen and dark band around the neck.
-	for sd: float in [-1,1]:
-		_sweep(torso,[Vector4(4*sd,258,43,0.2),Vector4(14*sd,267,40,1.45),Vector4(31*sd,269,35,1.05),
-			Vector4(69*sd,266,24,0.12)],Color("865e58",0))
-		_sweep(torso,[Vector4(20*sd,294,19,0.1),Vector4(25*sd,285,20,1.14),Vector4(34*sd,276,26,0.15)],SKETCH)
-		_sweep(torso,[Vector4(11*sd,135,61,0.15),Vector4(22*sd,126,55,2.25),Vector4(43*sd,120,43,0.2)],Color("ad8170",0))
-		_sweep(torso,[Vector4(38*sd,79,36.8,0.12),Vector4(40*sd,56,38.9,1.56),Vector4(41*sd,34,41,0.15)],Color("c59480",0))
-	_sweep(torso,[Vector4(-2,65,47.4,0.1),Vector4(0,50,49.9,1.72),Vector4(0,36,52.1,0.2)],SKETCH)
-	_sweep(torso,[Vector4(0,297,-1,27),Vector4(0,299,-1,28),Vector4(0,310,-1,28),Vector4(0,312,-1,26)],BLACK,36)
-	_sweep(torso,[Vector4(-20,307,19,0.1),Vector4(-12,307,25,0.64),Vector4(1,307,27.2,0.68),Vector4(12,307,25,0.14)],Color("584050",0))
-	p.spine=torso
-	p.hips=_shape([[-47,57,44,0],[-33,91,61,-1],[-9,105,68,-3],[15,102,67,-4],[41,94,60,-4],
-		[67,79,54,0,Color(SKIN,0.18)],[88,66,48,1,Color(SKIN,0.0)]],44)
+	p.spine=_torso()
+	p.hips=_trunk(true)
 	for side: String in ["l","r"]:
 		_leg(p,side)
 		var length:= 171 if side=="l" else 138
 		var arm:= _shape([[-length-6,21,22,0],[-length+14,22.5,23,0],[-length+47,24,26,1],
-			[-56,27,28,2],[-34,29,29,2],[-11,30,31,0],[4,29,29,0],[17,24,24,-1],[26,15,15,-1],[31,5,5,0]],30)
+			[-56,27,30,2],[-34,29,32,2],[-11,31,34,0],[4,30,32,0],[17,25,26,-1],[26,16,16,-1],[31,5,5,0]],48)
 		_oval(arm,Vector3(0,-length,0),Vector3(22,23,22),SKIN,Vector3.ZERO,20)
 		p["sh_"+side]=arm
 		var fore:= _shape([[-165,14,13,0],[-149,15,14,0],[-130,15,15,1],[-94,18,18,0],
-			[-57,23,23,0],[-37,24,24,0],[-16,23,23,0],[4,21,21,0]],28)
+			[-57,23,23,0],[-37,24,24,0],[-16,23,23,0],[4,21,21,0]],44)
 		_sweep(fore,[Vector4(0,-158,0,18),Vector4(0,-156,0,21),Vector4(0,-146,0,21),Vector4(0,-144,0,18)],BLACK,28)
 		p["el_"+side]=fore
 		p["hand_"+side+"_open"]=_hand(side=="r")
@@ -376,12 +485,12 @@ static func arrange(r) -> void:
 	j.hips.position.y=621*UNIT
 	j.spine.position.y=48*UNIT
 	j.head.position=Vector3(1,316,3)*UNIT
-	j.sh_l.position=Vector3(91,242,0)*UNIT
-	j.sh_r.position=Vector3(-91,242,0)*UNIT
+	j.sh_l.position=Vector3(96,241,0)*UNIT
+	j.sh_r.position=Vector3(-96,241,0)*UNIT
 	j.el_l.position.y=-171*UNIT
 	j.el_r.position.y=-138*UNIT
 	for side in ["r","l"]:
-		j["hip_"+side].position=Vector3(56 if side=="l" else -56,-11,0)*UNIT
+		j["hip_"+side].position=Vector3(58 if side=="l" else -58,-11,0)*UNIT
 		j["kn_"+side].position.y=-257*UNIT
 	for i in r.lids.size():
 		var sd:= 1 if i else -1
@@ -416,8 +525,8 @@ void fragment(){
 	float ink = smoothstep(0.04,0.34,pigment.a);
 	float shade = (1.0-smoothstep(-0.065,0.04,key))*ink;
 	float rim = 1.0-clamp(dot(n,VIEW),0.0,1.0);
-	vec3 base = c*mix(vec3(1.0),vec3(0.825,0.792,0.812),shade);
-	base *= 0.963+0.037*smoothstep(0.0,0.86,key);
+	vec3 base = c*mix(vec3(1.0),vec3(0.782,0.716,0.737),shade);
+	base *= mix(1.0,0.916+0.084*smoothstep(-0.1,0.88,key),ink);
 	base += vec3(0.045,0.043,0.048)*rim*rim*ink;
 	ALBEDO = base+flash;
 }

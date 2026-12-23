@@ -2633,7 +2633,9 @@ static func build_sendai(key: String, lite: bool) -> Rig:
 		parts = _bake_parts(key,parts)
 	var size:= float(Kits.DEF[key].height)/1.83
 	var r:= _finish_rig(key,parts,size,SPEC_YUTA,"relaxed",840+Kits.SENDAI.find(key),lite,key=="kurourushi")
-	if key=="uro":
+	if key=="choso":
+		_choso_pose(r)
+	elif key=="uro":
 		UroForm.arrange(r)
 		var hair:=r._mesh_node(parts.hair)
 		hair.position.y=0.18
@@ -2649,49 +2651,190 @@ static func build_sendai(key: String, lite: bool) -> Rig:
 			r.sky_effect.mount(r,lite)
 	return r
 
+# Pleats drift around the limb as their radius changes. Deep valleys darken
+# towards the hem. Inner cuffs have a separate lining and a rolled edge.
+static func _choso_fabric(k: MeshKit, rows: Array, cloth: Color, phase: float, sleeve:=false) -> void:
+	const SIDES:=56
+	var last:=[]
+	var last_c:=[]
+	var sections:=MeshKit._profile(MeshKit._profile(rows))
+	for i in sections.size():
+		var profile: Array=sections[i]
+		var y: float=profile[0]
+		var t:=float(i)/(sections.size()-1)
+		var row:=[]
+		var colors:=[]
+		for j in SIDES:
+			var a:=j*TAU/SIDES
+			var wave:=a*7+phase+1.4*sin(t*2.6+a*2)+t
+			var fold:=pow(0.5+0.5*cos(wave),3.6)
+			var ripple:=sin(4*a-t*3+phase)
+			var tight:=smoothstep(0.55,1.0,t) if sleeve else (1.0-smoothstep(0.04,0.7,t))
+			var amp:=(0.043+0.074*tight)*smoothstep(0.052,0.11,profile[1])
+			var scale_r:=1.0+amp*(0.27+0.38*ripple-fold)
+			var depth: float=profile[2]*sin(a)*scale_r+profile[3]
+			var drop:=0.0
+			if sleeve:
+				drop=(0.044*sin(a)+0.012*ripple)*(1.0-t)
+			row.append(Vector3(cos(a)*profile[1]*scale_r,y+drop,depth))
+			colors.append(cloth.darkened(0.018+0.12*fold*(0.4+0.6*tight)+0.046*maxf(0,-ripple)))
+		if i>0:
+			for j in SIDES:
+				var f:=(j+1)%SIDES
+				var angle:=TAU*(j+0.5)/SIDES
+				k._quad_c(last[j],last[f],row[f],row[j],Vector3(cos(angle),0,sin(angle)),last_c[j],last_c[f],colors[f],colors[j])
+		if i==0 and sleeve:
+			for j in SIDES:
+				var f:=(j+1)%SIDES
+				var a: Vector3=row[j]
+				var b: Vector3=row[f]
+				var inner_a:=Vector3(a.x*0.93,a.y+0.003,a.z*0.93)
+				var inner_b:=Vector3(b.x*0.93,b.y+0.003,b.z*0.93)
+				k._quad(a,b,inner_b,inner_a,Vector3.DOWN,Color("d0c9c5"))
+				var seam:=Vector3(0,0.015,-0.012)
+				k._quad(inner_a,inner_b,inner_b.lerp(seam,0.75),inner_a.lerp(seam,0.75),-a,Color("aba3a4"))
+		if sleeve and i==sections.size()-1:
+			var end:=Vector3(0,y+0.027,0)
+			for j in SIDES:
+				k._tri(row[j],row[(j+1)%SIDES],end,Vector3.UP,cloth)
+		last=row
+		last_c=colors
+
+static func _choso_pose(r: Rig) -> void:
+	var j:=r.joints
+	j.hips.position.y=1.025
+	j.head.position=Vector3(0,0.557,0.012)
+	j.head.scale=Vector3(0.94,0.97,0.95)
+	j.spine.position.y=0.068
+	for side in ["l","r"]:
+		var sd:=1.0 if side=="l" else -1.0
+		j["hip_"+side].position=Vector3(sd*0.103,-0.05,0)
+		j["kn_"+side].position.y=-0.479
+		j["sh_"+side].position=Vector3(sd*0.183,0.429,0)
+	r._pose_cache.relaxed={
+		"hips":Vector3(0,-0.035,0),"spine":Vector3(0.025,0.04,0.018),"head":Vector3(0.060,-0.045,-0.016),
+		"sh_l":Vector3(-0.22,-0.16,0.384),"el_l":Vector3(-2.73,0.075,0.30),
+		"sh_r":Vector3(0.016,0.03,-0.235),"el_r":Vector3(-0.19,0.0,0.09),
+		"hip_l":Vector3(-0.12,-0.1,0.052),"kn_l":Vector3(0.14,0.0,0),
+		"hip_r":Vector3(0.024,0.07,-0.067),"kn_r":Vector3(0.048,0.0,0)}
+	r.set_base("relaxed")
+	r.pose("relaxed")
+	r.snap()
+
 static func _choso(p: Dictionary) -> void:
-	var white:= Color("f4f1ea")
-	var robe:= Color("3b2844")
-	var rim:= Color("604268")
+	var white:= Color("f4f1ee")
+	var robe:= Color("39283f")
+	var rim:= Color("523659")
 	var skin:= Color("eddaca")
 	var ink:= Color("241a20")
-	var h:= _face(p,skin,Color("bb9491"),Color("674250"),ink,ink,0.02,0.73)
-	h.sphere(MeshKit.t(Vector3(0,0.21,-0.025)),0.118,22,14,ink,Vector3(1.05,0.87,1.03))
+	var h:= _head_base(skin,Color("bb9491"))
+	var face:=h.v.duplicate()
+	_eyes(h,Color("674250"),ink,ink,0.016,1.0,0.72,skin)
+	_lips(h,Color("70464a"),0.00145,0.019)
+	p.lid=_lid(skin)
+	p.mouth=_mouth_mesh()
+	h.sphere(MeshKit.t(Vector3(0,0.214,-0.024)),0.114,24,16,ink,Vector3(1.0,0.84,1.04))
 	for sd: float in [-1,1]:
-		var root:= Vector3(0.091*sd,0.273,-0.055)
-		h.sphere(MeshKit.t(root),0.057,12,8,ink)
-		for i in 11:
-			var a:= TAU*i/11.0
-			var end:= root+Vector3(sd*(0.088+sin(a)*0.072),cos(a)*0.144+0.022,sin(a)*0.084)
-			_lock(h,root,end,0.027,Vector3(0.016*sd,-0.028,0.004),Color("352627"),ink)
-		for i in 4:
-			var x:= sd*(0.014+i*0.022)
-			_lock(h,Vector3(x,0.27,0.058),Vector3(x*1.09,0.157+0.012*(i%3),0.106-i*0.005),0.01,Vector3(-sd*0.011,0,0.033),ink,ink)
-		# Dark circles and the continuous stripe over the bridge of the nose.
-		_seg(h,Vector3(sd*0.016,0.137,0.099),Vector3(sd*0.061,0.135,0.092),0.003,0.005,8,Color("906f78"))
-		_seg(h,Vector3(0,0.119,0.114),Vector3(sd*0.039,0.115,0.101),0.009,0.009,8,ink)
-		_seg(h,Vector3(sd*0.037,0.115,0.101),Vector3(sd*0.071,0.117,0.086),0.009,0.01,8,ink)
+		var root:= Vector3(0.078*sd,0.272,-0.055)
+		h.sphere(MeshKit.t(root),0.044,16,10,ink)
+		for i in 13:
+			var a:float= -1.12+i*0.228
+			var length:=0.114+0.038*sin(i*2.6+sd)
+			var end:=root+Vector3(sd*(0.015+cos(a)*length),sin(a)*length*0.78,0.053*sin(i*1.7))
+			_lock(h,root,end,0.016+0.006*cos(i*0.77),Vector3(0.005*sd,-0.02,0.013),Color("322627"),ink)
+		for i in 5:
+			var x:= sd*(0.009+i*0.019)
+			_lock(h,Vector3(x,0.265,0.042),Vector3(x*1.05,0.173+0.013*sin(i*1.8),0.103-i*0.006),0.005+0.001*i,Vector3(-sd*0.007,0,0.031),ink,ink)
+		_lock(h,Vector3(sd*0.071,0.241,0.031),Vector3(sd*0.093,0.135,0.037),0.019,Vector3(sd*0.006,0.0,0.023),ink,ink)
+		# Follow the cheeks over the nose bridge, keeping the mark flush in profile.
+		_trim(h,face,Vector2(-0.001*sd,0.12),Vector2(sd*0.067,0.115),Vector2(0,-0.001),0.005,0.008,ink,0.0018,20)
+		_trim(h,face,Vector2(sd*0.017,0.137),Vector2(sd*0.064,0.139),Vector2(0,-0.006),0.0012,0.0036,Color("895e6a"),0.001,14)
 	p.head = h
-	var c:= _jacket(robe,rim,skin,"high")
-	c._tri(Vector3(-0.083,0.437,0.141),Vector3(0.083,0.437,0.141),Vector3(0,0.243,0.151),Vector3.BACK,white)
+	var c:=_k()
+	c.loft(Transform3D(),[[-0.05,0.135,0.104,0,robe],[0.05,0.142,0.108,0,robe],
+		[0.16,0.146,0.114,0,robe],[0.25,0.167,0.122,0.002,robe],[0.34,0.186,0.127,0.002,robe],
+		[0.416,0.193,0.109,-0.004,robe],[0.46,0.168,0.092,-0.005,robe],[0.491,0.088,0.082,0,robe]],32)
+	var cloth:= c.v.duplicate()
+	_trim(c,cloth,Vector2(0,0.452),Vector2(0,0.266),Vector2.ZERO,0.072,0.001,white,0.002,22)
 	for sd: float in [-1,1]:
 		for i in 4:
-			_seg(c,Vector3(sd*(0.085+0.031*i),0.447,0.109-i*0.016),Vector3(sd*(0.012+i*0.037),0.216,0.138-i*0.012),0.023,0.021,9,rim if i%2 else robe)
+			_trim(c,cloth,Vector2(sd*(0.072+0.029*i),0.448-i*0.005),Vector2(sd*(0.002+i*0.032),0.222-i*0.007),Vector2(0.004*sd,0),0.017,0.015,robe.lightened(0.021+i*0.01),0.003,20,true)
+			_trim(c,cloth,Vector2(sd*(0.086+0.028*i),0.44-i*0.008),Vector2(sd*(0.024+0.03*i),0.231),Vector2(0.008*sd,0),0.004,0.0007,rim,0.008,16)
+		_trim(c,cloth,Vector2(0.13*sd,0.213),Vector2(0.03*sd,0.174),Vector2(0,-0.006),0.003,0.001,rim,0.001)
+	for i in 3:
+		c.sphere(MeshKit.t(Vector3(0,0.499+i*0.03,-0.011),Vector3(-0.11,0,0.132*(i%2)-0.067)),0.137-i*0.002,28,10,robe.lightened(i*0.022),Vector3(1,0.32,0.93))
+	for sd: float in [-1,1]:
+		c.sphere(MeshKit.t(Vector3(0.128*sd,0.446,-0.007),Vector3(0,0,-sd*0.036)),0.062,18,10,robe,Vector3(1.13,0.8,1.28))
+	p.spine=c
+	p.hips=_k().loft(Transform3D(),[[-0.19,0.085,0.154,0.015,robe],[-0.161,0.166,0.169,0.012,robe],[-0.078,0.197,0.156,0,robe],[0.013,0.19,0.144,0,robe],[0.107,0.157,0.127,0,robe],[0.183,0.146,0.115,0,robe]],28)
+	var sash:MeshKit=p.hips
+	var fabric:=sash.v.duplicate()
 	for i in 4:
-		c.sphere(MeshKit.t(Vector3(0,0.45+i*0.032,0),Vector3(0,0,0.11*(i%2))),0.167,22,9,robe.lightened(i*0.022),Vector3(1,0.35,0.96))
-	p.spine = c
-	p.hips = _k().loft(Transform3D(),[[-0.225,0.122,0.157,0.02,robe],[-0.171,0.213,0.175,0.015,robe],[-0.082,0.236,0.179,0,robe],[0.006,0.229,0.162,0,rim],[0.072,0.18,0.145,0,robe],[0.165,0.161,0.114,0,rim]],18)
-	p.dg_hem_b = _panel(0.345,0.102,0.045,robe,rim)
-	_arms(p,white,white,skin,Color("d9b9b3"),1.06,Color("dedbd5"))
-	_legs(p,white,white,Color("432f27"),1.02,1.35,Color("291f21"))
+		_trim(sash,fabric,Vector2(-0.128,0.07+i*0.024),Vector2(0.126,0.078+i*0.024),Vector2(0,-0.016),0.014,0.013,robe.lightened(0.017*i),0.002,24,true)
+	_trim(sash,fabric,Vector2(-0.142,-0.082),Vector2(0.16,0.047),Vector2(0,-0.028),0.0005,0.008,rim,0.002,24,true)
+	p.dg_hem_b=_panel(0.302,0.081,0.045,robe,rim)
+	_arms(p,white,white,skin,Color("d9b9b3"),0.97,Color("dedbd5"))
 	for side: String in ["l","r"]:
-		p["dg_hem_f"+side] = _panel(0.153,0.112,0.052,robe,robe,0.76)
+		var sd:=1.0 if side=="l" else -1.0
+		p["dg_hem_f"+side] = _panel(0.109,0.049,0.04,robe,robe,0.76)
 		var sleeve: MeshKit = p["el_"+side]
-		sleeve.loft(Transform3D(),[[-0.215,0.107,0.129,-0.06,white],[-0.135,0.111,0.155,-0.074,white],[0.016,0.082,0.092,-0.019,white]],18,false)
-		var leg: MeshKit = p["kn_"+side]
-		var thigh: MeshKit = p["hip_"+side]
-		thigh.loft(Transform3D(),[[-0.47,0.125,0.118,0.01,white],[-0.31,0.131,0.129,0,white],[-0.115,0.112,0.116,0,white]],18,false)
-		leg.loft(Transform3D(),[[-0.31,0.062,0.061,0,Color("cecacb")],[-0.226,0.121,0.127,0,white],[-0.06,0.133,0.139,0,white],[0.088,0.108,0.111,0,white]],18)
+		if side=="l":
+			for i in sleeve.v.size():
+				if sleeve.v[i].y < -0.114:
+					sleeve.c[i]=Color(skin,0.36)
+		var drape:=0.64 if side=="l" else 1.0
+		var robe_sleeve:=_k()
+		_choso_fabric(robe_sleeve,[[-0.245,0.095,0.124,-0.055,white],[-0.219,0.1,0.129,-0.058,white],
+			[-0.151,0.096,0.126,-0.059,white],[-0.074,0.086,0.107,-0.036,white],
+			[0.02,0.066,0.066,0,white],[0.057,0.042,0.048,0,white]],white,sd,true)
+		for i in robe_sleeve.v.size():
+			var point:=robe_sleeve.v[i]
+			point.y*=drape
+			sleeve.v.append(point)
+			var normal:=robe_sleeve.n[i]
+			normal.y/=drape
+			sleeve.n.append(normal.normalized())
+			sleeve.c.append(robe_sleeve.c[i])
+		if side=="l":
+			# Open palm resting above the gathered sleeve.
+			var palm:=_k()
+			var wrist:=Vector3(0,-0.256,0)
+			palm.sphere(MeshKit.t(wrist+Vector3(0,-0.041,0)),0.041,16,10,skin,Vector3(0.92,1.32,0.49))
+			for finger in 4:
+				var x:=(finger-1.5)*0.017
+				var base:=wrist+Vector3(x,-0.078,0)
+				var length: float=[0.058,0.075,0.082,0.075][finger]
+				var middle:=base+Vector3(0.1*x,-length*0.55,0.002)
+				var end:=base+Vector3(0.23*x,-length,0.009)
+				palm.sphere(MeshKit.t(base),0.009,10,6,skin)
+				_seg(palm,base,middle,0.009,0.008,10,skin)
+				_seg(palm,middle,end,0.008,0.0069,10,skin)
+				palm.sphere(MeshKit.t(end),0.0069,10,6,skin)
+				palm.sphere(MeshKit.t(end+Vector3(0,0.004,-0.0067)),0.0054,10,6,Color("d7b8ad"),Vector3(0.93,1.49,0.26))
+			var thumb:=wrist+Vector3(0.062,-0.075,0.014)
+			_seg(palm,wrist+Vector3(0.015,-0.025,0),thumb,0.017,0.009,12,skin)
+			palm.sphere(MeshKit.t(thumb),0.009,10,6,skin)
+			p.hand_l_open=palm
+		var thigh:=_k()
+		_choso_fabric(thigh,[[-0.519,0.089,0.087,0.006,white],[-0.473,0.108,0.106,0.006,white],
+			[-0.408,0.117,0.121,0.007,white],[-0.294,0.113,0.115,0,white],
+			[-0.172,0.11,0.11,0,white],[-0.092,0.113,0.114,0,white],[-0.019,0.092,0.094,0,white],
+			[0.065,0.066,0.065,0,white]],white,1.2*sd)
+		thigh.sphere(MeshKit.t(Vector3(0,-0.479,0.003)),0.108,20,14,white,Vector3(0.99,0.98,0.99))
+		p["hip_"+side]=thigh
+		var leg:=_k()
+		_choso_fabric(leg,[[-0.292,0.057,0.06,-0.006,white],[-0.271,0.079,0.087,-0.008,white],
+			[-0.233,0.109,0.107,-0.009,white],[-0.174,0.129,0.131,-0.009,white],
+			[-0.076,0.126,0.125,-0.002,white],[-0.005,0.115,0.113,0.004,white],
+			[0.076,0.096,0.094,0.006,white]],white,1.2*sd)
+		leg.sphere(MeshKit.t(Vector3(0,-0.258,-0.006)),0.075,18,11,white,Vector3(1,0.54,1))
+		leg.loft(Transform3D(),[[-0.436,0.049,0.061,-0.005,Color("392624")],[-0.357,0.053,0.056,-0.008,Color("48332a")],
+			[-0.346,0.054,0.057,-0.008,Color("3e2c26")],[-0.342,0.047,0.05,-0.007,Color("bdb8b7")],
+			[-0.235,0.054,0.053,-0.006,Color("e0dad8")]],20)
+		for i in 4:
+			_fold(leg,-0.331+0.014*i,0.049+i*0.001,-0.007,0.006,0.007,Color("d1cac9"),i*0.8)
+		_shoe(leg,Color("49342d"),Color("241d20"),1.05,sd)
+		p["kn_"+side]=leg
 
 static func _uro(p: Dictionary) -> void:
 	UroForm.sculpt(p)

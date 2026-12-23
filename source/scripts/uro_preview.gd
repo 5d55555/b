@@ -2,11 +2,13 @@ extends Control
 ## Inspect the same rig, render passes and quality setting as the battle.
 ## The viewport is only alive while the inspector is open.
 signal closed
+var kit:="uro"
 var model: Rig
 var lens: Camera3D
 var zoom:=0.0
 var target:=0.0
 var turn:=0.0
+var profile: Button
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -39,11 +41,11 @@ func _ready() -> void:
 	lens.environment.sky.sky_material=gradient
 	vp.add_child(lens)
 	lens.current=true
-	model=Rig.build_player("uro",lite)
+	model=Rig.build_player(kit,lite)
 	vp.add_child(model)
 	_frame()
 	var title:=Label.new()
-	title.text="乌鹭亨子"
+	title.text=Kits.name_of(kit)
 	title.position=Vector2(42,30)
 	title.add_theme_font_size_override("font_size",34)
 	title.add_theme_color_override("font_color",Color("182542"))
@@ -66,14 +68,19 @@ func _ready() -> void:
 	detail.pressed.connect(func():
 		target=1.0-target
 		detail.text="全身" if target>0 else "近景")
-	var cast_key:=_add_button(buttons,"扭空")
-	cast_key.pressed.connect(func(): model.sky_effect.cast("blue"))
-	var burn_key:=_add_button(buttons,"熔断")
-	burn_key.pressed.connect(func():
-		var on: bool = not model.sky_effect.enabled
-		model.sky_effect.set_enabled(on)
-		cast_key.disabled = not on
-		burn_key.text = "熔断" if on else "恢复")
+	profile=_add_button(buttons,"侧面")
+	profile.pressed.connect(func():
+		turn = 0.0 if absf(wrapf(turn+PI*0.5,-PI,PI))<0.05 else -PI*0.5
+		_update_profile())
+	if kit=="uro":
+		var cast_key:=_add_button(buttons,"扭空")
+		cast_key.pressed.connect(func(): model.sky_effect.cast("blue"))
+		var burn_key:=_add_button(buttons,"熔断")
+		burn_key.pressed.connect(func():
+			var on: bool = not model.sky_effect.enabled
+			model.sky_effect.set_enabled(on)
+			cast_key.disabled = not on
+			burn_key.text = "熔断" if on else "恢复")
 	_add_button(buttons,"返回").pressed.connect(func(): closed.emit())
 
 func _add_button(parent: Control,label: String) -> Button:
@@ -86,18 +93,25 @@ func _add_button(parent: Control,label: String) -> Button:
 	parent.add_child(btn)
 	return btn
 
+func _update_profile() -> void:
+	profile.text = "正面" if absf(wrapf(turn+PI*0.5,-PI,PI))<0.05 else "侧面"
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventScreenDrag:
 		turn+=event.relative.x*TAU/maxf(640.0,size.x)
+		_update_profile()
 		accept_event()
 	elif event is InputEventMouseMotion and not ProjectSettings.get_setting("input_devices/pointing/emulate_touch_from_mouse",false):
 		if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 			turn+=event.relative.x*TAU/maxf(640.0,size.x)
+			_update_profile()
 			accept_event()
 
 func _frame() -> void:
-	lens.position.y=lerpf(1.15,1.614,zoom)
-	lens.fov=rad_to_deg(2.0*atan(lerpf(2.54,1.53,zoom)/8.9))
+	var focus:=1.15 if kit=="uro" else 1.005
+	var height:=2.54 if kit=="uro" else 2.27
+	lens.position.y=lerpf(focus,1.614,zoom)
+	lens.fov=rad_to_deg(2.0*atan(lerpf(height,1.53 if kit=="uro" else 1.05,zoom)/8.9))
 	model.rotation.y=turn
 
 func _process(dt: float) -> void:
