@@ -9,6 +9,11 @@ var zoom:=0.0
 var target:=0.0
 var turn:=0.0
 var profile: Button
+enum Inspect { BODY, HAND, LEGS, FEET }
+var inspect_mode:=Inspect.BODY
+var hand_key: Button
+var detail: Button
+var closed_hand:=false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -64,15 +69,19 @@ func _ready() -> void:
 	buttons.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT,Control.PRESET_MODE_MINSIZE,40)
 	buttons.grow_horizontal=Control.GROW_DIRECTION_BEGIN
 	buttons.grow_vertical=Control.GROW_DIRECTION_BOTH
-	var detail:=_add_button(buttons,"近景")
+	detail=_add_button(buttons,"近景")
 	detail.pressed.connect(func():
 		target=1.0-target
-		detail.text="全身" if target>0 else "近景")
+		_inspect(Inspect.BODY))
 	profile=_add_button(buttons,"侧面")
 	profile.pressed.connect(func():
 		turn = 0.0 if absf(wrapf(turn+PI*0.5,-PI,PI))<0.05 else -PI*0.5
 		_update_profile())
 	if kit=="uro":
+		hand_key=_add_button(buttons,"手部")
+		hand_key.pressed.connect(func(): _inspect(Inspect.HAND))
+		_add_button(buttons,"腿部").pressed.connect(func(): _inspect(Inspect.LEGS))
+		_add_button(buttons,"足部").pressed.connect(func(): _inspect(Inspect.FEET))
 		var cast_key:=_add_button(buttons,"扭空")
 		cast_key.pressed.connect(func(): model.sky_effect.cast("blue"))
 		var burn_key:=_add_button(buttons,"熔断")
@@ -107,14 +116,44 @@ func _gui_input(event: InputEvent) -> void:
 			_update_profile()
 			accept_event()
 
+func _inspect(mode: int) -> void:
+	if mode!=Inspect.BODY:
+		target=1.0
+	if hand_key:
+		if mode==Inspect.HAND and inspect_mode!=Inspect.HAND:
+			turn=0
+			_update_profile()
+		closed_hand=mode==Inspect.HAND and inspect_mode==mode and not closed_hand
+		hand_key.text=("张手" if closed_hand else "握拳") if mode==Inspect.HAND else "手部"
+		model._set_hand("r","fist" if closed_hand else "open")
+	inspect_mode=mode
+	detail.text="全身" if target>0 else "近景"
+
 func _frame() -> void:
-	var focus:=0.91 if kit=="uro" else 1.005
-	var height:=2.05 if kit=="uro" else 2.27
-	lens.position.y=lerpf(focus,1.35 if kit=="uro" else 1.614,zoom)
-	lens.fov=rad_to_deg(2.0*atan(lerpf(height,1.05 if kit=="uro" else 1.05,zoom)/8.9))
 	model.rotation.y=turn
+	var focus:=Vector3(0,0.91 if kit=="uro" else 1.005,0)
+	var height:=2.05 if kit=="uro" else 2.27
+	var close:=Vector3(0,1.35 if kit=="uro" else 1.614,0)
+	var span:=1.05
+	var tilt:=0.0
+	match inspect_mode:
+		Inspect.HAND:
+			# Track the moving wrist during the breathing animation.
+			close=model.hand_r.to_global(Vector3(0,-0.035 if closed_hand else -0.065,-0.02))
+			span=0.31
+		Inspect.LEGS:
+			close=Vector3(0,0.73,0)
+			span=0.88
+		Inspect.FEET:
+			var offset:=Vector3(0,-0.555,0.035)
+			close=(model.joints.kn_l.to_global(offset)+model.joints.kn_r.to_global(offset))*0.5
+			span=maxf(0.34,0.67*size.y/maxf(size.x,1.0))
+			tilt=0.47
+	lens.rotation.x=-tilt*zoom
+	lens.position=focus.lerp(close,zoom)+lens.basis.z*4.45
+	lens.fov=rad_to_deg(2.0*atan(lerpf(height,span,zoom)/8.9))
 
 func _process(dt: float) -> void:
 	zoom=lerpf(zoom,target,1.0-exp(-12.0*dt))
-	_frame()
 	model.animate(minf(0.08,dt))
+	_frame()

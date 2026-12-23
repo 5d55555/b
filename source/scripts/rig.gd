@@ -2850,10 +2850,6 @@ static func _choso(p: Dictionary) -> void:
 
 static func _uro(p: Dictionary) -> void:
 	UroForm.sculpt(p)
-	for side in ["l","r"]:
-		var fist:= _k()
-		_fist(fist,Vector3(0,-0.257,0),UroForm.SKIN,UroForm.NAIL,0.78,1.0 if side=="l" else -1.0)
-		p["hand_"+side+"_fist"]=fist
 
 static func fur_ring(k: MeshKit, center: Vector3, b: Basis, r: float, length: float, n: int) -> void:
 	for j in n:

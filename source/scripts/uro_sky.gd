@@ -49,7 +49,7 @@ static func _shell(k: MeshKit, upper: bool) -> void:
 			var width:=(0.199 if upper else 0.211)+0.018*edge+chop*edge
 			var depth:=(0.181 if upper else 0.187)+0.008*sin(v*PI)+0.35*chop*edge
 			# Keep the moving shell just ahead of the sculpted rib cage.
-			var arc:=maxf(0,z)*(0.032+0.021*sin(v*PI)) if upper else -0.014
+			var arc:=maxf(0,z)*(0.046+0.029*sin(v*PI)) if upper else -0.014
 			row.append(Vector3(width*x,y+chop*edge,depth*z+arc))
 		var weight:=Color(1,1,1,edge*0.94)
 		if j:

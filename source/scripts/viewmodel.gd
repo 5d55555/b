@@ -1,5 +1,6 @@
 class_name Viewmodel
 extends Node3D
+const UroForm:=preload("res://scripts/uro_form.gd")
 const FINGER_X:= [0.027, 0.009, -0.009, -0.027]
 const FINGER_L:= [[0.042, 0.034], [0.046, 0.036], [0.043, 0.034], [0.034, 0.028]]
 const FINGER_FAN:= [1.5, 0.5, -0.5, -1.5]
@@ -287,6 +288,7 @@ func _arm_mesh(side: float, shape: String) -> ArrayMesh:
 	var fan: float = spec[1]
 	var special: String = spec[2]
 	var k:= MeshKit.character()
+	var detail:=UroForm.Detail.new() if kit=="uro" else null
 	var to_fwd:= Basis(Vector3.RIGHT, - PI * 0.5)
 	var bare:= kit in ["uro","mahoraga","yutajo", "todo", "sukuna_true", "sukuna_yuji", "toji"]
 	if bare:
@@ -352,7 +354,7 @@ func _arm_mesh(side: float, shape: String) -> ArrayMesh:
 		var c: float = curl[i + 1]
 		var base:= Vector3(float(FINGER_X[i]) * side, lift, -0.46)
 		var lens: Array = FINGER_L[i]
-		_finger(k, base, Basis(Vector3.UP, yaw), c, lens[0], lens[1], 0.0165, palm_c, Color("6e121b", 0.5) if kit == "yuji" else skin2)
+		_finger(k, base, Basis(Vector3.UP, yaw), c, lens[0], lens[1], 0.0165, palm_c, Color("6e121b", 0.5) if kit == "yuji" else skin2,detail)
 		if kit in ["yuta", "yutajo"] and side > 0.0 and i == 2:
 			var axis:= Basis(Vector3.UP,yaw) * Basis(Vector3.RIGHT,-c*1.45) * Vector3.FORWARD
 			Rig._seg(k,base+axis*0.009,base+axis*0.017,0.0107,0.0107,16,Color("dce2ee",0.25))
@@ -361,8 +363,8 @@ func _arm_mesh(side: float, shape: String) -> ArrayMesh:
 	var tb:= Basis(Vector3.UP, lerpf(-0.6, 1.3, tc) * side) * Basis(Vector3.FORWARD, 0.5 * side) * Basis(Vector3.RIGHT, -0.35 * tc)
 	if special == "together":
 		tb = Basis(Vector3.UP, -0.2 * side) * Basis(Vector3.RIGHT, 0.6)
-	_finger(k, Vector3(0.04 * side, -0.004, -0.4), tb, tc * 0.6, 0.039, 0.033, 0.021, palm_c, Color("6e121b", 0.5) if kit == "yuji" else skin2)
-	return k.commit()
+	_finger(k, Vector3(0.04 * side, -0.004, -0.4), tb, tc * 0.6, 0.039, 0.033, 0.021, palm_c, Color("6e121b", 0.5) if kit == "yuji" else skin2,detail)
+	return detail.finish(k.commit()) if detail else k.commit()
 func _vibraslap_arm(skin: Color) -> ArrayMesh:
 	var k:= MeshKit.character()
 	var to_fwd:= Basis(Vector3.RIGHT, - PI * 0.5)
@@ -375,27 +377,30 @@ func _vibraslap_arm(skin: Color) -> ArrayMesh:
 	k.box(MeshKit.t(Vector3(0, -0.006, -0.472)), Vector3(0.044, 0.038, 0.064), Color("6b4526"))
 	k.box(MeshKit.t(Vector3(0, -0.006, -0.506)), Vector3(0.030, 0.024, 0.005), Color("28180e", 0.0))
 	return k.commit()
-func _finger(k: MeshKit, base: Vector3, root: Basis, c: float, l1: float, l2: float, w: float, col: Color, col2: Color) -> void:
+func _finger(k: MeshKit, base: Vector3, root: Basis, c: float, l1: float, l2: float, w: float, col: Color, col2: Color, detail: UroForm.Detail=null) -> void:
 	var b1:= root * Basis(Vector3.RIGHT, - c * 1.45)
 	var d1:= b1 * Vector3(0, 0, -1)
 	var j:= base + d1 * l1
 	var b2:= root * Basis(Vector3.RIGHT, - c * 2.48)
 	var d2:= b2 * Vector3(0, 0, -1)
-	k.sphere(Transform3D(Basis(), base), w * 0.56, 8, 6, col)
-	Rig._seg(k, base, j, w * 0.55, w * 0.5, 8, col, false)
-	k.sphere(Transform3D(Basis(), j), w * 0.5, 8, 6, col)
 	var mid:= j + d2*l2*0.55
 	var tip_basis:= root * Basis(Vector3.RIGHT, -c * 3.34)
 	var tip:= mid + tip_basis * Vector3.FORWARD * l2 * 0.45
+	if detail:
+		var scale:=1.0/UroForm.UNIT
+		var curve:=PackedVector3Array([(base-d1*w*0.39)*scale,j*scale,mid*scale,(tip+tip_basis*Vector3.FORWARD*w*0.39)*scale])
+		UroForm.digit(detail,curve,w*0.50*scale,b1.y,false,true)
+		return
+	k.sphere(Transform3D(Basis(), base), w * 0.56, 8, 6, col)
+	Rig._seg(k, base, j, w * 0.55, w * 0.5, 8, col, false)
+	k.sphere(Transform3D(Basis(), j), w * 0.5, 8, 6, col)
 	Rig._seg(k,j,mid,w*0.5,w*0.445,10,col,false,col2)
 	k.sphere(Transform3D(b2,mid),w*0.452,9,6,col2)
 	Rig._seg(k,mid,tip,w*0.45,w*0.388,10,col,false)
 	k.sphere(Transform3D(tip_basis,tip),w*0.39,10,6,col)
 	# Nail bed, free edge and a shallow crease over the middle joint.
 	var nail:= Color("2b1620",0.04) if kit.begins_with("sukuna") or kit=="yuji" else Color("f2d0bd",0.02)
-	if kit=="uro":
-		nail = Color("95477e",0.04)
-	elif kit=="kurourushi":
+	if kit=="kurourushi":
 		nail = Color("651d26",0.04)
 	var knuckle:= b1.slerp(b2,0.5)
 	k.sphere(Transform3D(knuckle,j+knuckle.y*w*0.48),w,8,5,col2,Vector3(0.31,0.045,0.06))

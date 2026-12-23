@@ -254,89 +254,284 @@ static func _hair(k: MeshKit) -> void:
 	_tress(k,[[19,130,42,6],[31,123,49,7],[38,109,41,4],[37,99,41,0.1]],PINK,0.45)
 
 
-static func _hand(right: bool) -> MeshKit:
-	# Local -Y runs from the elbow to the fingertips. Each long finger bends
-	# at both knuckles, tapering to a separate polished nail.
-	var k:= _mesh()
-	var tips:= [
-		[[5,25,1],[12,48,2],[18,75,2],[13,94,1]],
-		[[5,56,0],[0,84,2],[-10,115,0],[-24,136,-4]],
-		[[-4,63,2],[-19,91,5],[-39,105,5],[-56,116,0]],
-		[[-16,60,2],[-37,78,4],[-55,84,2],[-74,92,0]],
-		[[-27,50,0],[-38,62,-4],[-51,65,-7],[-65,76,-10]]
+# Indexed grids preserve the small curves of fingertips and toenails. Build
+# normals from neighbouring samples, including across the wrap of each ring.
+class Detail:
+	var pos:=PackedVector3Array()
+	var norm:=PackedVector3Array()
+	var tint:=PackedColorArray()
+	var ids:=PackedInt32Array()
+
+	func put(p: Vector3,c: Color) -> void:
+		pos.append(p*UNIT)
+		tint.append(c)
+
+	func grid(base: int, cols: int, wrap:=true, close_ends:=false) -> void:
+		var rows: int=(pos.size()-base)/cols
+		var width:=cols if wrap else cols-1
+		norm.resize(pos.size())
+		for i in rows:
+			var offset:=base+i*cols
+			for j in cols:
+				var q:=offset+j
+				var next:=offset+((j+1)%cols if wrap else mini(j+1,cols-1))
+				var prev:=offset+((j+cols-1)%cols if wrap else maxi(j-1,0))
+				var u:=pos[next]-pos[prev]
+				var v:=pos[q+cols if i<rows-1 else q]-pos[q-cols if i>0 else q]
+				norm[q]=u.cross(v).normalized()
+				if i>0 and j<width:
+					ids.append_array(PackedInt32Array([q-cols,q,next-cols,next-cols,q,next]))
+		if close_ends:
+			for end in [0,rows-1]:
+				var first: int=base+end*cols
+				var middle:=Vector3.ZERO
+				for j in cols:
+					middle+=pos[first+j]
+				var center:=pos.size()
+				pos.append(middle/cols)
+				tint.append(tint[first])
+				norm.append((pos[first]-pos[first+(cols if end==0 else -cols)]).normalized())
+				for j in cols:
+					var a:=first+j
+					var b:=first+(j+1)%cols
+					ids.append_array(PackedInt32Array([center,a,b] if end==0 else [center,b,a]))
+
+	func finish(extra: ArrayMesh=null) -> ArrayMesh:
+		if extra:
+			var a:=extra.surface_get_arrays(0)
+			var start:=pos.size()
+			pos.append_array(a[Mesh.ARRAY_VERTEX])
+			norm.append_array(a[Mesh.ARRAY_NORMAL])
+			tint.append_array(a[Mesh.ARRAY_COLOR])
+			if a[Mesh.ARRAY_INDEX]!=null:
+				for j in a[Mesh.ARRAY_INDEX]:
+					ids.append(start+j)
+			else:
+				for j in range(start,pos.size()):
+					ids.append(j)
+		var arrays:=[]
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX]=pos
+		arrays[Mesh.ARRAY_NORMAL]=norm
+		arrays[Mesh.ARRAY_COLOR]=tint
+		arrays[Mesh.ARRAY_INDEX]=ids
+		var result:=ArrayMesh.new()
+		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		return result
+
+# Transport the nail-facing direction from knuckle to tip, including for a
+# clenched hand. The pad flattens on the underside, the nail follows the
+# terminal phalanx instead of pointing in a fixed world direction.
+static func digit(g: Detail, path: PackedVector3Array, radius: float, dorsal: Vector3, toe:=false, fp:=false) -> void:
+	var seg:=24 if fp else (36 if toe else 40)
+	var steps:=30 if fp else (48 if toe else 66)
+	var base:=g.pos.size()
+	var nail:=Detail.new()
+	var nail_cols:=13 if fp else 21
+	var nail_start:=roundi(steps*(0.61 if toe else 0.74))
+	var nail_end:=steps-2
+	var last_axis:=Vector3.ZERO
+	for i in steps+1:
+		var t:=float(i)/steps
+		var u:=3*t
+		var j:=mini(int(u),2)
+		var a:=path[j-1] if j else 2*path[0]-path[1]
+		var b:=path[j]
+		var c:=path[j+1]
+		var d:=path[j+2] if j<2 else 2*c-b
+		var f:=u-j
+		var center:=b.cubic_interpolate(c,a,d,f)
+		var tangent:=(b.cubic_interpolate(c,a,d,f+0.002)-b.cubic_interpolate(c,a,d,f-0.002)).normalized()
+		if i>0:
+			dorsal=Quaternion(last_axis,tangent)*dorsal
+		dorsal=dorsal.slide(tangent).normalized()
+		var across:=dorsal.cross(tangent)
+		last_axis=tangent
+		# The two joint bulges have different widths. Keep a soft, rounded
+		# distal pad with a domed end whether the finger is spread or bent.
+		var joints:=0.095*exp(-pow((u-1)/0.21,2))+0.085*exp(-pow((u-2)/0.19,2))
+		var profile:=1.05-0.29*t+float(joints)+0.10*smoothstep(0.70,0.82,t)
+		if toe:
+			profile=0.97-0.06*t+float(joints)*0.74+0.075*smoothstep(0.64,0.80,t)
+		var cap:=clampf((t-(0.79 if toe else 0.87))/(0.21 if toe else 0.13),0.0,1.0)
+		var w:=radius*profile*sqrt(maxf(0.001,1-cap*cap))
+		var h:=w*(0.93 if toe else 0.90)
+		var crease:=exp(-pow((u-1.065)/0.046,2))+0.66*exp(-pow((u-2.075)/0.049,2))
+		var ink:=0.34 if fp else (0.39 if toe else 0.48)
+		for k in seg:
+			var angle:=TAU*k/seg
+			var v:=sin(angle)
+			var pad:=1.0-0.11*pow(maxf(0,-v),5) if toe else 1.0+0.10*maxf(0,-v)
+			var tone:=SKIN.lerp(Color("ce9387"),float(crease)*pow(absf(v),5)*0.44+0.08*cap)
+			g.put(center+across*(w*cos(angle))+dorsal*(h*v*pad),Color(tone,ink*smoothstep(0.0,0.34,t)))
+		if i>=nail_start and i<=nail_end:
+			var s:=float(i-nail_start)/(nail_end-nail_start)
+			var span:=(0.72 if toe else 0.76)*sqrt(maxf(0.12,1-pow(2*s-1,6)))
+			for k in nail_cols:
+				var q:=2.0*k/(nail_cols-1)-1.0
+				var angle:=q*span
+				var lift:=0.13+radius*0.055*(1-q*q)*sin(s*PI)
+				var shade:=NAIL.lerp(Color("652551"),0.45*absf(q))
+				var highlight:=exp(-pow((q+0.39)/0.14,2)-pow((s-0.52)/0.30,2))
+				nail.put(center-across*((w+lift)*sin(angle))+dorsal*((h+lift)*cos(angle)),Color(shade.lightened(0.43*highlight),0.0))
+	g.grid(base,seg,true,true)
+	var nail_base:=g.pos.size()
+	g.pos.append_array(nail.pos)
+	g.tint.append_array(nail.tint)
+	g.grid(nail_base,nail_cols,false)
+
+# The wrist, palm and metacarpal heads form one curved shell. Spread
+# fingers and folded fingers both use the same four joint landmarks.
+static func _hand(right: bool, closed: bool) -> ArrayMesh:
+	var g:=Detail.new()
+	var sd:=1.0 if right else -1.0
+	var lean:=0.0 if closed else (-8.0 if right else 3.0)
+	var pivot:=Vector3(0,-155,0)
+	var palm:=[[ -9,13.6,12.0,0],[0,14,11.6,0],[11,15.4,11.3,0],[22,19.0,11.2,0.4],
+		[35,22.3,10.3,0.9],[45,23.5,9.4,1.1],[52,22.2,8.2,1.5],[57,19,6.9,1.9],[62,12.6,5.3,2.0],[64,2,1.9,2]]
+	for i in 57:
+		var y:=lerpf(-9,64,i/56.0)
+		var section:=_section(palm,y)
+		for j in 64:
+			var a:=TAU*j/64
+			var x:=section.x*cos(a)
+			var v:=sin(a)
+			var pad:=3.2*_bell((x*sd-11)/9,(y-24)/17)*maxf(0,-v)
+			var tendons:=cos((x*sd+4)*0.56+0.4*sin(y*0.05))
+			var ridge:=smoothstep(5,45,y)*maxf(0,v)*(0.5+0.55*tendons)
+			var z:=section.z+v*section.y-pad+ridge
+			var web:=4.7*_bell((y-31)/16,0)*pow(maxf(0,sd*cos(a)),3)
+			var p:=Vector3(x+web*sd+lean*smoothstep(0,54,y),-y,z)
+			var shadow:=0.12*maxf(0,-tendons)*smoothstep(19,44,y)*maxf(v,0)
+			g.put(pivot+p,Color(SKIN.lerp(ROSE,shadow),0.56))
+	g.grid(0,64,true,true)
+	var open: Array=[
+		[[8,14,-3],[21,30,-5],[35,45,-2],[41,59,5]],
+		[[15,45,2],[26,73,4],[30,94,7],[25,111,9]],
+		[[5,51,3],[5,81,6],[0,104,5],[-11,121,1]],
+		[[-6,49,2],[-17,76,5],[-29,94,4],[-42,106,0]],
+		[[-16,44,1],[-30,63,1],[-44,75,-3],[-57,84,-6]]
 	] if right else [
-		[[-3,13,-4],[-22,41,-8],[-25,60,-8],[-30,78,-3]],
-		[[-6,46,2],[-6,68,3],[-13,83,3],[-26,95,0]],
-		[[3,55,4],[1,85,7],[-6,107,8],[-17,118,3]],
-		[[11,52,1],[13,80,2],[11,105,5],[5,120,5]],
-		[[20,42,-2],[22,66,-1],[26,93,1],[29,103,1]]
+		[[8,14,-3],[22,32,-6],[29,47,-5],[35,62,-1]],
+		[[15,46,2],[19,73,3],[23,91,2],[30,107,-3]],
+		[[5,49,3],[5,79,6],[8,102,5],[15,120,0]],
+		[[-6,48,2],[-10,77,4],[-12,96,4],[-11,113,1]],
+		[[-16,43,0],[-23,65,2],[-27,81,1],[-31,96,-2]]
 	]
-	var center:= func(a: Array, w: float): return Vector4(a[0],-155-a[1],a[2],w)
-	_sweep(k,[Vector4(0,-147,0,14),Vector4(0,-161,0,15),Vector4(-4 if right else 0,-179,0,20),
-		Vector4(-10 if right else 3,-195,0,23.4),Vector4(-13 if right else 5,-208,0,21.7),Vector4(-13 if right else 4,-216,0,12)],SKIN,24,0.59)
 	for i in 5:
-		var finger: Array=tips[i]
-		var w:= 7.8 if i==0 else (4.35 if i==4 else 5.6)
-		var tip: Vector4=center.call(finger[3],1)
-		var curl: Vector4=center.call(finger[2],w*0.8)
-		var point:= tip.lerp(curl,0.2)
-		point.w=w*0.52
-		var root: Vector4 = center.call(finger[0],w*1.09)
-		var middle: Vector4 = center.call(finger[1],w)
-		var knuckle:= middle.lerp(curl,0.15)
-		knuckle.w=w*0.925
-		_sweep(k,[root,root.lerp(middle,0.78),middle,knuckle,curl,point,tip],SKIN,16,0.91)
-		var fold:= middle.lerp(curl,0.08)
-		_sweep(k,[Vector4(fold.x-w*0.53,fold.y+0.6,fold.z+w*0.72,0.04),Vector4(fold.x,fold.y,fold.z+w*0.91,0.48),Vector4(fold.x+w*0.49,fold.y,fold.z+w*0.74,0.05)],Color("c48f87",0),6)
-		var nail_base:= tip.lerp(curl,0.45)
-		nail_base.w=w*0.39
-		nail_base.z+=w*0.78
-		var nail_mid:=point
-		nail_mid.w=w*0.59
-		nail_mid.z+=w*0.58
-		tip.z+=1.3
-		_sweep(k,[nail_base,nail_mid,tip],NAIL,14,0.4)
-		var shine:= nail_base.lerp(nail_mid,0.86)
-		_oval(k,Vector3(shine.x,shine.y,shine.z+w*0.23),Vector3(0.74,1.2,0.47),Color("ffc7e1",0),Vector3.ZERO,10)
-	if right:
-		for i in 3:
-			var x: float=-i*6.5-3
-			_sweep(k,[Vector4(x+3,-185,13,0.1),Vector4(x,-194,14,0.9),Vector4(x-3,-201,14,0.12)],SKETCH,6)
-	return k
+		var path:=PackedVector3Array()
+		var width: float=[7.4,5.48,5.6,5.28,4.72][i]
+		var up:=Vector3(0.63*sd,0,0.78).normalized() if i==0 else Vector3.BACK
+		if closed and i==0:
+			for point in [Vector3(8,-16,-3),Vector3(24,-32,-11),Vector3(17,-52,-24),Vector3(-3,-56,-27)]:
+				path.append(pivot+Vector3(point.x*sd,point.y,point.z))
+			up=Vector3(sd,0,0)
+		elif closed:
+			var x:float=[0,16.4,5.4,-5.6,-16.0][i]*sd
+			var y:float=[0,54,56,54,49][i]
+			path.append(pivot+Vector3(x,-y+8,4))
+			path.append(pivot+Vector3(x,-y-12,3))
+			path.append(pivot+Vector3(x*0.96,-y-13,-14))
+			path.append(pivot+Vector3(x*0.87,-y+5,-17))
+		else:
+			for a: Array in open[i]:
+				path.append(pivot+Vector3(a[0]*sd+lean*smoothstep(0,54,a[1]),-a[1],a[2]))
+		digit(g,path,width,up)
+	return g.finish()
+
+# Lower thigh sections end on the same circle as the skinned upper thigh.
+# The outer quadriceps and lower medial head taper on different diagonals.
+static func _thigh(sd: float) -> ArrayMesh:
+	var g:=Detail.new()
+	var shape:=[[-285,5,7,1],[-282,15,17,1],[-275,25,25,2],[-266,29.4,30.8,3],[-257,30.6,32.3,4],
+		[-247,31.2,34,3.8],[-234,32,36,1],[-218,34.4,38.5,-0.5],[-195,37,42,-2],[-177,39.5,45,-3]]
+	for i in 61:
+		var y:=lerpf(-285,-177,i/60.0)
+		var r:=_section(shape,y)
+		for j in SIDES:
+			var a:=TAU*j/SIDES
+			var outer:=cos(a)*sd
+			var front:=-sin(a)
+			var quads:=_bell((outer+0.54)/0.32,(y+224)/24)+0.6*_bell((outer-0.71)/0.40,(y+203)/26)
+			var patella:=_bell(outer/0.58,(y+254)/15)
+			var taper:=1-smoothstep(-204,-177,y)
+			var x:=cos(a)*(r.x+1.65*quads*taper)
+			var z:=r.z+front*(r.y+maxf(0,front)*(2.8*quads*taper+3.2*patella))
+			var colour:=SKIN.lerp(ROSE,0.13*patella*maxf(0,front))
+			g.put(Vector3(x,y,z),Color(colour,0.16+0.84*smoothstep(-269,-227,y)))
+	g.grid(0,SIDES)
+	return g.finish()
+
+# Heel, instep, ankle and shin share one surface. Section depth and
+# centre move together to describe the long arch on the inside of the foot.
+const INSTEP:=[
+	[-81,22,49,17],[-79,28,55,18],[-75,32.5,59.0,19],[-69,35,61,20],[-63,35.5,60,20],
+	[-58,34,56,17],[-52,31,46,8],[-44,27,36,1],[-34,23,29,-3],
+	[-24,20,24,-5],[-12,19,22,-7],[0,19,21,-9]]
+const CALF:=[
+	[-274,19,21,-9],[-251,18.2,20.8,-9],[-224,19,22,-10],[-199,21,25,-11],
+	[-163,26,30,-13],[-126,31,36,-13],[-93,35,39,-12],[-71,35.6,40,-9],
+	[-51,33.7,37,-5],[-27,30,32,-1],[-12,29.8,31.7,0],[1,28.6,30,1.5],[12,24,24,2],[19,11,11,0]]
 
 static func _leg(p: Dictionary, side: String) -> void:
-	var sd:= 1.0 if side=="l" else -1.0
-	var thigh:= _shape([[-269,26,29,4,Color(SKIN,0.02)],[-250,31,34,3,Color(SKIN,0.44)],[-221,33,38,0],[-196,36.3,42,-2.6],[-177,39.5,45,-3]],88)
-	_oval(thigh,Vector3(0,-257,3),Vector3(31.2,32.5,33),Color(SKIN,0.48),Vector3.ZERO,24)
-	p["hip_"+side]=thigh
-	var shin:= _shape([[-307,19.5,18,-4,Color(SKIN,0.05)],[-273,20,21,-9],[-242,19,21,-9],[-205,19.5,24,-12],
-		[-151,27,31,-12],[-102,34,39,-12],[-67,36,41,-9],[-33,32,32,-2],[-10,30,31,0,Color(SKIN,0.42)],[8,28,30,0,Color(SKIN,0.02)]],80)
-	_sweep(shin,[Vector4(sd*17,4,29,0.15),Vector4(sd*18,-12,27,1.2),Vector4(sd*21,-26,23,0.2)],Color("b58b7b",0))
-	_sweep(shin,[Vector4(-sd*9,-5,31,0.2),Vector4(-sd*5,-19,31,2.1),Vector4(sd*4,-32,30,0.1)],Color("d5ad9c",0))
-	_oval(shin,Vector3(sd*16.1,-269,-8),Vector3(6,12,9.5),Color(SKIN,0.26),Vector3.ZERO,18)
-	_sweep(shin,[Vector4(sd*14,-261,7,0.1),Vector4(sd*16,-268,4,0.79),Vector4(sd*14,-275,6,0.18)],Color("d1a193",0))
-	# Turn the planted foot out while retaining the shared knee pivot.
-	var foot:= Transform3D(Basis.IDENTITY,Vector3(0,-274,0)*UNIT)
-	var k:= _mesh()
-	k.loft(Transform3D(),[[-73*UNIT,24*UNIT,49*UNIT,23*UNIT,ROSE],[-70*UNIT,31*UNIT,57*UNIT,23*UNIT,SKIN],
-		[-60*UNIT,34*UNIT,59*UNIT,24*UNIT,SKIN],[-48*UNIT,30*UNIT,54*UNIT,20*UNIT,SKIN],
-		[-33*UNIT,24*UNIT,41*UNIT,7*UNIT,SKIN],[-17*UNIT,21*UNIT,30*UNIT,-2*UNIT,SKIN],
-		[0.0,20*UNIT,21*UNIT,-8*UNIT,SKIN]],42)
-	for i in 3:
-		var ridge:= (i*11.0-9)*sd
-		_sweep(k,[Vector4(ridge*0.4,-28,38,0.08),Vector4(ridge*0.75,-42,62,0.68),Vector4(ridge,-53,75,0.1)],Color("d5a899",0))
-	for j in 5:
-		var x:= (j*13-21)*sd
-		var w:= 9.3-j*0.98
-		var z:= 82.0-j*j*1.08
-		_oval(k,Vector3(x,-61+j*0.5,z),Vector3(w,10.0-j*0.68,20.0-j*1.6),SKIN)
-		_oval(k,Vector3(x,-54+j*0.25,z+11-j*1.25),Vector3(w*0.57,1.6,5.8-j*0.65),NAIL,Vector3(0.37,0,0),12)
-	foot.basis=Basis(Vector3.FORWARD,0.24 if side=="l" else 0.046)*Basis(Vector3.UP,0.05 if side=="l" else -0.58)
-	for j in k.v.size():
-		shin.v.append(foot*k.v[j])
-		shin.n.append(foot.basis*k.n[j])
-		shin.c.append(k.c[j])
-	p["kn_"+side]=shin
+	var sd:=1.0 if side=="l" else -1.0
+	p["hip_"+side]=_thigh(sd)
+	var g:=Detail.new()
+	# Compensate the resting bend of each ankle, leaving the heel and
+	# metatarsal pads on one ground plane while the toes turn outwards.
+	var flat:=Basis(Vector3.FORWARD,0.117 if sd>0 else 0.0)*Basis(Vector3.RIGHT,-0.08 if sd>0 else -0.06)
+	var foot:=flat*Basis(Vector3.UP,0.10 if sd>0 else -0.40)
+	var ankle:=Vector3(0,-274,0)
+	const RES:=104
+	for i in 173:
+		var low:=i<84
+		var y:=lerpf(-81,0,i/84.0) if low else lerpf(-274,19,(i-84)/88.0)
+		var r:=_section(INSTEP if low else CALF,y)
+		for j in RES:
+			var a:=TAU*j/RES
+			var x:=r.x*cos(a)
+			var z:=r.z-r.y*sin(a)
+			var outer:=cos(a)*sd
+			var tone:=SKIN
+			var ink:=0.88
+			var v:=Vector3(x,y,z)
+			if low:
+				var arch:=_bell((z-12)/26,0)*(0.20+0.8*smoothstep(-9,22,-sd*x))
+				var ball:=smoothstep(10,55,z)*(1.0-smoothstep(-56,-16,y))
+				v.x*=0.80+0.29*ball-0.17*arch
+				v.y+=12.8*arch*(1.0-smoothstep(-79,-48,y))
+				v.z+=4.1*ball*(-outer)-1.4*outer
+				var tendon:=maxf(0,-sin(a))*_bell((y+46)/16,0)
+				v.z+=0.85*tendon*cos(x*0.52)
+				tone=SKIN.lerp(ROSE,0.27*(1.0-smoothstep(-81,-71,y)))
+				v=ankle+(foot*v).lerp(Vector3(x,y,z),smoothstep(-42,0,y))
+			else:
+				var bone:=_bell((absf(outer)-1.0)/0.20,(y+260+outer*4)/13)
+				var belly:=_bell((outer+0.56)/0.40,(y+101)/40)
+				v.x+=cos(a)*(2.2*bone+2.5*belly+1.2*_bell(outer/0.5,(y+25)/19))
+				v.z-=sin(a)*2.1*belly
+				v.z+=2.0*_bell(outer/0.64,(y+20)/12)*smoothstep(0.0,0.7,sin(a))
+				ink=1.0-0.90*smoothstep(-31,4,y)
+				tone=SKIN.lerp(ROSE,bone*0.14)
+			g.put(v,Color(tone,ink))
+	g.grid(0,RES,true,true)
+	# Bases overlap the ball. Individual joints, pads, rounded ends and
+	# curved nail beds follow five separate arcs, mirrored on the other side.
+	var toes:=[
+		[-18.0,-24.1,56,108,9.9],[-6.0,-6.1,62,105,7.45],[6.0,8.2,60,99,6.55],
+		[15.4,20.9,54,91.5,5.85],[22.1,32.0,49,83.0,5.15]]
+	for i in toes.size():
+		var spec: Array=toes[i]
+		var radius: float=spec[4]
+		var path:=PackedVector3Array()
+		for h in 4:
+			var u:=h/3.0
+			var x:=sd*lerpf(spec[0],spec[1],smoothstep(0,0.85,u))
+			var y:float=-80.1+radius*0.80+[5.0,2.4,0.0,0.9][h]
+			path.append(ankle+foot*Vector3(x,y,lerpf(spec[2],spec[3],u)))
+		digit(g,path,radius,foot*Vector3.UP,true)
+	p["kn_"+side]=g.finish()
+
 
 # The profiles use drawing units. Shape the front, back and sides independently
 # around a common ring so the three-quarter silhouette has no overlapping shells.
@@ -350,11 +545,11 @@ const RIBS:=[
 # one half of the waist ring at the top and a complete leg ring below.
 # Width is measured to the outside of the thigh, not from its joint.
 const LOWER:=[
-	[-188,97.5,45,-3],[-151,104,55,-5],[-116,110,64,-6],[-88,113,71,-8],
+	[-188,97.5,45,-3],[-151,104,55.5,-5],[-116,110,64.5,-6],[-88,113,71,-8],
 	[-64,115,77,-10],[-38,116,80,-10],[-14,115,79,-10],[7,112,76,-8],
 	[27,106,72,-6],[46,98,68,-4],[63,88,64,-2],[80,77,59,0],[96,69,56,1]]
-const SIDES:=88
-const ROWS:=132
+const SIDES:=128
+const ROWS:=236
 const BIND:=["hips","spine","hip_l","hip_r"]
 
 static func _lower_point(y: float, i: int, sd: float, sec: Vector3, split: float, peak: float) -> Vector3:
@@ -364,6 +559,13 @@ static func _lower_point(y: float, i: int, sd: float, sec: Vector3, split: float
 	var x:=sd*lerpf(sec.x*t,inner+(sec.x-inner)*t*t,split)
 	var z:=sec.z+sec.y*cos(a)*lerpf(1.0,2*t,split)/peak
 	var p:=Vector3(x,y,z)
+	if y < -28:
+		var outer:=(sd*x-58)/55.0
+		var taper:=smoothstep(-188,-146,y)*(1-smoothstep(-78,-28,y))
+		var front:=smoothstep(-6,45,z)
+		var quad:=_bell((outer-0.33)/0.52,(y+134)/68)
+		p.z+=taper*(3.1*quad*front-2.6*_bell((outer+0.27)/0.6,(y+112)/58)*(1-front))
+		p.x+=sd*2.7*taper*smoothstep(0.18,1.0,outer)
 	if y>52:
 		var upper:=_section(RIBS,y-48)
 		var top:=_surface(sd*upper.x*t,y-48,cos(a)>=0,upper,0.0)
@@ -469,9 +671,10 @@ static func sync_lower(r) -> void:
 # Additional depth measured along the chest wall, from the lower fold
 # through the rounded profile and back to the clavicle.
 const CHEST:=[
-	[114,0,0,0],[121,1.8,0,0],[129,9,0,0],[137,23,0,0],
-	[146,34,0,0],[156,40,0,0],[167,42,0,0],[179,41,0,0],
-	[192,36,0,0],[208,26,0,0],[224,14,0,0],[241,4,0,0],[257,0,0,0]]
+	[112,0,0,0],[119,2,0,0],[125,9,0,0],[131,24.5,0,0],[137,35,0,0],
+	[145,43.5,0,0],[156,49.5,0,0],[166,51,0,0],[177,49.2,0,0],
+	[189,45.5,0,0],[201,38.5,0,0],[213,27.3,0,0],[224,15,0,0],
+	[237,5.8,0,0],[250,1.4,0,0],[261,0,0,0]]
 
 # Hermite interpolation using the physical spacing of the sections.
 static func _section(rows: Array, y: float) -> Vector3:
@@ -502,8 +705,8 @@ static func _surface(x: float,y: float,front: bool,section: Vector3,depth: float
 	var edge:=sqrt(maxf(0,1-pow(x/section.x,2)))
 	var z:=section.z+section.y*edge*(1.0 if front else -1.0)
 	if front:
-		var lateral:=(sqrt(x*x+64.0)-43.0)/51.0
-		var lift:=depth*pow(maxf(0,1-lateral*lateral),0.78)
+		var lateral:=(sqrt(x*x+110.0)-44.0)/52.0
+		var lift:=depth*pow(maxf(0,1-lateral*lateral),0.72)
 		var rib:=2.5*_bell((u-46)/34,(y-117)/16)
 		var upper:=2.6*_bell((u-37)/40,(y-262)/7)
 		var abdomen:=4.7*_bell(u/51,(y-41)/45)-2.1*_bell(u/9,(y-70)/41)
@@ -518,7 +721,7 @@ static func _trunk() -> MeshKit:
 	var rows:=RIBS
 	var k:=_mesh()
 	var n:=SIDES*2
-	var count:=168
+	var count:=215
 	var prev:=PackedVector3Array()
 	var previous:=PackedColorArray()
 	for h in count+1:
@@ -533,7 +736,7 @@ static func _trunk() -> MeshKit:
 			var p:=_surface(x,y,cos(a)>=0,section,depth)
 			var pigment:=SKIN
 			if cos(a)>0:
-				var shadow:=0.23*_bell((absf(x)-41)/33,(y-135)/12)+0.24*_bell(absf(x)/21,(y-282)/16)
+				var shadow:=0.23*_bell((absf(x)-41)/33,(y-128)/11)+0.24*_bell(absf(x)/21,(y-282)/16)
 				pigment=SKIN.lerp(Color("c68579"),shadow)
 			row.append(p*UNIT)
 			colors.append(pigment)
@@ -567,7 +770,7 @@ static func _torso() -> MeshKit:
 	for side: float in [-1,1]:
 		_contour(k,[[4,255,0.1],[12,263,1.2],[26,267,1.05],[44,266,0.85],[66,264,0.09]],side,Color("875854",0))
 		_contour(k,[[20,294,0.1],[22,285,0.83],[28,278,0.74],[39,271,0.1]],side,SKETCH)
-		_contour(k,[[17,136,0.1],[29,132,0.64],[40,131,0.73],[53,132,0.47],[65,137,0.1]],side,Color("a87566",0))
+		_contour(k,[[17,134,0.1],[29,129,0.60],[40,127,0.74],[53,129,0.47],[65,134,0.1]],side,Color("a87566",0))
 		_contour(k,[[34,96,0.12],[37,72,0.78],[41,57,1.0],[42,48,0.15]],side,Color("bd8e7c",0))
 		_contour(k,[[21,254,0.1],[39,239,0.74],[52,217,0.5],[51,200,0.1]],side,Color("dbafa0",0),false)
 		_contour(k,[[22,106,0.08],[26,81,0.61],[36,49,0.14]],side,Color("d3a293",0),false)
@@ -602,9 +805,10 @@ static func sculpt(p: Dictionary) -> void:
 		p["sh_"+side]=arm
 		var fore:= _shape([[-165,14,13,0],[-149,15,14,0],[-130,15,15,1],[-94,18,18,0],
 			[-57,23,23,0],[-37,24,24,0],[-16,23,23,0],[4,21,21,0]],64)
-		_sweep(fore,[Vector4(0,-158,0,18),Vector4(0,-156,0,21),Vector4(0,-146,0,21),Vector4(0,-144,0,18)],BLACK,28)
+		_sweep(fore,[Vector4(0,-158,0,18),Vector4(0,-156,0,21),Vector4(0,-146,0,21),Vector4(0,-144,0,18)],BLACK,64)
 		p["el_"+side]=fore
-		p["hand_"+side+"_open"]=_hand(side=="r")
+		p["hand_"+side+"_open"]=_hand(side=="r",false)
+		p["hand_"+side+"_fist"]=_hand(side=="r",true)
 
 static func arrange(r) -> void:
 	var j: Dictionary = r.joints
@@ -624,11 +828,11 @@ static func arrange(r) -> void:
 		r.lids[i].set_meta("base",Vector3(sd*25,69,55)*UNIT)
 	r.mouth_node.position=Vector3(0,25,56)*UNIT
 	r._pose_cache.relaxed={
-		"hips":Vector3(0,-0.072,0.051),"spine":Vector3(0,0.072,-0.106),"head":Vector3(-0.012,0,0.052),
+		"hips":Vector3(0,-0.072,-0.01),"spine":Vector3(0,0.072,-0.045),"head":Vector3(-0.012,0,0.052),
 		"sh_r":Vector3(-0.36,0,-0.939),"el_r":Vector3(0.125,0.465,-2.024),
 		"sh_l":Vector3(0.038,0,0.30),"el_l":Vector3(-0.12,0,-0.053),
 		"hip_r":Vector3(-0.12,-0.095,0.056),"kn_r":Vector3(0.18,0,-0.052),
-		"hip_l":Vector3(-0.032,0.15,0.132),"kn_l":Vector3(0.113,0,0.091)}
+		"hip_l":Vector3(-0.032,0.15,0.094),"kn_l":Vector3(0.113,0,0.034)}
 	_bind_lower(r)
 	r.set_base("relaxed")
 	r.pose("relaxed")

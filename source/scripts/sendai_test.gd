@@ -26,6 +26,7 @@ func run(m: Node) -> void:
 	var sample:= "仙台駅西口定禅寺通胀相穿血百敛赤鳞跃动超新星乌鹭亨子折面扭空宇守罗弹石流龙花岗岩爆射轰拳黑沐死蜚蠊群烂生刀孵化土中蠕定单性生殖"
 	sample+="侧面正面预览近景扭空返回全身左右拖动旋转训练场第一二三人称锁定视角滑动天幕折界花岗岩炮阵必中隔空抓取"
 	sample+="镜头设置上方选择下局的开局视角视野越小画面越近第三人称跟随距离米°恢复默认保存并返回"
+	sample+="手部腿部足部握拳张手"
 	var missing:= ""
 	for i in sample.length():
 		if not font.has_char(sample.unicode_at(i)):
@@ -67,6 +68,30 @@ func run(m: Node) -> void:
 			check("burnout preview",not view.model.sky_effect.enabled and view.find_child("扭空",true,false).disabled)
 			view.find_child("熔断",true,false).pressed.emit()
 			check("preview restore",view.model.sky_effect.enabled and not view.find_child("扭空",true,false).disabled)
+			var hand:Button=view.find_child("手部",true,false)
+			hand.pressed.emit()
+			for tick in 10:
+				view._process(0.075)
+			check("detail wrist in frame",hand.text=="握拳" and view.lens.fov<5 and view.lens.is_position_in_frustum(view.model.hand_r.global_position))
+			hand.pressed.emit()
+			view._process(0.04)
+			check("fist detail",hand.text=="张手" and view.model._hands.r.fist.visible and not view.model._hands.r.open.visible)
+			hand.pressed.emit()
+			check("open hand",view.model._hands.r.open.visible and not view.model._hands.r.fist.visible)
+			view.find_child("腿部",true,false).pressed.emit()
+			view._process(0.04)
+			check("thigh detail",view.lens.is_position_in_frustum(view.model.joints.kn_l.global_position) and view.lens.fov<12)
+			view.find_child("足部",true,false).pressed.emit()
+			view._process(0.04)
+			var feet:=true
+			for side in ["l","r"]:
+				var toe:Vector3=view.model.joints["kn_"+side].to_global(Vector3(0,-0.57,0.15))
+				feet=feet and view.lens.is_position_in_frustum(toe)
+			check("feet detail",feet and view.lens.rotation.x < -0.4)
+			view.find_child("近景",true,false).pressed.emit()
+			for tick in 10:
+				view._process(0.075)
+			check("detail exit",view.lens.fov>24 and absf(view.lens.rotation.x)<0.001 and hand.text=="手部")
 			m._on_back()
 			await m.get_tree().process_frame
 			check("Uro portrait closes",not is_instance_valid(view) and m.panels.select.visible and m._sel_kit=="uro")
