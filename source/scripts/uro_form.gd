@@ -1,175 +1,395 @@
 extends RefCounted
-## Geometry attached to Uro's own skeleton. Positive Z points towards the viewer.
-## Sky colour and flutter weights are baked separately from the cel-shaded body.
-const PINK:= Color("fac3e7")
-const LILAC:= Color("b972bf")
-const AIR:= Color("a4eeff")
-const LIGHT:= Color("d9fcff")
-const BLUE:= Color("73d7f4")
+## Uro's character mesh. The dynamic sky has its own runtime component.
+## +Z is forward. Use the supplied front view's proportions in drawing units.
+const UNIT:= 1.0/600.0
+const SKIN:= Color("fbe4d7")
+const ROSE:= Color("eab9b1")
+const SKETCH:= Color("945f58",0)
+const INK:= Color("241c2b",0)
+const BLACK:= Color("271c27")
+const NAIL:= Color("952c7f")
+const GOLD:= Color("ebac24")
+const PINK:= Color("ffcfeb")
+const LILAC:= Color("b271c4")
+const LOCK:= Color("633764",0)
 
-# Ordered control points, in the frontal plane, with the local half width in Z.
-# A continuous swept cross-section keeps the fine hooked ends connected.
-static func _curl(k: MeshKit, points: Array, z: float, drift: float, tone: Color) -> void:
-	var prev: Array[Vector3] = []
-	var spans:= (points.size()-1)*6
-	var last_side:= Vector3.RIGHT
-	for step in spans+1:
-		var i:= mini(step/6,points.size()-2)
-		var t:= (step-i*6)/6.0
-		var a: Vector3 = points[maxi(0,i-1)]
-		var b: Vector3 = points[i]
-		var c: Vector3 = points[i+1]
-		var d: Vector3 = points[mini(i+2,points.size()-1)]
-		var p:= b.cubic_interpolate(c,a,d,t)
-		var tangent:= b.cubic_interpolate(c,a,d,t+0.001)-b.cubic_interpolate(c,a,d,t-0.001)
-		var side:= Vector3(tangent.y,-tangent.x,0).normalized()
-		var u:= float(step)/spans
-		var center:= Vector3(p.x,p.y,z+drift*u-0.023*sin(u*PI))
-		var ring: Array[Vector3] = []
-		var radius:= maxf(0.0008,p.z)
-		for j in 14:
-			var angle:= TAU*j/14.0
-			var along:= cos(angle)
-			var rise:= sin(angle)*(0.71+0.09*cos(3*angle))
-			ring.append(center+radius*(side*along+Vector3.BACK*rise))
-		if step>0:
-			for j in 14:
-				var m:= (j+1)%14
-				var a0:= TAU*(j+0.5)/14.0
-				var out:= (side+last_side)*0.5*cos(a0)+Vector3.BACK*sin(a0)
-				var edge:= smoothstep(0.72,1.0,absf(cos(a0)))
-				var col:= tone.lerp(LILAC,edge*0.66+0.23*(1.0-u))
-				if j in [2,9]:
-					col = col.lightened(0.25*sin(u*PI))
-				col.a = 0.34
-				k._quad(prev[j],prev[m],ring[m],ring[j],out,col)
-		last_side = side
-		prev = ring
-
-static func hair(k: MeshKit) -> void:
-	# Five distinct sweeps: a bent left wisp, two rolled ends, the long
-	# windward peak and a fine separate strand peeling off to the right.
-	k.sphere(MeshKit.t(Vector3(0,0.212,-0.033)),0.112,22,14,LILAC,Vector3(1.01,0.81,1.08))
-	# Back of the head narrows toward the nape and sweeps into the same plume.
-	k.loft(Transform3D(),[[0.055,0.038,0.031,-0.058,LILAC],[0.097,0.078,0.042,-0.073,LILAC],
-		[0.176,0.102,0.069,-0.082,LILAC],[0.283,0.106,0.064,-0.078,PINK],[0.361,0.082,0.043,-0.061,PINK]],24)
-	for i in 5:
-		var x:= (i-2)*0.032
-		_curl(k,[Vector3(x*0.67,0.066+absf(x)*0.7,0.012),Vector3(x*1.22,0.188,0.034),
-			Vector3(x*1.33,0.283,0.035),Vector3(x*1.48+0.027,0.412,0.014),Vector3(x*1.67+0.036,0.481,0.001)],-0.102,-0.035,PINK.lerp(LILAC,0.34))
-	_curl(k,[Vector3(-0.028,0.225,0.065),Vector3(-0.108,0.359,0.071),Vector3(-0.123,0.488,0.049),
-		Vector3(-0.073,0.636,0.034),Vector3(-0.098,0.711,0.014),Vector3(-0.13,0.726,0.009),Vector3(-0.151,0.706,0.001)],-0.026,-0.036,PINK)
-	_curl(k,[Vector3(-0.077,0.198,0.036),Vector3(-0.14,0.298,0.043),Vector3(-0.25,0.361,0.025),
-		Vector3(-0.282,0.439,0.009),Vector3(-0.264,0.501,0.007),Vector3(-0.234,0.517,0.001)],-0.045,-0.071,PINK)
-	_curl(k,[Vector3(0.076,0.192,0.036),Vector3(0.13,0.297,0.039),Vector3(0.226,0.389,0.024),
-		Vector3(0.302,0.478,0.015),Vector3(0.302,0.566,0.009),Vector3(0.286,0.578,0.006),Vector3(0.261,0.551,0.001)],-0.029,-0.122,PINK)
-	_curl(k,[Vector3(-0.008,0.226,0.068),Vector3(-0.037,0.375,0.067),Vector3(-0.006,0.508,0.057),
-		Vector3(0.076,0.636,0.035),Vector3(0.092,0.717,0.021),Vector3(0.059,0.76,0.014),
-		Vector3(0.031,0.74,0.009),Vector3(0.031,0.698,0.007),Vector3(0.052,0.701,0.001)],0.009,-0.049,Color("ffd0ec"))
-	_curl(k,[Vector3(0.039,0.233,0.068),Vector3(0.062,0.397,0.092),Vector3(0.106,0.532,0.072),
-		Vector3(0.173,0.68,0.049),Vector3(0.247,0.761,0.034),Vector3(0.328,0.786,0.015),
-		Vector3(0.309,0.741,0.013),Vector3(0.28,0.728,0.001)],-0.009,-0.088,PINK)
-	_curl(k,[Vector3(0.025,0.231,0.039),Vector3(0.028,0.371,0.046),Vector3(0.077,0.515,0.031),
-		Vector3(0.166,0.692,0.014),Vector3(0.252,0.77,0.001)],0.054,-0.07,Color("ffdbf0"))
-	_curl(k,[Vector3(-0.054,0.222,0.041),Vector3(-0.083,0.352,0.044),Vector3(-0.098,0.483,0.031),
-		Vector3(-0.059,0.602,0.019),Vector3(-0.077,0.712,0.001)],0.043,-0.056,PINK)
-
-# Each band wraps 360 degrees. The middle stays registered to the skeleton.
-# Only the torn outer margins and free wisps move in the vertex shader.
-static func sky(upper: bool) -> MeshKit:
+static func _mesh() -> MeshKit:
 	var k:= MeshKit.new()
-	var rings: Array = []
-	var tones: Array = []
-	var n:= 112
-	for j in 9:
-		var row: Array[Vector3] = []
-		var colors: Array[Color] = []
-		var v:= j/8.0
-		var edge:= pow(absf(v*2-1),3)
-		for i in n:
-			var a:= TAU*i/n
-			var x:= sin(a)
-			var z:= cos(a)
-			var noise:= 0.48*sin(7*a+v*2.3)+0.31*sin(17*a-v*3.4)+0.21*sin(31*a+v*5.4)
-			var y:= 0.303+0.153*(v-0.5)+0.021*sin(a*2+0.9)+0.021*x
-			if not upper:
-				y = -0.058+0.134*(v-0.5)+0.061*x*x-0.012*x+0.008*sin(3*a+0.4)
-			y += edge*noise*0.029
-			var width:= (0.21 if upper else 0.213)+edge*(0.013+0.029*noise)
-			var depth:= (0.146 if upper else 0.153)+0.009*sin(PI*v)+0.013*edge*noise
-			row.append(Vector3(width*x,y,depth*z+0.012))
-			var color:= AIR.lerp(LIGHT,0.27*v+0.19*noise).lerp(BLUE,0.14*(1-v))
-			color.a = edge*0.38
-			colors.append(color)
-		rings.append(row)
-		tones.append(colors)
-	for v in 8:
-		for i in n:
-			var j:= (i+1)%n
-			var radial:= Vector3(sin(TAU*i/n),0,cos(TAU*i/n))
-			k._quad_c(rings[v][i],rings[v][j],rings[v+1][j],rings[v+1][i],radial,
-				tones[v][i],tones[v][j],tones[v+1][j],tones[v+1][i])
-	# Inner returns close the underside when the camera looks up during flight.
-	for v in [0,8]:
-		var mid:= Vector3(0,0.30 if upper else -0.048,0)
-		for i in n:
-			var j:= (i+1)%n
-			k._tri_c(rings[v][i],rings[v][j],mid,Vector3.DOWN if v==0 else Vector3.UP,
-				tones[v][i],tones[v][j],Color(AIR,0))
-	if upper:
-		_wisp(k,Vector3(-0.046,0.303,0.172),Vector3(-0.335,0.603,0.17),Vector3(0.052,0.075,0.041),0.066,2.1)
-		_wisp(k,Vector3(-0.12,0.302,0.14),Vector3(-0.329,0.241,0.13),Vector3(0.014,-0.022,0.051),0.033,1.8)
-		_wisp(k,Vector3(0.054,0.31,0.174),Vector3(0.28,0.322,0.131),Vector3(-0.019,0.033,0.036),0.054,0.4)
-		_wisp(k,Vector3(0.049,0.339,0.164),Vector3(0.087,0.442,0.115),Vector3(-0.026,0.012,0.03),0.034,1.5)
-		_wisp(k,Vector3(-0.008,0.291,0.174),Vector3(-0.187,0.185,0.141),Vector3(-0.041,0.003,0.033),0.032,3.1)
-		_wisp(k,Vector3(0.118,0.31,-0.113),Vector3(0.234,0.435,-0.163),Vector3(0.036,0.018,-0.061),0.04,2.5)
-	else:
-		_wisp(k,Vector3(-0.018,-0.038,0.176),Vector3(-0.296,0.133,0.09),Vector3(-0.065,0.006,0.073),0.064,0.8)
-		_wisp(k,Vector3(0.015,-0.053,0.172),Vector3(0.32,0.067,0.12),Vector3(0.033,-0.021,0.049),0.046,2.0)
-		_wisp(k,Vector3(0.086,-0.03,0.154),Vector3(0.154,0.15,0.145),Vector3(0.02,0.011,0.041),0.023,0.5)
-		_wisp(k,Vector3(-0.06,-0.019,-0.15),Vector3(-0.279,0.081,-0.117),Vector3(-0.018,0.043,-0.042),0.046,1.5)
+	k.smooth_angle=68.0
 	return k
 
-static func _wisp(k: MeshKit, start: Vector3, tip: Vector3, bend: Vector3, radius: float, phase: float) -> void:
-	var last: Array[Vector3] = []
-	var prev:= Color(AIR,0)
-	for i in 23:
-		var t:= i/22.0
-		var axis:= (tip-start+bend*PI*cos(t*PI)).normalized()
-		var across:= axis.cross(Vector3.BACK).normalized()
-		var center:= start.lerp(tip,t)+bend*sin(PI*t)+across*(sin(t*16+phase)*0.011)
-		var row: Array[Vector3] = []
-		var tone:= AIR.lerp(LIGHT,0.12+0.33*t+0.1*sin(phase+6*t))
-		tone.a = t
-		for j in 3:
-			var wave:= 1+0.17*sin(t*13+phase+j)+0.18*sin(t*42+j*1.76)
-			row.append(center+across*(j-1)*wave*radius*pow(1-t,0.59))
-		if i>0:
-			for j in 2:
-				k._quad_c(last[j],last[j+1],row[j+1],row[j],Vector3.BACK,prev,prev,tone,tone)
-		last = row
-		prev = tone
+# Parallel-transport the cross section along the bend, including tight
+# curls at the tips of locks. Each control point carries its own radius.
+static func _sweep(k: MeshKit, line: Array, col: Color, steps:=8, depth:=1.0) -> void:
+	var prev: Array[Vector3]=[]
+	var side:= Vector3.ZERO
+	var last:= Vector3.ZERO
+	for i in line.size():
+		var p: Vector4=line[i]
+		var a: Vector4=line[maxi(0,i-1)]
+		var b: Vector4=line[mini(line.size()-1,i+1)]
+		var axis:= Vector3(b.x-a.x,b.y-a.y,b.z-a.z).normalized()
+		if side.is_zero_approx():
+			side=axis.cross(Vector3.BACK if absf(axis.z)<0.95 else Vector3.UP)
+		side=(side-axis*axis.dot(side)).normalized()
+		var normal:= side.cross(axis)
+		var center:= Vector3(p.x,p.y,p.z)*UNIT
+		var ring: Array[Vector3]=[]
+		for j in steps:
+			var ang:= TAU*j/steps
+			ring.append(center+(side*cos(ang)+normal*depth*sin(ang))*maxf(p.w,0.04)*UNIT)
+		for j in steps:
+			var f:= (j+1)%steps
+			if i:
+				k._quad(prev[j],ring[j],ring[f],prev[f],prev[j]+prev[f]-2*last,col)
+			else:
+				k._tri(center,ring[j],ring[f],-axis,col)
+			if i==line.size()-1:
+				k._tri(center,ring[j],ring[f],axis,col)
+		last=center
+		prev=ring
 
-static var _sky_shader: Shader
-static func material() -> ShaderMaterial:
-	if _sky_shader==null:
-		_sky_shader = Shader.new()
-		_sky_shader.code = """
+static func _oval(k: MeshKit, pos: Vector3, extent: Vector3, color: Color, rot:=Vector3.ZERO, n:=16) -> void:
+	k.sphere(MeshKit.t(pos*UNIT,rot),UNIT,n,maxi(6,n/2),color,extent)
+
+static func _shape(rows: Array, seg:=32) -> MeshKit:
+	var k:= _mesh()
+	var p:= []
+	for r: Array in rows:
+		p.append([r[0]*UNIT,r[1]*UNIT,r[2]*UNIT,r[3]*UNIT,r[4] if r.size()>4 else SKIN])
+	k.loft(Transform3D(),MeshKit._profile(p),seg)
+	return k
+
+# Face rings (height in the reference, width, center, depth). Project each
+# eyebrow, eyelash and lip onto the cheek curvature even at oblique angles.
+const FACE:=[
+	[493,1.4,39,2],[491,6.3,40,7],[485,13.2,39,13],[476,23.4,34,20],
+	[466,32.7,24,31],[452,41,9,45.5],[437,47,2,53],[426,48.5,0,55],
+	[414,49.5,-1,56],[398,49,-1,58],[379,45.6,-1,53],[365,38,-1,42],
+	[354,24,-2,29],[350,6,-2,9]]
+static func _depth(x: float,y: float) -> float:
+	for j in range(1,FACE.size()):
+		var r: Array=FACE[j]
+		var a: Array=FACE[j-1]
+		if y>=r[0]:
+			var t:=clampf(inverse_lerp(a[0],r[0],y),0,1)
+			var w:=lerpf(a[1],r[1],t)
+			return lerpf(a[2],r[2],t)+lerpf(a[3],r[3],t)*pow(maxf(0,1-pow(absf(x/w),2.36)),0.43)
+	return 0
+
+static func _ink(k: MeshKit, coords: Array, sd: float, tone: Color, lift:=1.1) -> void:
+	var line:=[]
+	for r: Array in coords:
+		var x: float=r[0]*sd
+		line.append(Vector4(x,493-r[1],_depth(x,r[1])+lift,r[2]))
+	_sweep(k,line,tone,8,0.52)
+
+static func _face(k: MeshKit) -> void:
+	var prev:=[]
+	for r: Array in FACE:
+		var row:=[]
+		for j in 64:
+			var a:=TAU*j/64
+			var x: float=r[1]*sin(a)
+			var z: float=_depth(x,r[0]) if cos(a)>=0 else r[2]+r[3]*cos(a)
+			row.append(Vector3(x,493-r[0],z)*UNIT)
+		if prev.size():
+			for j in 64:
+				var f:=(j+1)%64
+				var a:=TAU*(j+0.5)/64
+				k._quad(prev[j],prev[f],row[f],row[j],Vector3(sin(a),0,cos(a)),SKIN)
+		prev=row
+	for sd: float in [-1,1]:
+		_oval(k,Vector3(sd*48,63,0),Vector3(8.5,14,7),SKIN,Vector3(0,0,-sd*0.2))
+		_sweep(k,[Vector4(sd*47,56,6,0.2),Vector4(sd*52,64,6.3,1.4),Vector4(sd*52,70,5,1.1),Vector4(sd*47,67,6,0.2)],SKETCH)
+		# Tapered sclera and ringed iris.
+		var last:=[]
+		for j in 25:
+			var t:=j/24.0
+			var x:=(11+29*t)*sd
+			var top:=431.3-18.8*t-8.2*sin(PI*t)-1.4*sin(PI*t*2.0)
+			var bottom:=432-18.5*pow(t,4.7)+2*sin(PI*t)
+			var row:=[]
+			for l in 5:
+				var y:=lerpf(top,bottom,l/4.0)
+				row.append(Vector3(x,493-y,_depth(x,y)+1.6+1.7*sin(PI*t)*sin(PI*l/4.0))*UNIT)
+			if j:
+				for l in 4:
+					k._quad(last[l],last[l+1],row[l+1],row[l],Vector3.BACK,INK)
+			last=row
+		var iris:=Vector3(sd*24.2,68.5,_depth(24.2,424.8)+3.5)
+		var tilt:=Vector3(0,sd*0.31,0)
+		_oval(k,iris,Vector3(4.8,5.4,0.94),Color("8476a9",0),tilt,20)
+		_oval(k,iris+Vector3(0,0,0.88),Vector3(3.1,3.55,0.8),Color("eddff5",0),tilt)
+		_oval(k,iris+Vector3(0,0,1.68),Vector3(1.8,2.3,0.44),INK,tilt)
+		_oval(k,iris+Vector3(-1.35,1.7,2.16),Vector3(1.24,1.36,0.5),Color(1,1,1,0))
+		_ink(k,[[10,431,0.1],[15,424,1.9],[23,418,2.6],[32,415,2.3],[42,410,0.1]],sd,INK,2.6)
+		for j in 5:
+			var x:=22+j*3.8
+			var y:=417.4-0.96*j
+			_ink(k,[[x,y+1,1.48],[x+1.5,y-2,1.1],[x+1+j*1.2,y-6.6+j*0.35,0.1]],sd,INK,2.7)
+		_ink(k,[[5,416,0.1],[11,410,2.9],[18,407,2.6],[29,402,1.9],[39,399,0.2]],sd,INK)
+		_ink(k,[[8,421,0.1],[12,416,0.8],[20,413,0.2]],sd,SKETCH)
+		_ink(k,[[0.3,451,0.1],[2.2,449,0.88],[4.5,447,0.08]],sd,SKETCH)
+		_oval(k,Vector3(sd*47,50,4),Vector3(4,4,4),GOLD)
+		var rim:=[]
+		for j in 37:
+			var a:=TAU*j/36
+			rim.append(Vector4(sd*(49+3.5*sin(a)+0.9*cos(a)),36+10*cos(a),6+10*sin(a),5.2))
+		_sweep(k,rim,GOLD,12)
+		_sweep(k,[Vector4(sd*52,27,13,0.2),Vector4(sd*53,36,21,1.95),Vector4(sd*53,43,18,0.4)],Color("fff6a6",0))
+	_oval(k,Vector3(0,49,54),Vector3(3.6,7.2,4.7),Color(SKIN,0),Vector3(-0.1,0,0))
+	_ink(k,[[-18,464,0.1],[-9,468,1.65],[0,469.2,1.8],[9,467.5,1.5],[19,462,0.05]],1,Color("b64962",0),2.0)
+	_ink(k,[[-19,463.5,0.1],[-10,466,1.85],[0,466.1,1.9],[11,465,1.72],[20,462,0.15]],1,INK,2.2)
+	_ink(k,[[-5,472,0.1],[-1,471.6,0.66],[4,472,0.05]],1,Color("fff4e8",0),2.8)
+
+# Each station holds x, y, half-width, depth. Flattened elliptical locks
+# turn around their curved centerlines. Ink follows the face of each lock.
+static func _lock(k: MeshKit, path: Array, tone: Color, grooves: Array, thick:=0.6) -> void:
+	var prev:=[]
+	var strokes:=[]
+	var points: Array[Vector4]=[]
+	for node: Array in path:
+		points.append(Vector4(node[0],node[1],node[2],node[3]))
+	for g in grooves:
+		strokes.append([])
+	var steps:=(path.size()-1)*7
+	for j in steps+1:
+		var i:=mini(j/7,path.size()-2)
+		var f:=(j-i*7)/7.0
+		var a:=points[maxi(0,i-1)]
+		var b:=points[i]
+		var c:=points[i+1]
+		var d:=points[mini(i+2,path.size()-1)]
+		var p:=b.cubic_interpolate(c,a,d,f)
+		var v:=b.cubic_interpolate(c,a,d,f+0.004)-b.cubic_interpolate(c,a,d,f-0.004)
+		var side:=Vector3(-v.y,-v.x,0).normalized()
+		var t:=float(j)/steps
+		var center:=Vector3(p.x-390,493-p.y,p.w)*UNIT
+		var width:=maxf(0.18,p.z)*UNIT
+		var row:=[]
+		for l in 20:
+			var ang:=TAU*l/20
+			var rad:=side*cos(ang)+Vector3.BACK*sin(ang)*thick
+			var col:=tone.lerp(LILAC,0.15*(1-t)+0.74*smoothstep(0.61,1,absf(cos(ang))))
+			if l in [6,14]:
+				col=col.lightened(0.13)
+			col.a=0.65
+			row.append(center+rad*width)
+			if j>0 and l>0:
+				k._quad(prev[l-1],prev[l],row[l],row[l-1],rad,col)
+		if j>0:
+			k._quad(prev[19],prev[0],row[0],row[19],side,Color(LILAC,0.6))
+		for h in grooves.size():
+			var offset: float=grooves[h]+0.08*sin(5*t+h)
+			var depth:=thick*sqrt(maxf(0,1-offset*offset))
+			var q:=(center+width*(side*offset+Vector3.BACK*depth))/UNIT
+			strokes[h].append(Vector4(q.x,q.y,q.z+0.4,0.68*pow(maxf(0,sin(PI*t)),0.6)))
+		prev=row
+	for pts in strokes:
+		_sweep(k,pts,LOCK,5)
+
+static func _hair(k: MeshKit) -> void:
+	var last:=[]
+	for i in 10:
+		var row:=[]
+		var v:=i/9.0
+		for j in 72:
+			var a:=TAU*j/72
+			var z:=cos(a)
+			var x:=sin(a)
+			var base:=377+49*pow(absf(x),5.0)+65*maxf(0,-z)-5*absf(sin(6*a))+1.9*sin(24*a)
+			var y:=lerpf(base,303,v)
+			row.append(Vector3(x*lerpf(53.6,73,v),493-y,z*lerpf(61,53,v)-3-23*v)*UNIT)
+		if i:
+			for j in 72:
+				var f:=(j+1)%72
+				k._quad(last[j],last[f],row[f],row[j],Vector3(sin(TAU*j/72),0,cos(TAU*j/72)),PINK.lerp(LILAC,0.31*(1-v)))
+		last=row
+	# Overlapping fans extend to different bends on the back of the head.
+	_lock(k,[[360,413,10,-34],[356,368,25,-50],[332,278,36,-59],[331,215,26,-52],[354,148,12,-35],[348,113,0.2,2]],PINK.lerp(LILAC,0.16),[],0.96)
+	_lock(k,[[394,426,20,-39],[414,360,42,-44],[423,279,42,-53],[433,205,31,-52],[480,119,19,-35],[520,78,0.1,6]],PINK.lerp(LILAC,0.17),[],0.89)
+	_lock(k,[[385,438,10,-38],[384,361,32,-64],[364,274,34,-71],[387,196,23,-73],[426,137,13,-41],[439,102,0.1,36]],PINK.lerp(LILAC,0.14),[],0.85)
+	_lock(k,[[407,415,8,-42],[392,320,13,-84],[407,253,18,-80],[434,190,10,-71],[477,125,0.1,-31]],PINK.lerp(LILAC,0.12),[],0.7)
+	_lock(k,[[364,397,14,-18],[315,355,24,-19],[240,331,16,-24],[226,278,4,-33],[243,236,5,-39],[260,227,3,-40],[260,240,0.2,-39]],PINK,[-0.4])
+	_lock(k,[[421,397,14,-21],[460,345,16,-25],[523,286,6,-35],[575,238,13,-48],[570,185,7,-56],[553,191,3,-55],[544,211,0.2,-51]],PINK,[])
+	_lock(k,[[366,393,20,-9],[333,337,44,2],[313,255,38,6],[336,180,28,11],[351,149,17,9],[346,99,11,6],[319,96,5,5],[303,121,0.1,0]],PINK,[-0.44,0.2],0.82)
+	_lock(k,[[381,377,18,14],[364,315,38,21],[370,228,33,27],[404,162,22,34],[440,110,11,36],[433,79,10,36],[416,70,8,35],[407,100,5,35],[416,119,5,35],[422,105,0.2,35]],Color("ffd3ed"),[-0.34])
+	_lock(k,[[408,390,23,-9],[410,316,49,6],[429,226,46,12],[464,137,33,15],[509,79,20,14],[546,58,8,9],[583,66,11,5],[564,91,7,6],[549,87,0.1,8]],PINK,[-0.32,0.28],0.94)
+	_lock(k,[[400,373,15,37],[403,300,28,41],[421,219,22,44],[457,143,15,40],[500,96,8,35],[553,58,0.2,14]],Color("ffd8ef"),[0.21])
+	_lock(k,[[353,387,8,29],[330,344,20,35],[313,264,16,39],[326,209,9,38],[350,162,0.2,24]],Color("ffd6ec"),[-0.23])
+
+
+static func _hand(right: bool) -> MeshKit:
+	# Local -Y runs from the elbow to the fingertips. Each long finger bends
+	# at both knuckles, tapering to a separate polished nail.
+	var k:= _mesh()
+	var tips:= [
+		[[5,25,1],[12,48,2],[18,75,2],[13,94,1]],
+		[[5,56,0],[0,84,2],[-10,115,0],[-24,136,-4]],
+		[[-4,63,2],[-19,91,5],[-39,105,5],[-56,116,0]],
+		[[-16,60,2],[-37,78,4],[-55,84,2],[-74,92,0]],
+		[[-27,50,0],[-38,62,-4],[-51,65,-7],[-65,76,-10]]
+	] if right else [
+		[[-3,13,-4],[-22,41,-8],[-25,60,-8],[-30,78,-3]],
+		[[-6,46,2],[-6,68,3],[-13,83,3],[-26,95,0]],
+		[[3,55,4],[1,85,7],[-6,107,8],[-17,118,3]],
+		[[11,52,1],[13,80,2],[11,105,5],[5,120,5]],
+		[[20,42,-2],[22,66,-1],[26,93,1],[29,103,1]]
+	]
+	var center:= func(a: Array, w: float): return Vector4(a[0],-155-a[1],a[2],w)
+	_sweep(k,[Vector4(0,-147,0,14),Vector4(0,-161,0,15),Vector4(-4 if right else 0,-179,0,20),
+		Vector4(-10 if right else 3,-195,0,23.4),Vector4(-13 if right else 5,-208,0,21.7),Vector4(-13 if right else 4,-216,0,12)],SKIN,24,0.59)
+	for i in 5:
+		var finger: Array=tips[i]
+		var w:= 7.8 if i==0 else (4.35 if i==4 else 5.6)
+		var tip: Vector4=center.call(finger[3],1)
+		var curl: Vector4=center.call(finger[2],w*0.8)
+		var point:= tip.lerp(curl,0.2)
+		point.w=w*0.52
+		_sweep(k,[center.call(finger[0],w*1.09),center.call(finger[1],w),curl,point,tip],SKIN,12,0.91)
+		var nail_base:= tip.lerp(curl,0.45)
+		nail_base.w=w*0.39
+		nail_base.z+=w*0.78
+		var nail_mid:=point
+		nail_mid.w=w*0.59
+		nail_mid.z+=w*0.58
+		tip.z+=1.3
+		_sweep(k,[nail_base,nail_mid,tip],NAIL,9,0.4)
+	if right:
+		for i in 3:
+			var x: float=-i*6.5-3
+			_sweep(k,[Vector4(x+3,-185,13,0.1),Vector4(x,-194,14,0.9),Vector4(x-3,-201,14,0.12)],SKETCH,6)
+	return k
+
+static func _leg(p: Dictionary, side: String) -> void:
+	var sd:= 1.0 if side=="l" else -1.0
+	var thigh:= _shape([[-269,26,29,4,Color(SKIN,0.02)],[-250,31,34,3,Color(SKIN,0.44)],[-221,33,36,0],[-183,37,40,-4],
+		[-130,47,50,-6],[-66,55.8,59,0],[-27,56.3,61,0],[7,55.1,58,-1],[34,44,42,0],[49,22,21,0]],38)
+	_oval(thigh,Vector3(0,-257,3),Vector3(31.2,32,32),Color(SKIN,0.48),Vector3.ZERO,24)
+	p["hip_"+side]=thigh
+	var shin:= _shape([[-307,19.5,18,-4,Color(SKIN,0.05)],[-273,20,21,-9],[-242,19,21,-9],[-205,19.5,24,-12],
+		[-151,26,29,-11],[-102,34,37,-10],[-67,36,39,-7],[-33,32,32,-2],[-10,30,31,0,Color(SKIN,0.42)],[8,28,30,0,Color(SKIN,0.02)]],36)
+	_sweep(shin,[Vector4(sd*17,4,29,0.15),Vector4(sd*18,-12,27,1.2),Vector4(sd*21,-26,23,0.2)],Color("b58b7b",0))
+	_sweep(shin,[Vector4(-sd*9,-5,31,0.2),Vector4(-sd*5,-19,31,2.1),Vector4(sd*4,-32,30,0.1)],Color("d5ad9c",0))
+	# Turn the planted foot out while retaining the shared knee pivot.
+	var foot:= Transform3D(Basis.IDENTITY,Vector3(0,-274,0)*UNIT)
+	var k:= _mesh()
+	k.loft(Transform3D(),[[-73*UNIT,24*UNIT,49*UNIT,23*UNIT,ROSE],[-70*UNIT,31*UNIT,57*UNIT,23*UNIT,SKIN],
+		[-60*UNIT,34*UNIT,59*UNIT,24*UNIT,SKIN],[-48*UNIT,30*UNIT,54*UNIT,20*UNIT,SKIN],
+		[-33*UNIT,24*UNIT,41*UNIT,7*UNIT,SKIN],[-17*UNIT,21*UNIT,30*UNIT,-2*UNIT,SKIN],
+		[0.0,20*UNIT,21*UNIT,-8*UNIT,SKIN]],32)
+	for j in 5:
+		var x:= (j*13-21)*sd
+		var w:= 9.3-j*0.98
+		var z:= 82.0-j*j*1.08
+		_oval(k,Vector3(x,-61+j*0.5,z),Vector3(w,10.0-j*0.68,20.0-j*1.6),SKIN)
+		_oval(k,Vector3(x,-54+j*0.25,z+11-j*1.25),Vector3(w*0.57,1.6,5.8-j*0.65),NAIL,Vector3(0.37,0,0),12)
+	foot.basis=Basis(Vector3.FORWARD,0.24 if side=="l" else 0.046)*Basis(Vector3.UP,0.05 if side=="l" else -0.58)
+	for j in k.v.size():
+		shin.v.append(foot*k.v[j])
+		shin.n.append(foot.basis*k.n[j])
+		shin.c.append(k.c[j])
+	p["kn_"+side]=shin
+
+static func sculpt(p: Dictionary) -> void:
+	var h:= _mesh()
+	_face(h)
+	var hair:=_mesh()
+	_hair(hair)
+	for i in hair.v.size():
+		hair.v[i].y-=0.18
+	p.hair=hair
+	p.head=h
+	p.lid=_mesh()
+	_oval(p.lid,Vector3.ZERO,Vector3(17,11.6,4),SKIN)
+	p.mouth=_mesh()
+	_oval(p.mouth,Vector3.ZERO,Vector3(14,7,2.5),Color("622d40",0))
+	var torso:= _shape([[-58,84,55,0],[-29,81,55,0],[8,77,54,0],[45,65,49,0],[75,62,46,0],
+		[100,65,48,1],[127,74,54,2],[152,80,58,5],[183,92,66,9],[207,92,65,8],
+		[236,86,52,2],[257,102,43,0],[268,85,39,-2],[277,51,32,0],[287,30,27,0],[299,26,25,-1],
+		[320,24,23,-2],[344,23,23,-1],[358,23,21,0]],52)
+	# Clavicles, sternum, abdomen and dark band around the neck.
+	for sd: float in [-1,1]:
+		_sweep(torso,[Vector4(4*sd,258,43,0.2),Vector4(14*sd,267,40,1.45),Vector4(31*sd,269,35,1.05),
+			Vector4(69*sd,266,24,0.12)],Color("865e58",0))
+		_sweep(torso,[Vector4(20*sd,294,19,0.1),Vector4(25*sd,285,20,1.14),Vector4(34*sd,276,26,0.15)],SKETCH)
+		_sweep(torso,[Vector4(11*sd,135,61,0.15),Vector4(22*sd,126,55,2.25),Vector4(43*sd,120,43,0.2)],Color("ad8170",0))
+		_sweep(torso,[Vector4(38*sd,79,36.8,0.12),Vector4(40*sd,56,38.9,1.56),Vector4(41*sd,34,41,0.15)],Color("c59480",0))
+	_sweep(torso,[Vector4(-2,65,47.4,0.1),Vector4(0,50,49.9,1.72),Vector4(0,36,52.1,0.2)],SKETCH)
+	_sweep(torso,[Vector4(0,297,-1,27),Vector4(0,299,-1,28),Vector4(0,310,-1,28),Vector4(0,312,-1,26)],BLACK,36)
+	p.spine=torso
+	p.hips=_shape([[-47,57,44,0],[-33,91,61,-1],[-9,105,68,-3],[15,102,67,-4],[41,94,60,-4],
+		[67,79,54,0,Color(SKIN,0.18)],[88,66,48,1,Color(SKIN,0.0)]],44)
+	for side: String in ["l","r"]:
+		_leg(p,side)
+		var length:= 171 if side=="l" else 138
+		var arm:= _shape([[-length-6,21,22,0],[-length+14,22.5,23,0],[-length+47,24,26,1],
+			[-56,27,28,2],[-34,29,29,2],[-11,30,31,0],[4,29,29,0],[17,24,24,-1],[26,15,15,-1],[31,5,5,0]],30)
+		_oval(arm,Vector3(0,-length,0),Vector3(22,23,22),SKIN,Vector3.ZERO,20)
+		p["sh_"+side]=arm
+		var fore:= _shape([[-165,14,13,0],[-149,15,14,0],[-130,15,15,1],[-94,18,18,0],
+			[-57,23,23,0],[-37,24,24,0],[-16,23,23,0],[4,21,21,0]],28)
+		_sweep(fore,[Vector4(0,-158,0,18),Vector4(0,-156,0,21),Vector4(0,-146,0,21),Vector4(0,-144,0,18)],BLACK,28)
+		p["el_"+side]=fore
+		p["hand_"+side+"_open"]=_hand(side=="r")
+
+static func arrange(r) -> void:
+	var j: Dictionary = r.joints
+	j.hips.position.y=621*UNIT
+	j.spine.position.y=48*UNIT
+	j.head.position=Vector3(1,316,3)*UNIT
+	j.sh_l.position=Vector3(91,242,0)*UNIT
+	j.sh_r.position=Vector3(-91,242,0)*UNIT
+	j.el_l.position.y=-171*UNIT
+	j.el_r.position.y=-138*UNIT
+	for side in ["r","l"]:
+		j["hip_"+side].position=Vector3(56 if side=="l" else -56,-11,0)*UNIT
+		j["kn_"+side].position.y=-257*UNIT
+	for i in r.lids.size():
+		var sd:= 1 if i else -1
+		r.lids[i].rotation=Vector3(0,0.39*sd,sd*0.29)
+		r.lids[i].set_meta("base",Vector3(sd*25,69,55)*UNIT)
+	r.mouth_node.position=Vector3(0,25,56)*UNIT
+	r._pose_cache.relaxed={
+		"hips":Vector3(0,-0.072,0.051),"spine":Vector3(0,0.072,-0.106),"head":Vector3(-0.012,0,0.052),
+		"sh_r":Vector3(-0.36,0,-0.939),"el_r":Vector3(0.125,0.465,-2.024),
+		"sh_l":Vector3(0.038,0,0.30),"el_l":Vector3(-0.12,0,-0.053),
+		"hip_r":Vector3(-0.12,-0.095,0.056),"kn_r":Vector3(0.18,0,-0.052),
+		"hip_l":Vector3(-0.032,0.15,0.132),"kn_l":Vector3(0.113,0,0.091)}
+	r.set_base("relaxed")
+	r.pose("relaxed")
+	r.snap()
+
+
+# A two-tone portrait pass preserves the drawn eyes in bright arenas.
+# Alpha in the vertex stream controls ink weight, never skin opacity.
+const BODY_SHADER:="""
 shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled;
-varying vec3 sky_tint;
-varying float phase;
-void vertex() {
-	float t = TIME * 2.0;
-	phase = VERTEX.x * 19.0 + VERTEX.y * 11.0 + VERTEX.z * 8.0;
-	VERTEX.xy += vec2(sin(t + phase), cos(t*1.18 + phase*1.4)) * COLOR.a * 0.018;
-	sky_tint = COLOR.rgb;
+render_mode unshaded, cull_back;
+uniform vec3 flash : source_color = vec3(0.0);
+varying vec4 pigment;
+void vertex(){
+	pigment = COLOR;
 }
-void fragment() {
-	float glint = smoothstep(0.83, 1.0, sin(phase - TIME * 1.8));
-	ALBEDO = sky_tint + vec3(0.135, 0.057, 0.018) * glint;
+void fragment(){
+	vec3 n = normalize(NORMAL);
+	vec3 c = pigment.rgb;
+	float key = dot(n,vec3(-0.42,0.43,0.795));
+	float ink = smoothstep(0.04,0.34,pigment.a);
+	float shade = (1.0-smoothstep(-0.065,0.04,key))*ink;
+	float rim = 1.0-clamp(dot(n,VIEW),0.0,1.0);
+	vec3 base = c*mix(vec3(1.0),vec3(0.825,0.792,0.812),shade);
+	base *= 0.963+0.037*smoothstep(0.0,0.86,key);
+	base += vec3(0.045,0.043,0.048)*rim*rim*ink;
+	ALBEDO = base+flash;
 }
 """
-	var m:= ShaderMaterial.new()
-	m.shader = _sky_shader
+static var _toon: Shader
+static func material() -> ShaderMaterial:
+	if _toon==null:
+		_toon=Shader.new()
+		_toon.code=BODY_SHADER
+	var m:=ShaderMaterial.new()
+	m.shader=_toon
 	return m

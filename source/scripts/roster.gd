@@ -1755,6 +1755,8 @@ func sendai_cast(slot: String) -> void:
 	var tint: Color = Kits.BTN[g.kit][slot][1]
 	var full:= slot=="purple"
 	var key:= g.kit+"_"+slot
+	if g.kit=="uro" and g.rig and g.rig.sky_effect:
+		g.rig.sky_effect.cast(slot)
 	b.stats[key] = int(b.stats.get(key,0))+1
 	if full:
 		b.hud.announce(str(Kits.BTN[g.kit].purple[0]),tint,48,0.95)

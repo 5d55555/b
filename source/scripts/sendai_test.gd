@@ -24,6 +24,7 @@ func run(m: Node) -> void:
 	check("shared street props",a.car_mesh.get_aabb().size.z>4.3 and a._lamp_mm.mesh.get_aabb().size.y>7.1)
 	var font:= ThemeDB.fallback_font
 	var sample:= "仙台駅西口定禅寺通胀相穿血百敛赤鳞跃动超新星乌鹭亨子折面扭空宇守罗弹石流龙花岗岩爆射轰拳黑沐死蜚蠊群烂生刀孵化土中蠕定单性生殖"
+	sample+="预览近景扭空返回全身左右拖动旋转"
 	var missing:= ""
 	for i in sample.length():
 		if not font.has_char(sample.unicode_at(i)):
@@ -35,6 +36,25 @@ func run(m: Node) -> void:
 		await m.get_tree().process_frame
 		var sz: Vector2 = m.panels.select.size
 		check("%s selection %s"%[kit,sz],m._sel_kit==kit and sz.x<=1280 and sz.y<=720)
+		if kit=="uro":
+			m._uro_button.pressed.emit()
+			await m.get_tree().process_frame
+			var view=m._uro_view
+			check("Uro portrait live",is_instance_valid(view) and view.model.sky_effect.panels.size()==2 and not m.panels.select.visible)
+			await m.get_tree().process_frame
+			var vp: SubViewport=view.model.get_viewport()
+			var box: Rect2=view.find_child("返回",true,false).get_global_rect()
+			check("Uro preview viewport %s controls %s"%[vp.size,box],vp.size.x>=1024 and vp.size.y>=576 and view.get_global_rect().encloses(box) and box.position.x>view.size.x*0.6 and vp.get_camera_3d()==view.lens)
+			var drag:=InputEventScreenDrag.new()
+			drag.relative=Vector2(144,0)
+			view._gui_input(drag)
+			view.find_child("近景",true,false).pressed.emit()
+			view.find_child("扭空",true,false).pressed.emit()
+			view._process(0.1)
+			check("Uro portrait rotation zoom and cast",view.model.rotation.y>0 and view.lens.fov<29 and view.model.sky_effect.strength>0)
+			m._on_back()
+			await m.get_tree().process_frame
+			check("Uro portrait closes",not is_instance_valid(view) and m.panels.select.visible and m._sel_kit=="uro")
 		await m._v12_fresh(kit)
 		var b: Battle = m.battle
 		var g:= b.gojo

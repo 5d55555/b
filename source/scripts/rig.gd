@@ -1,6 +1,8 @@
 class_name Rig
 extends Node3D
 const UroForm:= preload("res://scripts/uro_form.gd")
+const UroSky:= preload("res://scripts/uro_sky.gd")
+var sky_effect: UroSky
 const JOINTS:= ["hips", "spine", "head", "sh_l", "el_l", "sh_r", "el_r", "hip_l", "kn_l", "hip_r", "kn_r"]
 const POSES:= {
 	"slip_left": {"hips": Vector3(0, 16, -5), "spine": Vector3(18, -30, -13), "head": Vector3(-14, 12, 10), "sh_l": Vector3(-48, -13, 23), "el_l": Vector3(-107, 0, 0), "sh_r": Vector3(-32, 18, -18), "el_r": Vector3(-124, 0, 0), "hip_l": Vector3(-34, 0, 10), "kn_l": Vector3(36, 0, 0), "hip_r": Vector3(5, 0, -8), "kn_r": Vector3(22, 0, 0)},
@@ -439,6 +441,10 @@ func flinch(world_dir: Vector3, amount: float) -> void:
 	var l:= (global_transform.basis.inverse() * world_dir).normalized()
 	_flinch_v += Vector3(- l.z * 7.5, 0.0, l.x * 6.5) * clampf(amount, 0.0, 1.5)
 func set_quality(per_vertex: bool) -> void:
+	if sky_effect:
+		sky_effect.set_quality(per_vertex)
+		mat.next_pass=null if per_vertex else outline_material(0.00255)
+		return
 	var want_shader:= not per_vertex
 	if (mat is ShaderMaterial) == want_shader:
 		return
@@ -458,6 +464,11 @@ func hit_flash(col:= Color.WHITE, amount:= 1.0) -> void:
 	flash = maxf(flash, amount)
 	flash_color = col
 func animate(dt: float) -> void:
+	if sky_effect:
+		sky_effect.advance(dt,active_pose,run_amt)
+		var t:=sky_effect.elapsed
+		var sway:=0.032+0.055*sky_effect.strength
+		extras.uro_hair.rotation=Vector3(sway*sin(2.4*t),0.042*sin(1.2*t),sway*sin(1.8*t))
 	if parry_left>0.0:
 		parry_left=maxf(0.0,parry_left-dt)
 		if lying<0.1 and active_pose not in ["down","hit","stun"]:
@@ -570,7 +581,7 @@ static func _bake_parts(key: String, parts: Dictionary) -> Dictionary:
 	return out
 const EXTRAS:= {
 	"choso":["hand_l_open","hand_l_fist","hand_r_open","hand_r_fist","lid","mouth","dg_hem_b","dg_hem_fl","dg_hem_fr"],
-	"uro":["hand_l_open","hand_l_fist","hand_r_open","hand_r_fist","lid","mouth","sky_upper","sky_lower"],
+	"uro":["hair","hand_l_open","hand_l_fist","hand_r_open","hand_r_fist","lid","mouth"],
 	"ryu":["hand_l_open","hand_l_fist","hand_r_open","hand_r_fist","lid","mouth"],
 	"kurourushi":["hand_l_open","hand_l_fist","hand_r_open","hand_r_fist"],
 	"gojo": ["hand_l_open", "hand_l_fist", "hand_r_open", "hand_r_fist", "dg_hem_b", "dg_hem_fl", "dg_hem_fr", "dg_hair_1", "dg_hair_2", "dg_hair_3", "lid", "mouth"],
@@ -2623,27 +2634,19 @@ static func build_sendai(key: String, lite: bool) -> Rig:
 	var size:= float(Kits.DEF[key].height)/1.83
 	var r:= _finish_rig(key,parts,size,SPEC_YUTA,"relaxed",840+Kits.SENDAI.find(key),lite,key=="kurourushi")
 	if key=="uro":
-		var sky_material:= UroForm.material()
-		for piece: String in ["sky_upper","sky_lower"]:
-			var panel:= r._mesh_node(parts[piece])
-			panel.set_meta("uro_sky",true)
-			panel.name = piece
-			panel.material_override = sky_material
-			panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			r.joints["spine" if piece=="sky_upper" else "hips"].add_child(panel)
-		r.joints.sh_l.position = Vector3(0.174,0.441,0)
-		r.joints.sh_r.position = Vector3(-0.174,0.441,0)
-		r.joints.hip_l.position.x = 0.09
-		r.joints.hip_r.position.x = -0.09
-		# Raise the right hand over a curl of sky in the resting pose only.
-		r._pose_cache.relaxed = {"hips":Vector3(0,-0.07,-0.048),"spine":Vector3(0,0.07,0.077),
-			"sh_r":Vector3(-0.14,0.24,-1.135),"el_r":Vector3(-0.27,0.04,-2.14),
-			"sh_l":Vector3(-0.015,0,0.24),"el_l":Vector3(-0.134,0,-0.125),
-			"head":Vector3(-0.055,0,-0.028),"hip_r":Vector3(-0.12,0,-0.042),
-			"kn_r":Vector3(0.16,0,0.11),"hip_l":Vector3(0.05,0,0.024),"kn_l":Vector3(0.042,0,0)}
-		r.set_base("relaxed")
-		r.pose("relaxed")
-		r.snap()
+		UroForm.arrange(r)
+		var hair:=r._mesh_node(parts.hair)
+		hair.position.y=0.18
+		hair.name="uro_hair"
+		r.joints.head.add_child(hair)
+		r.extras.uro_hair=hair
+		r.mat=UroForm.material()
+		r._apply_mat(r.body)
+		if not lite:
+			r.mat.next_pass=outline_material(0.00255)
+		if not MeshKit.bake_mode:
+			r.sky_effect=UroSky.new()
+			r.sky_effect.mount(r,lite)
 	return r
 
 static func _choso(p: Dictionary) -> void:
@@ -2690,84 +2693,12 @@ static func _choso(p: Dictionary) -> void:
 		thigh.loft(Transform3D(),[[-0.47,0.125,0.118,0.01,white],[-0.31,0.131,0.129,0,white],[-0.115,0.112,0.116,0,white]],18,false)
 		leg.loft(Transform3D(),[[-0.31,0.062,0.061,0,Color("cecacb")],[-0.226,0.121,0.127,0,white],[-0.06,0.133,0.139,0,white],[0.088,0.108,0.111,0,white]],18)
 
-static func _uro_hand(skin: Color, nail: Color) -> MeshKit:
-	# Spread the four fingers in a fan, from index to little finger.
-	var k:= _k()
-	var tint:= Color(skin,0.34)
-	k.loft(Transform3D(),[[-0.338,0.028,0.012,0,tint],[-0.317,0.036,0.015,0,tint],
-		[-0.287,0.029,0.018,0,tint],[-0.252,0.023,0.021,0,tint]],17)
-	for i in 4:
-		var base:= Vector3(0.024-i*0.016,-0.327,0)
-		var dir:= Vector3(-0.06-i*0.34,-1.0,0.03).normalized()
-		var length: float = [0.076,0.086,0.079,0.062][i]
-		var a:= base+dir*length*0.49
-		var b:= a+(dir+Vector3(-0.38,0.17,0.05)).normalized()*length*0.28
-		var tip:= b+(dir+Vector3(-0.54,0.45,0.028)).normalized()*length*0.23
-		_seg(k,base,a,0.0086,0.0074,9,tint,false)
-		k.sphere(MeshKit.t(a),0.0076,8,5,tint)
-		_seg(k,a,b,0.0075,0.0061,8,tint,false)
-		k.sphere(MeshKit.t(b),0.0063,8,5,tint)
-		_seg(k,b,tip,0.006,0.0045,8,tint,true)
-		_seg(k,tip.lerp(b,0.54)+Vector3.BACK*0.002,tip+(tip-b).normalized()*0.006,0.0059,0.0011,9,Color(nail,0.18),true,Color("733261",0.1))
-	_seg(k,Vector3(0.022,-0.287,0),Vector3(0.043,-0.314,0.013),0.013,0.009,9,tint)
-	_seg(k,Vector3(0.043,-0.314,0.013),Vector3(0.043,-0.347,0.024),0.009,0.005,9,tint,true,nail)
-	return k
-
 static func _uro(p: Dictionary) -> void:
-	var skin:= Color("ffe4d8")
-	var shade:= Color("e7baae")
-	var ink:= Color("281c2a")
-	var violet:= Color("a25496")
-	var gold:= Color("edad30")
-	var h:= _head_base(skin,shade,0.94)
-	p.lid = _lid(skin)
-	p.mouth = _mouth_mesh()
-	_lips(h,Color("a24456"),0.0024,0.018)
-	for sd: float in [-1,1]:
-		var eye:= Vector3(sd*0.039,0.148,0.097)
-		h.sphere(MeshKit.t(eye,Vector3(0,0,0.25*sd)),0.0238,20,12,Color(ink,0),Vector3(1.19,0.67,0.28))
-		h.sphere(MeshKit.t(eye+Vector3.BACK*0.0066),0.0074,15,9,Color("9b88be",0))
-		h.sphere(MeshKit.t(eye+Vector3.BACK*0.012),0.0049,10,7,Color("faf2ff",0))
-		_seg(h,Vector3(sd*0.016,0.167,0.101),Vector3(sd*0.066,0.192,0.082),0.0041,0.0016,8,Color(ink,0))
-		for j in 5:
-			var start:= Vector3(sd*(0.039+0.0056*j),0.161+0.0005*j,0.099-j*0.001)
-			_seg(h,start,start+Vector3(sd*(0.005+j*0.001),0.009,0.001),0.0022,0.0001,6,Color(ink,0))
-		# Stud, angled gold hoop and a narrow specular edge.
-		h.sphere(MeshKit.t(Vector3(sd*0.095,0.121,0.002)),0.009,12,7,gold)
-		for j in 32:
-			var a:= TAU*j/32
-			var b:= TAU*(j+1)/32
-			var mid:= Vector3(sd*0.102,0.088,0.004)
-			var axis:= Vector3(0.013*sd,0,0.021)
-			_seg(h,mid+Vector3.UP*cos(a)*0.026+axis*sin(a),mid+Vector3.UP*cos(b)*0.026+axis*sin(b),0.008,0.008,8,gold.lightened(0.45*pow(maxf(sin(a),0),8)),false)
-	UroForm.hair(h)
-	p.head = h
-	var c:= _k()
-	# A continuous skin-coloured waist bridges the spine and hip joints.
-	c.loft(Transform3D(),[[-0.083,0.142,0.104,0,skin],[-0.015,0.129,0.103,0,skin],
-		[0.083,0.11,0.091,0,skin],[0.152,0.122,0.097,0,skin],[0.219,0.15,0.11,0,skin],
-		[0.319,0.161,0.115,0,skin],[0.406,0.162,0.102,0,skin],[0.46,0.138,0.08,-0.006,skin],
-		[0.489,0.059,0.055,0,skin]],26)
-	_seg(c,Vector3(0,0.385,0),Vector3(0,0.578,0),0.06,0.048,20,skin)
-	_seg(c,Vector3(0,0.51,0),Vector3(0,0.537,0),0.055,0.055,20,ink)
-	for sd:float in [-1,1]:
-		_seg(c,Vector3(sd*0.033,0.464,0),Vector3(sd*0.172,0.437,0),0.047,0.042,20,skin)
-		_seg(c,Vector3(sd*0.02,0.437,0.091),Vector3(sd*0.115,0.449,0.057),0.0024,0.001,7,Color(shade,0))
-		_seg(c,Vector3(sd*0.019,0.199,0.111),Vector3(sd*0.062,0.177,0.092),0.0031,0.0012,7,Color(shade,0))
-	c.sphere(MeshKit.t(Vector3(0,0.046,0.097)),0.0039,9,6,Color("be887c",0),Vector3(0.74,2.35,0.42))
-	p.spine = c
-	p.hips = _k().loft(Transform3D(),[[-0.075,0.154,0.121,0,skin],[-0.021,0.185,0.13,0,skin],
-		[0.043,0.163,0.116,0,skin],[0.093,0.129,0.099,0,skin]],26)
-	p.sky_upper = UroForm.sky(true)
-	p.sky_lower = UroForm.sky(false)
-	_arms(p,skin,skin,skin,violet,0.754)
-	p.hand_r_open = _uro_hand(skin,violet)
-	_legs(p,skin,skin,skin,0.922,1.06,skin.darkened(0.09),true)
-	for side: String in ["l","r"]:
-		_seg(p["el_"+side],Vector3(0,-0.21,0),Vector3(0,-0.233,0),0.036,0.036,14,ink)
-		var leg: MeshKit = p["hip_"+side]
-		leg.loft(Transform3D(),[[-0.346,0.067,0.067,0.012,skin],[-0.24,0.086,0.082,0.014,skin],
-			[-0.095,0.097,0.102,0.002,skin],[-0.04,0.096,0.107,0,skin],[0.014,0.082,0.091,0,skin]],22)
+	UroForm.sculpt(p)
+	for side in ["l","r"]:
+		var fist:= _k()
+		_fist(fist,Vector3(0,-0.257,0),UroForm.SKIN,UroForm.NAIL,0.78,1.0 if side=="l" else -1.0)
+		p["hand_"+side+"_fist"]=fist
 
 static func fur_ring(k: MeshKit, center: Vector3, b: Basis, r: float, length: float, n: int) -> void:
 	for j in n:
