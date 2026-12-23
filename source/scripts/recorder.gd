@@ -5,6 +5,7 @@ const MAX_T:= 180.0
 const SLOTS:= 6
 const ALLY_KINDS:= ["rika", "dog", "nue", "maho", "dogb", "agito"]
 const COSMETIC:= ["debris", "dustfx", "spark", "sfx", "ann", "sub", "flash", "num", "slash", "fade", "title"]
+var map_id:= "shinjuku"
 var active:= false
 var clock:= 0.0
 var frames: Array[PackedFloat32Array] = []

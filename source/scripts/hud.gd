@@ -346,6 +346,8 @@ func _place(name: String, c: Vector2, r: float) -> void:
 	_btn_r[name] = r
 	if _captions.has(name):
 		var l: Label = _captions[name]
+		if name in ["blue","red","purple"]:
+			l.label_settings.font_size = clampi(floori(1.6*r/maxi(1,l.text.length())),13,26)
 		l.size = Vector2(r * 2.0, r * 2.0)
 		l.position = c - Vector2.ONE * r
 func set_battle_visible(v: bool) -> void:
@@ -1254,7 +1256,7 @@ func _draw_editor() -> void:
 		var r: float = _stick_r if _edit_sel == "stick" else float(_btn_r[_edit_sel])
 		stick.draw_arc(c, r * 1.15, 0, TAU, 48, Color(1, 0.85, 0.2, 1.0), 5.0 * _scale)
 func _purple_name(g: Gojo) -> String:
-	if g.kit in ["shoko","inumaki","mahoraga"]:
+	if g.kit in Kits.SENDAI or g.kit in ["shoko","inumaki","mahoraga"]:
 		return str(Kits.BTN[g.kit].purple[0])
 	match g.kit:
 		"gojo", "yutajo":

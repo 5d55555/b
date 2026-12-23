@@ -224,6 +224,7 @@ func seek(tt: float) -> void:
 	_load_frames()
 	var f: Array = _fa["f"]
 	_focus = (f[0]["xf"] as Transform3D).origin if not (f[0] as Dictionary).is_empty() else (_fa["cam"] as Transform3D).origin
+	arena.select_map(rec.map_id)
 	arena.reset_destruction(_focus)
 	arena.set_mode("normal")
 	_fade.color = Color(0, 0, 0, 0)

@@ -453,6 +453,10 @@ func _body_pose(dt: float) -> void:
 	if seal and action in ["","blink"]:
 		rig.pose("sign",24.0)
 		return
+	if action.begins_with("sendai_"):
+		var cast: Array = Kits.CASTS[kit][action.trim_prefix("sendai_")]
+		rig.pose("palm_recoil" if _action_flags.has("fired") else cast[1],32)
+		return
 	if action.begins_with("wheel_"):
 		if action=="wheel_blue":
 			rig.pose("wheel_brace" if action_t<0.09 else ("sword_wind" if action_t<0.155 else ("sword" if action_t<0.26 else "sword_follow")),52)
@@ -638,6 +642,8 @@ func apply_damage(dmg: float, knock: Vector3, _stun: float) -> bool:
 		kd = - forward()
 	rig.flinch(kd.normalized(), clampf(dmg / 80.0, 0.25, 1.0))
 	if hp <= 0.0 and alive:
+		if kit=="kurourushi" and battle and battle.roster and battle.roster.rebirth():
+			return false
 		die()
 	return false
 func _find_aim_target() -> void:
@@ -843,6 +849,8 @@ func _control(dt: float, inp: Dictionary) -> void:
 		_:
 			if not is_gojo() and action != "":
 				spd = _kit_run(dt, inp, spd)
+	if kit=="choso" and battle.roster.scale_left>0:
+		spd *= 1.18
 	if amber_t > 0.0:
 		spd *= 1.45
 	position += move_world * spd * pace_ratio * (0.84 if seal else 1.0) * dt
@@ -1036,6 +1044,14 @@ func _kit_start(want: String) -> void:
 		start_action("domain")
 		spend(c)
 		return
+	if kit in Kits.SENDAI:
+		start_action("sendai_"+want)
+		spend(c)
+		if want=="purple":
+			tech = 0
+		else:
+			cd[want] = cd_max(want)
+		return
 	match kit + ":" + want:
 		"mahoraga:blue","mahoraga:red","mahoraga:purple":
 			start_action("wheel_"+want)
@@ -1137,6 +1153,16 @@ func _kit_run(dt: float, inp: Dictionary, spd: float) -> float:
 	action_t += dt
 	var fired:= _action_flags.has("fired")
 	match action:
+		"sendai_blue","sendai_red","sendai_purple":
+			var slot:= action.trim_prefix("sendai_")
+			var wind: float = Kits.CASTS[kit][slot][0]
+			spd *= 0.55 if kit=="ryu" else 0.82
+			if not fired and slot=="purple" and fmod(action_t,0.08)<dt:
+				battle.fx.flash(eye()+aim_dir()*1.2,Kits.BTN[kit][slot][1],0.14+action_t*0.42,0.12)
+			if at(wind,"fired"):
+				battle.roster.sendai_cast(slot)
+			if action_t>=wind+0.23:
+				end_action()
 		"wheel_blue","wheel_red","wheel_purple":
 			var slot:= action.trim_prefix("wheel_")
 			var wind:= 0.19 if slot=="blue" else (0.29 if slot=="red" else 0.44)
@@ -1351,7 +1377,7 @@ var recovery:= 0.0
 var silenced:= 0.0
 var awakened:= false
 func awaken_chance() -> float:
-	if bf_chain<2 or not K.ce or max_ce<=0 or not K.heal.is_empty():
+	if kit=="kurourushi" or bf_chain<2 or not K.ce or max_ce<=0 or not K.heal.is_empty():
 		return 0.0
 	return minf(0.88,0.36+0.17*(bf_chain-2))
 func try_awaken(roll: float) -> void:

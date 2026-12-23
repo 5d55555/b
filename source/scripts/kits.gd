@@ -1,8 +1,21 @@
 class_name Kits
 extends RefCounted
 const ORDER:= ["gojo", "yuji", "yuta", "kashimo", "higuruma", "maki", "todo",
-	"sukuna_yuji", "sukuna_megumi", "sukuna_true", "megumi", "angel", "toji", "yutajo", "shoko", "inumaki", "mahoraga"]
+	"sukuna_yuji", "sukuna_megumi", "sukuna_true", "megumi", "angel", "toji", "yutajo", "shoko", "inumaki", "mahoraga",
+	"choso", "uro", "ryu", "kurourushi"]
+const SENDAI:= ["choso","uro","ryu","kurourushi"]
+# Wind-up, full-body pose and first-person gesture share the same action timeline.
+const CASTS:= {
+	"choso":{"blue":[0.22,"piercing_blood","blood"],"red":[0.19,"cross_block","heal"],"purple":[0.42,"spread","ladder"]},
+	"uro":{"blue":[0.09,"cross_block","guard"],"red":[0.16,"palm","red"],"purple":[0.34,"dual_orbit","purple"]},
+	"ryu":{"blue":[0.33,"prime_red","red"],"red":[0.18,"rising_strike","spear"],"purple":[0.65,"converge","beam"]},
+	"kurourushi":{"blue":[0.22,"shadow_bird","lance"],"red":[0.17,"spear_thrust","spear"],"purple":[0.38,"wheel_rise","ladder"]}
+}
 const MELEE:= {
+	"choso":[[0.27,0.1,20.0,2.5,2.0,0.3],[0.29,0.1,22.0,2.55,2.0,0.34],[0.36,0.13,28.0,2.7,3.0,0.4],[0.46,0.18,44.0,2.9,10.0,0.6]],
+	"uro":[[0.26,0.1,17.0,2.5,2.0,0.3],[0.28,0.1,19.0,2.6,2.0,0.3],[0.34,0.14,24.0,2.75,3.0,0.4],[0.43,0.17,38.0,2.9,8.0,0.56]],
+	"ryu":[[0.33,0.12,26.0,2.7,2.5,0.36],[0.35,0.14,28.0,2.8,3.0,0.38],[0.39,0.16,34.0,2.9,4.0,0.45],[0.54,0.23,58.0,3.1,13.0,0.68]],
+	"kurourushi":[[0.28,0.1,21.0,2.9,2.0,0.31],[0.31,0.11,23.0,3.0,2.0,0.34],[0.37,0.15,31.0,3.1,3.0,0.43],[0.48,0.19,49.0,3.3,9.0,0.56]],
 	"mahoraga":[[0.36,0.13,34.0,3.5,2.5,0.35],[0.38,0.15,38.0,3.6,3.0,0.38],[0.42,0.17,44.0,3.8,4.0,0.46],[0.55,0.21,76.0,4.3,11.0,0.7]],
 	"shoko":[[0.31,0.11,21.0,2.5,2.0,0.3],[0.34,0.13,24.0,2.6,2.0,0.3],[0.38,0.14,31.0,2.7,3.0,0.44],[0.48,0.21,52.0,2.9,9.0,0.6]],
 	"inumaki":[[0.28,0.1,20.0,2.6,2.0,0.3],[0.3,0.11,24.0,2.6,2.0,0.34],[0.4,0.14,32.0,2.75,3.0,0.44],[0.46,0.18,45.0,2.9,10.0,0.7]],
@@ -21,9 +34,13 @@ const MELEE:= {
 	"angel": [[0.3, 0.12, 18.0, 2.6, 2.0, 0.34], [0.3, 0.12, 18.0, 2.6, 2.0, 0.34], [0.38, 0.15, 24.0, 2.7, 3.0, 0.4], [0.52, 0.2, 40.0, 2.9, 9.0, 0.6]],
 	"toji": [[0.3, 0.12, 34.0, 3.3, 4.0, 0.4], [0.3, 0.12, 34.0, 3.3, 4.0, 0.4], [0.36, 0.15, 42.0, 3.4, 5.0, 0.46], [0.52, 0.2, 72.0, 3.6, 14.0, 0.75]],
 }
-const STYLE:= {"mahoraga":"fist","shoko":"fist","inumaki":"fist","yutajo": "fist", "gojo": "fist", "yuji": "fist", "yuta": "blade", "kashimo": "staff", "higuruma": "gavel", "maki": "blade", "todo": "fist",
+const STYLE:= {"choso":"fist","uro":"fist","ryu":"fist","kurourushi":"blade","mahoraga":"fist","shoko":"fist","inumaki":"fist","yutajo": "fist", "gojo": "fist", "yuji": "fist", "yuta": "blade", "kashimo": "staff", "higuruma": "gavel", "maki": "blade", "todo": "fist",
 	"sukuna_yuji": "fist", "sukuna_megumi": "fist", "sukuna_true": "fist", "megumi": "fist", "angel": "fist", "toji": "staff"}
 const BTN:= {
+	"choso":{"blue":["穿血",Color("ff5771")],"red":["赤鳞",Color("ffab85")],"purple":["超新星",Color("ffc2d9")],"blink":["闪步",Color("82bdea")],"jump":["跳跃",Color.WHITE]},
+	"uro":{"blue":["扭空",Color("70e5fa")],"red":["折面",Color("aca3ff")],"purple":["宇守罗弹",Color("ffd8ff")],"blink":["闪步",Color("82bdea")],"jump":["飞行",Color.WHITE]},
+	"ryu":{"blue":["爆射",Color("85d0ff")],"red":["轰拳",Color("ff7457")],"purple":["极射",Color("bcafff")],"blink":["冲刺",Color("82bdea")],"jump":["跳跃",Color.WHITE]},
+	"kurourushi":{"blue":["虫群",Color("ff8d47")],"red":["烂生刀",Color("e35457")],"purple":["土中蠕定",Color("faca7f")],"blink":["冲刺",Color("82bdea")],"jump":["跳跃",Color.WHITE]},
 	"mahoraga":{"blue":["退魔剑",Color("acf8e6")],"red":["震地",Color("edaf72")],"purple":["八握剑",Color("ffe597")],"blink":["突进",Color("82bdea")],"jump":["跳跃",Color.WHITE]},
 	"shoko":{"blue":["输出",Color("7be7de")],"red":["再生",Color("69eb97")],"purple":["全开",Color("fff6a4")],"heal":["反转",Color("76ffc8")],"blink":["冲刺",Color("82bdea")],"jump":["跳跃",Color.WHITE]},
 	"inumaki":{"blue":["别动",Color("83deff")],"red":["弹开",Color("ff8972")],"purple":["压溃",Color("cb9dfa")],"sdomain":["润喉",Color("6feeae")],"blink":["冲刺",Color("82bdea")],"jump":["跳跃",Color.WHITE]},
@@ -57,6 +74,18 @@ const BTN:= {
 		"blink": ["冲刺", Color(0.85, 0.9, 1.0)], "jump": ["跳跃", Color(0.85, 0.95, 1.0)]},
 }
 const DEF:= {
+	"choso":{"name":"胀相","title":"咒胎九相图 · 赤血操术","hp":1350.0,"speed":16.0,"height":1.81,"dmg_in":0.88,"bf":1.15,"bf_chain":4,"zone":10.0,
+		"ce":true,"regen":10.0,"heal":[],"sd":false,"domain":[],"dash":[10.0,0.42,4.0],"jump":17.0,"burnout":10.0,
+		"ready":["purple"],"cost":{"blue":10.0,"red":13.0,"purple":28.0},"cd":{"blue":1.65,"red":9.5}},
+	"uro":{"name":"乌鹭亨子","title":"操控天空 · 空中反击","hp":1160.0,"speed":17.2,"height":1.72,"dmg_in":0.96,"bf":1.0,"bf_chain":4,"zone":10.0,
+		"ce":true,"regen":10.0,"heal":[],"sd":false,"domain":[],"dash":[11.0,0.4,4.0],"jump":0.0,"fly":true,"burnout":10.0,
+		"ready":["purple"],"cost":{"blue":12.0,"red":11.0,"purple":27.0},"cd":{"blue":4.4,"red":1.75}},
+	"ryu":{"name":"石流龙","title":"咒力放出 · 高输出","hp":1510.0,"speed":14.0,"height":1.93,"dmg_in":0.85,"bf":1.05,"bf_chain":4,"zone":10.0,
+		"ce":true,"regen":9.0,"heal":[],"sd":false,"domain":[],"dash":[8.5,0.52,5.0],"jump":16.0,"burnout":10.0,
+		"ready":["purple"],"cost":{"blue":17.0,"red":8.0,"purple":36.0},"cd":{"blue":2.6,"red":3.9}},
+	"kurourushi":{"name":"黑沐死","title":"特级咒灵 · 蜚蠊","hp":1220.0,"speed":15.6,"height":1.86,"dmg_in":0.91,"bf":0.95,"bf_chain":4,"zone":10.0,
+		"ce":true,"regen":10.0,"heal":[],"sd":false,"domain":[],"dash":[10.0,0.43,4.0],"jump":18.0,"burnout":10.0,
+		"ready":["purple"],"cost":{"blue":13.0,"red":12.0,"purple":31.0},"cd":{"blue":2.65,"red":4.8}},
 	"mahoraga":{"name":"魔虚罗","title":"八握剑异戒神将 · 调伏仪式","hp":1840.0,"speed":13.5,"height":3.1,"dmg_in":0.92,"bf":1.0,"bf_chain":4,"zone":10.0,
 		"ce":true,"regen":10.0,"heal":[],"sd":false,"domain":[],"dash":[12.0,0.55,5.0],"jump":19.0,"burnout":10.0,
 		"ready":["purple"],"cost":{"blue":9.0,"red":16.0,"purple":28.0},"cd":{"blue":1.85,"red":5.2}},
@@ -110,6 +139,10 @@ const DEF:= {
 		"cost": {}, "cd": {"blue": 6.0, "red": 3.0}},
 }
 const DESC:= {
+	"choso":["穿血消耗咒力，命中凝聚一枚血珠，最多三枚。","赤鳞跃动持续 5 秒，移速提升 18%，近战提升 25%。","超新星向四周爆发，每枚血珠追加 55 点基础伤害。"],
+	"uro":["长按跳跃飞行。扭空在 1.2 秒内偏转一次正面攻击。","偏转后 5 秒内强化一次折面或宇守罗弹，远程斩击会反弹。","折面击退前方敌人，宇守罗弹击碎空间并震飞敌人。"],
+	"ryu":["花岗岩爆射可追踪目标。命中或近战连击积蓄输出。","轰拳近身震退并积蓄输出，上限 100%。","极射消耗全部输出贯穿建筑，基础伤害 370 至 550。"],
+	"kurourushi":["虫群追踪并持续啃噬，烂生刀近身命中后延迟孵化。","土中蠕定引爆周围虫群，剩余啃噬次数越多威力越高。","每场首次致命受击时以单性生殖恢复 22% 体力。"],
 	"mahoraga":["伏黑惠发起调伏仪式，击败宿傩","法轮分析实际接触的现象，每转恢复 8.5% 体力，四转完全适应","退魔剑突进 · 震地击飞 · 八握剑随轮转强化。式神禁用发言、咏唱与束缚。"],
 	"shoko":["白大褂 · 反转术式治疗 32% 体力","输出正能量冲击，近距离命中更强","再生持续回血并减伤，爆发技「全开」治疗并震退敌人"],
 	"inumaki":["咒言覆盖前方扇面 · 每次咒言积累喉咙负担","别动定身打断 · 弹开击退 · 压溃重击","负担过高会失声，用「润喉」恢复并补充咒力"],
@@ -157,6 +190,10 @@ const DESC:= {
 		"万里锁（远程锁链，把宿傩拽到面前）· 游云全力（开局就能用，8 秒狂攻）· 没有黑闪、没有领域"],
 }
 const LINES:= {
+	"choso":["胀相：这次换我守在前面。","胀相：可以回去了。","胀相：悠仁……"],
+	"uro":["乌鹭：你看得清天空的边界吗？","乌鹭：轮到我决定自己的去向了。","乌鹭：连这片天也……"],
+	"ryu":["石流：来吧，给我一场痛快的。","石流：这一口，够味。","石流：哈……真够劲。"],
+	"kurourushi":["黑沐死：饿……","黑沐死：还要……","黑沐死：下一代……"],
 	"mahoraga":["伏黑惠：布瑠部，由良由良……","调伏失败。法轮仍在转动。","调伏完成。仪式结束。"],
 	"shoko":["硝子：总得有人把他们带回来。","硝子：该收工了。","宿傩：到此为止了，医师。"],
 	"inumaki":["狗卷：鲑鱼。","狗卷：金枪鱼蛋黄酱。","狗卷：木鱼花……"],
@@ -185,6 +222,7 @@ static func hit(kit: String, i: int) -> Dictionary:
 	var m: Array = melee(kit)[i]
 	return {"dur": m[0], "hit": m[1], "dmg": m[2], "range": m[3], "knock": m[4], "stun": m[5]}
 const RATING:= {
+	"choso":[4,4,3,4,3],"uro":[2,4,2,5,4],"ryu":[5,3,4,5,3],"kurourushi":[3,3,3,4,3],
 	"mahoraga":[5,3,5,4,3],"shoko":[3,3,2,5,2],"inumaki":[2,4,2,5,3],
 	"yutajo": [3, 4, 3, 5, 4],
 	"gojo": [3, 4, 2, 5, 3],

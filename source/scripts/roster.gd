@@ -29,6 +29,14 @@ var _iai_from:= Vector3.ZERO
 var _arc_t:= 0.0
 var _said:= {}
 var copy_i:= 0
+var blood_orbs:= 0
+var scale_left:= 0.0
+var sky_left:= 0.0
+var sky_bonus:= 0.0
+var output:= 0.0
+var offspring:= true
+var infest:= {}
+var eggs:= {}
 func setup(battle: Node, player: Gojo) -> void:
 	b = battle
 	g = player
@@ -42,6 +50,8 @@ func clear() -> void:
 	shots.clear()
 	_delayed.clear()
 	clear_pshrine_ring()
+	infest.clear()
+	eggs.clear()
 func court_active() -> bool:
 	return not court.is_empty() and b.domain == "court"
 func hidden() -> bool:
@@ -52,6 +62,8 @@ func tick(dt: float) -> void:
 		_said["conf"] = false
 		b.hud.toast("宿傩的术式回来了")
 	rct_block = maxf(0.0, rct_block - dt)
+	if g.kit in Kits.SENDAI:
+		_tick_sendai(dt)
 	_tick_delayed(dt)
 	_tick_shots(dt)
 	_tick_charge(dt)
@@ -146,6 +158,8 @@ func soul_frac(cat: String) -> float:
 	return 0.0
 func out_mult(cat: String) -> float:
 	var m:= float(g.K.get("out", 1.0))
+	if scale_left>0 and cat=="melee":
+		m *= 1.25
 	if g.zone > 0.0:
 		m *= 1.2
 	if g.amber_t > 0.0 and cat == "melee":
@@ -160,6 +174,8 @@ func melee_mult(e: Fighter) -> float:
 		return 2.0
 	return 1.0
 func after_melee(any: bool, hits: Array) -> void:
+	if g.kit=="ryu" and any:
+		output = minf(100,output+12)
 	if g.kit == "maki" and any and (g.hidden_t > 0.0 or g.ambush_t > 0.0):
 		for e: Fighter in hits:
 			if e == b.sukuna:
@@ -886,7 +902,7 @@ func _court_tick(dt: float) -> void:
 	if step == 0 and t >= 0.3:
 		court["step"] = 1
 		var n: int = int(b.stats.get("buildings", 0))
-		var tail:= "，于新宿毁坏建筑 %d 栋" % n if n > 0 else ""
+		var tail:= "，于%s毁坏建筑 %d 栋" % [("仙台" if b.arena.map_id=="sendai" else "新宿"),n] if n > 0 else ""
 		b.hud.subtitle("式神·裁判：被告人两面宿傩，于涩谷大量杀人%s。" % tail, 1.9, GOLD)
 	elif step == 1 and t >= 2.2:
 		court["step"] = 2
@@ -935,6 +951,13 @@ func _tick_shots(dt: float) -> void:
 	var keep: Array[Dictionary] = []
 	for s in shots:
 		s["t"] = float(s["t"]) + dt
+		if s.has("seek"):
+			var target: Fighter = s.seek if is_instance_valid(s.seek) else null
+			if target and target.alive:
+				var v: Vector3 = s.vel
+				var wish:= (target.center()-Vector3(s.pos)).normalized()
+				if v.normalized().dot(wish)>0:
+					s.vel = v.normalized().slerp(wish,minf(1.0,dt*float(s.turn)))*v.length()
 		s["prev"] = s["pos"]
 		s["pos"] = (s["pos"] as Vector3) + (s["vel"] as Vector3) * dt
 		var pos: Vector3 = s["pos"]
@@ -963,6 +986,12 @@ func _tick_shots(dt: float) -> void:
 			elif s["kind"] == "gavel":
 				mi.rotation = Vector3(float(s["t"]) * 14.0, 0, 0)
 		match s["kind"]:
+			"granite":
+				b.fx.slash((prev+pos)*0.5,dir,Color("87baff"),prev.distance_to(pos)+0.5,0.94,0.12)
+				b.fx.flash(pos,Color("dfedff"),0.62,0.09)
+			"swarm":
+				if fmod(s.t,0.055)<dt:
+					_swarm_fx(pos,0.6)
 			"blood":
 				b.fx.slash((prev + pos) * 0.5, dir, Color(0.85, 0.05, 0.08, 0.9), prev.distance_to(pos) + 0.5, 0.12, 0.12)
 			"kbolt":
@@ -1007,7 +1036,7 @@ func _tick_shots(dt: float) -> void:
 				if s["kind"] == "pfuga":
 					_fuga_burst(pos)
 				else:
-					b.arena.damage_at(pos, 1.5, 160.0 if s["kind"] == "gavel" else 90.0)
+					b.arena.damage_at(pos, 1.5, 400.0 if s.kind=="granite" else (160.0 if s["kind"] == "gavel" else 90.0))
 					b.fx.burst(pos, Color(0.6, 0.55, 0.5, 0.5), 0.2, 1.0, 0.2)
 				done = true
 		if float(s["t"]) >= float(s["life"]):
@@ -1022,8 +1051,19 @@ func _tick_shots(dt: float) -> void:
 func _shot_hit(s: Dictionary, e: Fighter, dir: Vector3) -> void:
 	var p:= e.center()
 	match s["kind"]:
+		"granite":
+			if deal(e,s.dmg,"blue",dir*10.0,0.58,-1.0,p,"花岗岩爆射")>0:
+				output = minf(100,output+35)
+			b.fx.burst(p,Color("91c5ff"),0.45,3.1,0.32)
+			Sfx.play("red_boom",1.0,1.14)
+		"swarm":
+			if deal(e,s.dmg,"blue",dir*2.0,0.19,-1.0,p,"蜚蠊群")>0 and e.alive:
+				infest[e] = {"tick":0.6,"n":5}
+			_swarm_fx(p,1.3)
 		"blood":
-			deal(e, float(s["dmg"]), "red", dir * 5.0, 0.4, -1.0, Vector3.INF, "穿血")
+			var landed:= deal(e, float(s["dmg"]), "blue" if g.kit=="choso" else "red", dir * 5.0, 0.4, -1.0, Vector3.INF, "穿血")
+			if g.kit=="choso" and landed>0:
+				blood_orbs = mini(3,blood_orbs+1)
 			b.fx.burst(p, Color(0.8, 0.05, 0.08, 0.6), 0.2, 1.2, 0.2)
 		"ydis":
 			deal(e, float(s["dmg"]), "purple", dir * 6.0, 0.7, -1.0, Vector3.INF, ["解","咏唱 · 解","完全咏唱 · 解"][int(s.get("lv",0))],"解")
@@ -1048,6 +1088,15 @@ func _shot_hit(s: Dictionary, e: Fighter, dir: Vector3) -> void:
 			b.fx.burst(p, Color(1, 0.97, 0.8, 0.6), 0.2, 1.4, 0.2)
 	b.fx.sparks(p, Color(1, 0.85, 0.8), 1.0)
 func status() -> Array:
+	match g.kit:
+		"choso":
+			return ["百敛 %d/3   ·   赤鳞 %.1fs"%[blood_orbs,scale_left],Color("ff879b")]
+		"uro":
+			return ["扭空 %.1fs"%sky_left if sky_left>0 else ("反击 %.1fs"%sky_bonus if sky_bonus>0 else "操控天空 · 长按飞行"),Color("96eaff")]
+		"ryu":
+			return ["咒力输出 %d%%"%int(output),Color("bedfff")]
+		"kurourushi":
+			return ["虫群 %d   ·   %s"%[infest.size(),"分身待命" if offspring else "已再生"],Color("ffc07c")]
 	if g.kit=="shoko":
 		return ["再生 %.1f 秒"%g.recovery if g.recovery>0 else "反转术式 · 医师",Color("87efcc")]
 	if g.kit=="inumaki":
@@ -1621,3 +1670,178 @@ func assist_cast(slot: String) -> void:
 		b.fx.burst(e.center(),tint,0.2,2.0 if full else 1.0,0.28)
 	b.stats[g.kit+"_"+slot] = int(b.stats.get(g.kit+"_"+slot,0))+1
 
+
+# All damage enters Battle._deal so that difficulty, vows, adaptation, hit
+# feedback and replay events see the same resolved move.
+func _tick_sendai(dt: float) -> void:
+	scale_left = maxf(0,scale_left-dt)
+	sky_left = maxf(0,sky_left-dt)
+	sky_bonus = maxf(0,sky_bonus-dt)
+	if not g.alive or b.state!="fight":
+		return
+	if sky_left>0 and fmod(sky_left,0.16)<dt:
+		b.fx.ring(g.center()+g.forward(),Color(0.42,0.93,1,0.52),0.4,1.3,0.23,g.forward())
+	if scale_left>0 and fmod(scale_left,0.28)<dt:
+		b.fx.ring(g.center(),Color(0.95,0.09,0.14,0.6),0.36,0.85,0.19)
+	for e in infest.keys():
+		if not is_instance_valid(e) or not e.alive:
+			infest.erase(e)
+			continue
+		var state: Dictionary = infest[e]
+		state.tick -= dt
+		while state.tick<=0 and state.n>0 and e.alive:
+			state.tick += 0.6
+			state.n -= 1
+			_swarm_fx(e.center(),0.64)
+			if e.is_vulnerable():
+				deal(e,17.0,"blue",Vector3.ZERO,0.0,-1.0,e.center(),"啃噬","蜚蠊群")
+		if state.n==0:
+			infest.erase(e)
+	for e in eggs.keys():
+		if not is_instance_valid(e) or not e.alive:
+			eggs.erase(e)
+			continue
+		eggs[e] -= dt
+		if eggs[e]<=0:
+			eggs.erase(e)
+			_swarm_fx(e.center(),1.35)
+			deal(e,92,"red",Vector3.UP*3.0,0.32,-1.0,e.center(),"烂生刀 · 孵化","烂生刀")
+
+func _swarm_fx(p: Vector3, radius: float) -> void:
+	var phase:= float(b.stats.time)*9.0
+	for i in (4 if b.deco<0.75 else 8):
+		var dir:= Vector3(cos(phase+i*2.4),sin(phase+i*1.75)*0.8,sin(phase+i*2.4))
+		var at:= p+dir*radius
+		b.fx.slash(at,dir.rotated(Vector3.UP,1.3),Color("56242c"),0.38,0.15,0.15)
+		b.fx.flash(at+dir*0.07,Color("ffa34a"),0.06,0.12)
+
+func rebirth() -> bool:
+	if not offspring or b.state!="fight":
+		return false
+	offspring = false
+	g.hp = g.max_hp*0.22
+	g.invuln = 0.75
+	g.vel = Vector3.ZERO
+	g.arm_hp = {"l":Gojo.ARM_MAX,"r":Gojo.ARM_MAX}
+	b.stats["rebirth"] = 1
+	_swarm_fx(g.center(),1.85)
+	b.fx.burst(g.center(),Color("bc4e25"),0.3,2.2,0.52)
+	b.hud.announce("黑沐死 · 单性生殖",Color("ffb272"),44,1.2)
+	Sfx.play("heal",0.0,0.65)
+	return true
+
+func bend_sky(src: Fighter, hit: Dictionary) -> bool:
+	if sky_left<=0 or not is_instance_valid(src) or not src.alive:
+		return false
+	if hit.get("raw",false) or hit.get("dot",false) or hit.kind not in ["melee","cleave","counter","dismantle","blade","throw"]:
+		return false
+	var normal:= g.flat_dir_to(src.position)
+	if g.forward().dot(normal)<0.15:
+		return false
+	sky_left = 0
+	sky_bonus = 5
+	b.stats["bends"] = int(b.stats.get("bends",0))+1
+	if hit.kind in ["dismantle","throw"]:
+		var from:= g.center()+normal
+		b.fx.bolt(from,src.center(),Color("94eaff"),0.27,1.3)
+		deal(src,minf(155,hit.dmg*0.7),"blue",normal*6,0.3,-1.0,src.center(),"扭空 · 反弹")
+	b.hud.toast("扭空成功 · 下次折面或宇守罗弹强化")
+	return true
+
+func sendai_cast(slot: String) -> void:
+	var origin:= g.center()
+	var dir: Vector3 = b._aim(g)
+	var muzzle:= g.eye()+dir*0.8
+	var tint: Color = Kits.BTN[g.kit][slot][1]
+	var full:= slot=="purple"
+	var key:= g.kit+"_"+slot
+	b.stats[key] = int(b.stats.get(key,0))+1
+	if full:
+		b.hud.announce(str(Kits.BTN[g.kit].purple[0]),tint,48,0.95)
+		b.shake = maxf(b.shake,0.65)
+	match key:
+		"choso_blue":
+			_shot("blood",muzzle,dir*228,0.34,131,0.62,{})
+			b.fx.flash(muzzle,tint,0.24,0.12)
+			Sfx.play("blood",2.0)
+			return
+		"choso_red":
+			scale_left = 5
+			b.fx.burst(origin,BLOOD,0.2,1.7,0.3)
+			Sfx.play("blood",0,0.72)
+			b.hud.toast("赤鳞跃动 · 移速和近战强化")
+			return
+		"uro_blue":
+			sky_left = 1.2
+			b.fx.ring(origin+dir,tint,0.15,1.44,0.24,dir)
+			Sfx.play("whoosh")
+			return
+		"ryu_blue":
+			var from:= g.eye()+Vector3.UP*0.21+dir*0.75
+			_shot("granite",from,dir*83,0.72,212,1.35,{"seek":_target(64),"turn":6.0})
+			b.fx.ring(from,tint,0.12,1.64,0.25,dir)
+			Sfx.play("red_boom",1,1.25)
+			return
+		"ryu_purple":
+			var power:= output/100.0
+			output = 0
+			_beam(370+180*power,1.5+power,tint,"purple",{},"花岗岩爆射 · 极射")
+			return
+		"kurourushi_blue":
+			_shot("swarm",muzzle,dir*29,0.85,72,1.8,{"seek":_target(41),"turn":9.0})
+			Sfx.play("whoosh",1,0.66)
+			return
+	var reach: float = {"choso_purple":13.0,"uro_red":8.0,"uro_purple":14.0,
+		"ryu_red":5.2,"kurourushi_red":5.4,"kurourushi_purple":16.0}[key]
+	var bonus:= sky_bonus>0
+	var orbs:= blood_orbs
+	if g.kit=="choso":
+		blood_orbs = 0
+		for i in 24:
+			var ray:= Vector3(sin(TAU*i/24),0.13*sin(i*2.1),cos(TAU*i/24)).normalized()
+			b.fx.slash(origin+ray*reach*0.5,ray,BLOOD,reach,0.08+orbs*0.025,0.21)
+	if g.kit=="uro":
+		sky_bonus = 0
+		for i in 6:
+			var normal:= dir.rotated(Vector3.UP,(i-2.5)*0.26)
+			b.fx.ring(origin+normal*(1+i*0.55),tint,0.25,1.15+i*0.32,0.24,normal)
+	var radial:= g.kit=="choso" or key=="kurourushi_purple"
+	if radial:
+		b.fx.ring(origin,tint,0.3,reach,0.35)
+	else:
+		b.fx.impact_star(muzzle,tint,1.9,0.21)
+	Sfx.play("katana" if key=="kurourushi_red" else ("red_boom" if full else "hit"),1.0)
+	var punched:= false
+	for e: Fighter in b.enemies:
+		if not e.alive or not e.is_vulnerable() or origin.distance_to(e.center())>reach+e.radius:
+			continue
+		if not radial and dir.dot((e.center()-g.eye()).normalized())<0.38:
+			continue
+		if not b.arena.buildings_along(origin,e.center(),0.06).is_empty():
+			continue
+		var knock:= g.flat_dir_to(e.position)
+		var pos:= e.center()
+		match g.kit:
+			"choso":
+				deal(e,305+55*orbs,slot,knock*12,0.74)
+				b.fx.burst(pos,BLOOD,0.4,1.9,0.28)
+			"uro":
+				var damage:= (397.0 if full else 127.0)*(1.26 if bonus else 1.0)
+				deal(e,damage,slot,knock*(17 if full else 8)+Vector3.UP*5,0.95 if full else 0.45)
+				for i in 5:
+					var a:= TAU*i/5.0
+					b.fx.bolt(pos,pos+Vector3(cos(a),sin(a),0.36)*2.2,tint,0.22,0.6)
+			"ryu":
+				if deal(e,138,slot,knock*14+Vector3.UP*3,0.65)>0 and not punched:
+					punched = true
+					output = minf(100,output+30)
+				b.fx.burst(pos,tint,0.4,2.45,0.22)
+			"kurourushi":
+				if full:
+					var left:= int(infest.get(e,{}).get("n",0))
+					infest.erase(e)
+					deal(e,322+left*35,slot,knock*10,0.82)
+					_swarm_fx(pos,1.8)
+				elif deal(e,103,slot,knock*4,0.44)>0 and e.alive:
+					eggs[e] = 0.88
+					b.fx.slash(pos,g.forward().cross(Vector3.UP),tint,3.4,0.14,0.24)

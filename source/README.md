@@ -1,8 +1,29 @@
-# 新宿决战 v20.2
+# 新宿决战 v20.3 · 仙台
 
 这份工程从上传的 v13.1 安卓安装包恢复并修改。主场景为 `main.tscn`。将文件夹里的 `project.godot` 导入 Godot 4.7.2 / 4.8，等素材导入完成后按 F5 即可启动。桌面端支持鼠标模拟触控。双指操作和完整战斗体验适合在手机上测试。
 
 完整架构与打包交接说明见 [开发交接指南.md](开发交接指南.md)。
+
+## v20.3 仙台站西口与四名新角色
+
+点「开始战斗」，在选角页右侧选「仙台 · 车站西口」，再点「出战」。首次启动默认新宿，之后记住上次选择。21 名角色都可以在两张地图出战，沿用宿傩对战规则。回放记录对局地图，拖动进度条时按该场的破坏记录重建。
+
+从广场两侧的楼梯可以登上 5.2 米高的站前步行平台，地面路线从平台下方穿过。车站左右两翼分别承受破坏，倒塌的一侧会失去平台支撑。背向车站沿大道走，可以进入定禅寺通的四排榉树和中央步道。场地把两处街景压缩进步行可达的战斗范围。树冠随画质切换细节，树木共用一个 MultiMesh。两张地图共用新版轿车与路灯。
+
+### 角色与连招
+
+各角色沿用原有咒力、冷却、术式条和受伤倍率。表中数值取自 `scripts/kits.gd`。受伤倍率越小，同一击扣除的体力越少。下列伤害为结算角色状态、敌方防御和难度修正之前的基础值。
+
+| 角色 | 体力 | 移速（米/秒） | 受伤倍率 | 技能配合 |
+| --- | ---: | ---: | ---: | --- |
+| 胀相 | 1350 | 16.0 | 0.88 | 穿血命中积攒血珠，上限 3 枚。赤鳞跃动持续 5 秒，移速提高 18%，近战提高 25%。近身用超新星消耗血珠，伤害从 305 提升至 470。 |
+| 乌鹭亨子 | 1160 | 17.2 | 0.96 | 长按飞行调整角度。扭空在 1.2 秒内偏转一次正面近战、斩击或投掷物，远程斩击与投掷物还会反弹。成功后 5 秒内下一次折面或宇守罗弹增伤 26%。 |
+| 石流龙 | 1510 | 14.0 | 0.85 | 花岗岩爆射、轰拳和普攻命中分别积累 35、30 和 12 点输出，上限 100。极射消耗全部输出，贯穿建筑并造成 370 至 550 伤害。 |
+| 黑沐死 | 1220 | 15.6 | 0.91 | 虫群附身后每 0.6 秒啃噬一次，共 5 次。烂生刀命中后 0.88 秒孵化。土中蠕定消耗剩余啃噬次数，每次追加 35 伤害。首次受到致命伤时恢复 22% 体力。 |
+
+数值以原有角色为参照。胀相的体力介于乙骨和虎杖之间，乌鹭以较低体力换取飞行和反击，石流龙接近虎杖的体力但移动更慢，黑沐死的体力预算包含一次再生。四人的形象按提供的参考图制作，乌鹭的天空效果采用不透明的青色衣片，便于从不同角度辨认。
+
+场景参考了仙台市的[仙台站前步行平台](https://www.city.sendai.jp/ryokuchihozen/reiwa100sen/ichiran/012.html)和[定禅寺通榉树街景](https://www.city.sendai.jp/ryokuchihozen/kurashi/shizen/midori/reiwa100sen/aoba/jozenjidori.html)。角色对照了[动画角色页](https://jujutsukaisen.jp/character/index.php)和[仙台结界角色设定图](https://jujutsukaisen.jp/news/20260322_02.php)。
 
 ## v20.2 动作、特效与原作建模优化
 
@@ -166,18 +187,20 @@ python ~/storage/downloads/shinjuku_codex_phone.py
 | `scripts/mahoraga.gd` | 现象接触、解析时钟、再生、追击与法轮 |
 | `scripts/battle.gd`、`scripts/roster.gd` | 伤害、投射物、致命一击、领域及招式 |
 | `scripts/sukuna.gd`、`scripts/gojo.gd` | 敌方决策、玩家操作、熔断和反转术式 |
-| `scripts/kits.gd` | 17 名角色的数值、技能按键、介绍和台词 |
+| `scripts/arena.gd`、`scripts/sendai.gd` | 城市分块、地标绑定、楼梯与平台、破坏和画质分级 |
+| `scripts/kits.gd` | 21 名角色的数值、技能按键、介绍和台词 |
 | `scripts/rig.gd`、`scripts/viewmodel.gd` | 角色几何、骨骼动作、第一人称手部 |
 | `scripts/recorder.gd`、`scripts/replay.gd` | 回放采样、法轮与道具状态 |
 | `scripts/hud.gd`、`scripts/main.gd` | 触控、提示、菜单、回归测试 |
 
 新技能应把实际招式名随伤害事件传入 `Roster.deal` 的 `tag` 参数。延迟伤害和投射物需要保留施放时的名称。多个招式共享同一种现象时，另传 `phenomenon`。例如「开 · 火海」的致命一击保留完整名称，适应进度和「开」共用。
 
-模型由脚本生成，修改几何后在项目目录重建缓存。动作调整只需重新运行。工程包含 762 份网格缓存，声音保留为 Godot 的 .sample 资源，背景与贴图从包内纹理还原。动态字体使用了中文子集，新增文案后记得检查字形。
+模型由脚本生成，修改几何后在项目目录重建缓存。动作调整只需重新运行。工程包含 906 份网格缓存，声音保留为 Godot 的 .sample 资源，背景与贴图从包内纹理还原。动态字体使用了中文子集，新增文案后记得检查字形。
 
 ```sh
 godot --headless --editor --path . --import
 godot --headless --path . -- --bake
+godot --headless --path . -- --sendaitest
 godot --headless --path . -- --motion202
 godot --headless --path . -- --codextest
 godot --headless --path . -- --v20test
@@ -188,12 +211,15 @@ godot --headless --path . -- --v16test
 godot --headless --path . -- --v15test
 godot --headless --path . -- --v14test
 godot --headless --path . -- --autotest=1 --gameplay-only
-godot --headless --path . -- --kitfights=all:1
+godot --headless --path . -- --kitfights=all:1 --map=sendai
+godot --headless --path . -- --kitfights=choso,uro,ryu,kurourushi:5 --map=sendai
 ```
 
-第二条命令负责重建模型，可以按需执行。后九条依次运行 v20、v19、v18、v17、v16、v15 和 v14 专项检查、玩法回归和全部角色三个难度的自动对战。玩法回归单独跳过原生语音模块。
+建议在独立的用户数据目录运行测试，选角和偏好设置会写入测试存档。`--bake` 重建模型。`--sendaitest` 覆盖选角、地图记忆、四套招式、方向判定、再生、平台上下通行、倒塌和回放。最后两条命令在简单、普通、困难三个难度分别运行全员对战和四名新角色多种子对战。
 
 ## 安卓导出
+
+v20.3 的开发预设使用包名 `com.fanmade.shinjukuwork`。单独交付的 ARM64 测试包使用应用名「仙台决战」和包名 `com.fanmade.shinjukusendai23`，版本号 203，独立测试签名，存档与正式版分开。测试包基于 v20.2 的 Android 运行库、语音资源与插件，更新了游戏脚本、模型和资源目录。
 
 附带的 v20 APK 沿用原包的 Godot 4.7.2 安卓运行库，使用独立包名 `com.fanmade.shinjukubattle14`，与 v14 至 v19 采用相同的包名和签名，版本号 200。安装 v20 可升级 v14 至 v19，v13.1 可独立保留。解压后的工程使用 Godot 4.8，开发导出预设另用 `com.fanmade.shinjukuwork` 方便独立测试。
 

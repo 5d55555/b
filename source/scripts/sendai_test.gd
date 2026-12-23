@@ -1,0 +1,142 @@
+extends RefCounted
+
+var passed:= 0
+var failed:= 0
+
+func check(label: String, ok: bool) -> void:
+	if ok:
+		passed += 1
+	else:
+		failed += 1
+	print("SENDAI ", "PASS " if ok else "FAIL ",label)
+
+func run(m: Node) -> void:
+	Settings.ai_on = false
+	Settings.sfx_volume = 0
+	var a: Arena = m.arena
+	m._open_select()
+	var btn: Button = m.panels.select.find_child("sendai",true,false)
+	btn.button_pressed = true
+	btn.pressed.emit()
+	check("select Sendai",Settings.map_id=="sendai")
+	var cf:= ConfigFile.new()
+	check("map persisted",cf.load(Settings.PATH)==OK and cf.get_value("game","map")=="sendai")
+	check("shared street props",a.car_mesh.get_aabb().size.z>4.3 and a._lamp_mm.mesh.get_aabb().size.y>7.1)
+	var font:= ThemeDB.fallback_font
+	var sample:= "仙台駅西口定禅寺通胀相穿血百敛赤鳞跃动超新星乌鹭亨子折面扭空宇守罗弹石流龙花岗岩爆射轰拳黑沐死蜚蠊群烂生刀孵化土中蠕定单性生殖"
+	var missing:= ""
+	for i in sample.length():
+		if not font.has_char(sample.unicode_at(i)):
+			missing += sample[i]
+	check("glyphs "+missing,missing.is_empty())
+	for kit: String in Kits.SENDAI:
+		m._sel_btns[kit].pressed.emit()
+		await m.get_tree().process_frame
+		await m.get_tree().process_frame
+		var sz: Vector2 = m.panels.select.size
+		check("%s selection %s"%[kit,sz],m._sel_kit==kit and sz.x<=1280 and sz.y<=720)
+		await m._v12_fresh(kit)
+		var b: Battle = m.battle
+		var g:= b.gojo
+		var s:= b.sukuna
+		var r:= b.roster
+		check(kit+" spawn",b.initial_kit==kit and b.vm.kit==kit and b.rec.map_id=="sendai" and a.sendai.slots.size()==4 and a.building_at(g.position,0.5)<0 and a.building_at(s.position,0.5)<0)
+		m._v12_face(4.0)
+		var initial:= s.hp
+		var energy:= g.ce
+		m._v15_tap("blue",36)
+		check(kit+" cast cost + cooldown",g.ce<energy and not g.ready_for("blue") and b.stats.get(kit+"_blue",0)==1)
+		match kit:
+			"choso":
+				check("blood hit + orb",s.hp<initial and r.blood_orbs==1 and g.hp==g.max_hp)
+				for i in 4:
+					r._shot_hit({"kind":"blood","dmg":1.0},s,g.forward())
+				check("orbs capped",r.blood_orbs==3)
+			"uro":
+				var h:= {"kind":"dismantle","dmg":90.0,"knock":3.0,"stun":0.1}
+				g.yaw += PI
+				check("blind side",not r.bend_sky(s,h) and r.sky_left>0)
+				g.yaw -= PI
+				check("raw stays lethal",not r.bend_sky(s,{"kind":"dismantle","raw":true,"dmg":500.0}))
+				b._hit_player(s,h,g.forward())
+				check("reflect only once",g.hp==g.max_hp and s.hp<initial and r.sky_left==0 and r.sky_bonus>0)
+				b._hit_player(s,h,g.forward())
+				check("second attack connects",g.hp<g.max_hp)
+			"ryu": check("granite hit",r.output==35 and s.hp<initial)
+			"kurourushi": check("infested",s.hp<initial and r.infest.has(s) and b.vm.weapon!=null)
+		m._v12_face(3.0)
+		initial = s.hp
+		m._v15_tap("red",34)
+		if kit=="choso":
+			check("flowing red scale",r.scale_left>4 and r.out_mult("melee")>=1.25)
+		else:
+			check(kit+" red hit",s.hp<initial)
+		if kit=="ryu":
+			check("charged output",r.output==65)
+			for i in 4:
+				r._shot_hit({"kind":"granite","dmg":1.0},s,g.forward())
+			check("output capped",r.output==100)
+		if kit=="uro":
+			check("sky counter spent",r.sky_bonus==0)
+			m._v12_run({"jump_held":true},8)
+			check("flight",g.position.y>0.2)
+		if kit=="kurourushi":
+			initial = s.hp
+			check("eggs laid",r.eggs.has(s))
+			m._v12_run({},36)
+			check("hatch",s.hp<initial and r.eggs.is_empty())
+		m._v12_face(4.0)
+		g.vel = Vector3.ZERO
+		s.vel = Vector3.ZERO
+		initial = s.hp
+		m._v15_tap("purple",59)
+		check(kit+" finisher",g.tech<100 and initial>s.hp and r.output==0 and r.blood_orbs==0 and r.infest.is_empty() and b.stats.get(kit+"_purple",0)==1)
+		if kit=="kurourushi":
+			g.apply_damage(9999,Vector3.ZERO,0)
+			check("offspring",g.alive and is_equal_approx(g.hp,g.max_hp*0.22) and not r.offspring)
+			g.apply_damage(9999,Vector3.ZERO,0)
+			check("second KO",not g.alive)
+		if kit=="choso":
+			b.rec.stop()
+			m.start_replay()
+			await m.get_tree().process_frame
+			m.replay.seek(m.replay.t_end*0.6)
+			check("replay seek",a.map_id=="sendai" and a.sendai.slots.size()==4)
+			m.replay.close()
+			await m.get_tree().process_frame
+	a.set_mode("normal")
+	a.reset_destruction()
+	var landing:= a.push_out(Vector3(15,4.9,-36),0.4,-5)
+	check("skywalk landing",a.landed and is_equal_approx(landing.y,5.2))
+	check("rising through deck",is_equal_approx(a.push_out(Vector3(15,4.9,-36),0.4,8).y,4.9))
+	check("walk under",a.push_out(Vector3(15,0,-36),0.4).y==0)
+	check("stairs",is_equal_approx(a.push_out(Vector3(-15,2.4,-25.8),0.4,-1).y,2.6))
+	var slot:= a.building_at(Vector3(12,2,-52),0.4)
+	check("station facade collision",slot>=0)
+	check("four rows and plaza",a.sendai.trees.multimesh.instance_count==100)
+	if slot>=0:
+		a.collapse(slot,Vector3.RIGHT)
+		a.tick_destruction(0.2)
+		check("one wing down",a.sendai.floor_at(Vector3(15,0,-36))<0 and a.sendai.floor_at(Vector3(-15,0,-36))>0)
+	a.update_stream(Vector3(900,0,900),999)
+	check("unload landmarks",a.sendai.slots.is_empty())
+	a.update_stream(Vector3.ZERO,999)
+	check("reload ruins",a.sendai.decks.size()==1)
+	a.reset_destruction()
+	check("restore landmarks",a.sendai.decks.size()==2)
+	a.set_mode("void")
+	check("void hides scenery",not a.sendai.visible and a.push_out(Vector3(15,5,-36),0.4,-1).y==5)
+	a.set_mode("normal")
+	a.apply_quality(0)
+	check("mobile LOD",a.sendai.visible and a.sendai.trees.multimesh.mesh==a.sendai.sparse)
+	a.select_map("shinjuku")
+	a.reset_destruction()
+	check("back to Shinjuku",a.sendai==null and a.map_id=="shinjuku" and a.loaded_count==25)
+	m.hud.unbind()
+	m.battle.queue_free()
+	m.battle = null
+	await m.get_tree().process_frame
+	Sfx.shutdown()
+	await m.get_tree().create_timer(0.2).timeout
+	print("SENDAI DONE ",[passed,failed])
+	m.get_tree().quit(0 if failed==0 else 1)

@@ -13,7 +13,7 @@ var panels:= {}
 var _theme: Theme
 var _show_rigs: Array[Rig] = []
 var _title_t:= 0.0
-const BAKE_EXPECTED:= 762
+const BAKE_EXPECTED:= 906
 var _args:= {}
 var _last_result:= {}
 var _app_active:= true
@@ -35,7 +35,9 @@ func _ready() -> void:
 	_build_menus()
 	apply_quality()
 	print("TIMING startup_build_ms=%.1f" % ((Time.get_ticks_usec() - t0) / 1000.0))
-	if _args.has("motion202"):
+	if _args.has("sendaitest"):
+		_run_sendai_tests.call_deferred()
+	elif _args.has("motion202"):
 		_test_motion202.call_deferred()
 	elif _args.has("codextest"):
 		_codex_suite.call_deferred()
@@ -313,7 +315,7 @@ func _build_title() -> void:
 	v.add_child(_button("设置", func (): _open_settings("title")))
 	v.add_child(_button("操作说明", func (): _show_panel("help")))
 	var note:= Label.new()
-	note.text = "v16.0  ·  十六名角色可选  ·  帝释天印  ·  牵引·苍  ·  束缚  ·  DeepSeek  ·  非官方同人作品"
+	note.text = "v20.3   /   新宿 × 仙台    ·    %d 名角色可选    ·    非官方同人作品" % Kits.ORDER.size()
 	note.add_theme_font_size_override("font_size", 18)
 	note.add_theme_color_override("font_color", Color(0.85, 0.85, 0.9))
 	note.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
@@ -321,30 +323,31 @@ func _build_title() -> void:
 	v.add_child(note)
 	panels["title"] = root
 func _build_select() -> void:
-	var p:= _panel("选择角色 · 新宿决战", [])
+	var p:= _panel("选择角色", [])
+	p.get_node("VBoxContainer/Title").add_theme_font_size_override("font_size",34)
 	panels["select"] = p
 	var body: VBoxContainer = p.get_node("VBoxContainer/Body")
 	var row:= HBoxContainer.new()
 	row.add_theme_constant_override("separation", 28)
 	body.add_child(row)
 	var list:= GridContainer.new()
-	list.columns = 2
+	list.columns = 3
 	list.add_theme_constant_override("h_separation", 8)
 	list.add_theme_constant_override("v_separation", 6)
 	row.add_child(list)
 	for k: String in Kits.ORDER:
 		var b:= _button(str(Kits.DEF[k]["name"]), func (): _select_kit(k))
-		b.custom_minimum_size = Vector2(218, 48)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.add_theme_font_size_override("font_size", 20)
+		b.custom_minimum_size = Vector2(186, 56)
+		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.add_theme_font_size_override("font_size", 17 if b.text.length()>7 else 20)
 		list.add_child(b)
 		_sel_btns[k] = b
 	var right:= VBoxContainer.new()
-	right.add_theme_constant_override("separation", 10)
+	right.add_theme_constant_override("separation", 7)
 	right.custom_minimum_size = Vector2(500, 0)
 	row.add_child(right)
 	_sel_name = Label.new()
-	_sel_name.add_theme_font_size_override("font_size", 34)
+	_sel_name.add_theme_font_size_override("font_size", 26)
 	_sel_name.add_theme_color_override("font_outline_color", Color(0.3, 0.1, 0.5))
 	_sel_name.add_theme_constant_override("outline_size", 8)
 	right.add_child(_sel_name)
@@ -353,10 +356,25 @@ func _build_select() -> void:
 	_sel_stats.draw.connect(_draw_sel_stats)
 	right.add_child(_sel_stats)
 	_sel_info = Label.new()
-	_sel_info.add_theme_font_size_override("font_size", 22)
+	_sel_info.add_theme_font_size_override("font_size", 19)
 	_sel_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_sel_info.custom_minimum_size = Vector2(500, 210)
+	_sel_info.custom_minimum_size = Vector2(510, 180)
 	right.add_child(_sel_info)
+	var maps:= HBoxContainer.new()
+	maps.add_theme_constant_override("separation",12)
+	right.add_child(maps)
+	var map_group:= ButtonGroup.new()
+	for key: String in ["shinjuku","sendai"]:
+		var pick:= _button("新宿  ·  决战区" if key=="shinjuku" else "仙台  ·  车站西口",func ():
+			Settings.map_id = key
+			Settings.save())
+		pick.name = key
+		pick.custom_minimum_size = Vector2(245,50)
+		pick.add_theme_font_size_override("font_size",21)
+		pick.toggle_mode = true
+		pick.button_group = map_group
+		pick.button_pressed = Settings.map_id==key
+		maps.add_child(pick)
 	var btns:= HBoxContainer.new()
 	btns.add_theme_constant_override("separation", 16)
 	right.add_child(btns)
@@ -390,8 +408,8 @@ func _select_kit(k: String) -> void:
 	extra.append("体力 %d · 移动 %.1f m/s · 承受伤害 ×%.2f" % [int(d["hp"]), float(d["speed"]), float(d["dmg_in"])])
 	if float(d["bf"]) > 0.0:
 		extra.append("黑闪判定 ×%.1f · 最多连续 %d 次" % [float(d["bf"]), int(d["bf_chain"])])
-	else:
-		extra.append("没有咒力：不会黑闪")
+	elif not d.ce:
+		extra.append("天与咒缚 · 零咒力")
 	_sel_info.text = "\n".join(Kits.DESC[_sel_kit]) + "\n" + "　".join(extra)
 	_sel_stats.queue_redraw()
 	if _sel_kit != Settings.kit:
@@ -464,6 +482,7 @@ func _show_panel(name: String) -> void:
 		p.reset_size()
 		p.position = (menu_root.size - p.size) * 0.5
 const HELP_PAGES:= [
+	["仙台 · v20.3", "选角时可切换新宿与仙台。仙台站西口有两侧楼梯，可登上步行平台。向车站反方向走可到达定禅寺通的中央绿道。\n胀相 · 穿血命中后凝聚血珠。赤鳞跃动强化近身战，超新星消耗血珠。\n乌鹭亨子 · 扭空偏转正面攻击，反弹飞来的斩击，趁势打出宇守罗弹。\n石流龙 · 近战和花岗岩爆射命中积累输出，极射贯穿建筑。\n黑沐死 · 虫群持续啃噬，烂生刀延迟孵化。每场可再生一次。"],
 	["新宿决战 · v16", "五条悟与乙骨悟　长按苍蓄力，松手进入维持。向上拖动升高，向左拖动左移。轻点取消，再次原地长按则发动牵引，绕自身一圈后消散。向维持中的苍发射赫可融合成无限制的虚式「茈」。\n点「结印」切换帝释天印。领域槽与咒力足够时直接点领域就能瞬发。结印时移速和拳力下降，对拳处于劣势。宿傩会瞄准结印与咏唱的空隙。\n双方近战命中时差小于 0.1 秒会互相格挡。拳击消耗咒力，咒力不足时威力下降。黑闪让反转术式在 12 秒内增强，冷却缩短。\n无量空处命中宿傩时，使其僵直 1 秒并受到 9 秒脑伤。伏魔御厨子按咒力维持，玩家再次点领域可以收起。"],
 	["束缚 · 语音与对手", "开启语音后，依次念出三段。\n第一段「束缚」。第二段选一个代价「献出体力」「献出咒力」「舍弃领域」「舍弃反转」。第三段选一个收益「强化输出」「提升速度」「恢复咒力」。\n举例「束缚，献出体力，强化输出」。付出 12% 最大体力，换取 15 秒输出提升 24%。宿傩在 12 米内能听到立誓。双方的束缚各自生效。\n选角页点「模型设置」可切换离线、DeepSeek 或本机 Codex CLI。启用后可选择账户模型与思考强度，由宿傩根据文字战报做判断。默认低强度，模型默认对束缚持保守态度。"],
 
@@ -477,7 +496,7 @@ const HELP_PAGES:= [
 	["发言、束缚与调伏仪式", "战斗顶部点发言或按 T，编辑时游戏暂停。直接说话，宿傩会听见。方括号里写 [束缚：献出20%体力，换宿傩术式熔断4秒]。每次一条，模型裁决，普通对话可写在括号外。生命代价须确认，生效后角色到期阵亡。\n宿傩会根据愤怒、欣赏和玩心改变策略，也能指挥自己的式神。\n选魔虚罗时自动进入调伏仪式。每次适应再生8.5%，同类攻击四次适应后免疫。追击逃跑中的宿傩能提升速度。此模式关闭输入框、语音和玩家束缚。"],
 	["宿傩 · 三种形态", "对手是电脑控制的宿傩（调伏仪式中由玩家操控魔虚罗）；选宿傩时就是「宿傩对宿傩」。\n共同：「解」远程斩击（切开沿途建筑）·「捌」近身斩，伤害随对手的最大体力增加 ·「反转」回 22% · 黑闪判定 ×1.2。\n领域「伏魔御厨子」：开放式（没有结界），以你为中心半径 45 / 50 / 55 米内每 0.22 秒必中斩击，消耗咒力维持。\n　两个伏魔御厨子相撞时比手指：十五根（虎杖之躯）输给对手，二十根（伏黑惠之躯）同归于尽，原身必胜；输的一方术式熔断。\n宿傩（虎杖之躯 · 涩谷）体力 1600 · 承伤 ×0.85\n　「开」（开局就能放，之后要攒紫槽）：火焰之矢，半径 32 米，爆炸基础伤害 740，留下 3 秒火海。\n宿傩（伏黑惠之躯 · 新宿）体力 1700 · 承伤 ×0.85 · 原作中这副身体没有用过「开」\n　「世界斩」（开局就能放，之后要攒紫槽）：咏唱 1 秒后沿准星斩断 95 米，宿傩 15% 体力、魔虚罗 30%。\n　「魔虚罗」：召唤已调伏的魔虚罗为你作战 20 秒（冷却 45 秒，场上只能有一只）。\n宿傩（原身 · 平安）体力 2100 · 承伤 ×0.75 · 视角更高\n　四只手：「解」一次两道，「捌」连斩两下；「开」爆炸半径 38 米，基础伤害 980。\n　腹部的嘴负责咏唱：「世界斩」只要 0.3 秒（宿傩 12% 体力）、冷却 25 秒，术式熔断中也能用。"],
 	["伏黑惠 · 天使 · 伏黑甚尔（v13）", "伏黑惠（体力 1250 · 没有反转）十种影法术，场上最多两只式神：\n　「玉犬」先白后黑，每只跟着你咬宿傩 15 秒（冷却 15 秒）·「鵺」从天而降一次电击（冷却 6 秒）\n　「满象」大水砸在准星处：伤害 150，宿傩被压住 0.8 秒（冷却 12 秒）\n　「魔虚罗」（开局就能召唤，之后要攒紫槽）：未调伏——20 秒后调伏仪式转向你，一击打掉你一半体力（原作设定）。\n　领域「嵌合暗翳庭」7 秒：影子每 0.8 秒伤害宿傩并让他减速 40%，式神出手快一倍，「影」冲刺距离 ×1.8。\n天使·来栖华（体力 1000 · 按住「飞翔」上升）术式消灭：\n　每一掌都会打断宿傩正在放的术式，对魔虚罗伤害 ×2。「光枪」：远程，沿途抹掉宿傩的斩击。\n　「消除」：1.5 秒内身边 9 米的斩击和火焰消失，9 米内宿傩的术式被打断，伏魔御厨子伤不到你。\n　「天梯」（开局就能放，之后要攒紫槽）：雅各布的天梯落在宿傩身上，伤害 460（魔虚罗 ×3），打破他的领域，封住他的术式 4 秒。\n伏黑甚尔（体力 1650 · 移动 18 · 承伤 ×0.65）天与咒缚，零咒力：没有黑闪、领域、反转；伏魔御厨子只受 30%。\n　游云（三节棍）近战。「天逆鉾」：突刺打断宿傩的术式，连伏魔御厨子一起解除，4 秒内他的反转无效。\n　「万里锁」：24 米内把目标拽到面前，打断「解」「开」。「游云」（开局就能用，之后要攒紫槽）：8 秒狂攻，出手快 35%、伤害 ×1.6。\n　原作中甚尔没有参加新宿决战，这是假设的对决。"],
-	["视角与攻击", "第一人称：你就是五条悟。左侧按住拖动 = 移动；右侧空白处拖动 = 自由转动视角（不会自动锁定）。\n屏幕中央是准星，对准敌人时变红；敌人在视野外时，屏幕边缘的红色箭头指向宿傩、金色箭头指向魔虚罗。\n「攻击」：四段连击，最后一击震退。按住「攻击」滑动手指也能转视角。\n黑闪（v12 加强）：一拳打中的瞬间（攻击键亮红圈）再按攻击，提前乱按不会触发。伤害 = 2.5 倍拳力 + 固定 180 的空间扭曲冲击；\n　打在宿傩手上也不再减半；之后进入「黑闪状态」10 秒：判定宽 60%、所有伤害 ×1.2；连续黑闪每次再 +25%（最多 4 连，虎杖 6 连），\n　宿傩挨黑闪一定硬直，直到连击用完才会反击挣脱。\n被打中会掉血并被击退，但不会硬直，被击退时也能照常移动。\nv10：被宿傩近身（6 米内）打中会打断正在结的印——蓄「茈」、长按苍/赫的最大输出、领域展开的手印；反转、破坏大脑、出拳、点按苍/赫不用结印，不会被打断。\n新宿没有边界：往任何方向走，街道会一直生成下去；楼房是实心的，打坏的楼在这一局里一直是废墟。\n出拳途中按任何术式，术式立刻发动。反转术式和破坏大脑在体内进行、不用手，出拳、施术、蓄茈、结印时都能同时用。\n搬起障碍物：准星对着身边 4 米内的汽车或大块碎石，长按「攻击」= 举起来；松开「攻击」朝准星砸出去，威力等于普攻 20 次。\n搬起整栋大楼：准星对着 7 米内的楼墙长按「攻击」，整栋楼会从地里拔出来、横举在头顶；松开「攻击」朝准星砸过去（落在准星对着的敌人或地面上），沿途撞到的楼一起倒塌，落地有冲击波，威力同样是普攻 20 次。宿傩也会搬东西、甚至整栋楼砸你（无下限挡得住，熔断时会被砸中）。"],
+	["视角与攻击", "第一人称：操纵选中的角色。左侧按住拖动 = 移动；右侧空白处拖动 = 自由转动视角（不会自动锁定）。\n屏幕中央是准星，对准敌人时变红；敌人在视野外时，屏幕边缘的红色箭头指向宿傩、金色箭头指向魔虚罗。\n「攻击」：四段连击，最后一击震退。按住「攻击」滑动手指也能转视角。\n黑闪（v12 加强）：一拳打中的瞬间（攻击键亮红圈）再按攻击，提前乱按不会触发。伤害 = 2.5 倍拳力 + 固定 180 的空间扭曲冲击；\n　打在宿傩手上也不再减半；之后进入「黑闪状态」10 秒：判定宽 60%、所有伤害 ×1.2；连续黑闪每次再 +25%（最多 4 连，虎杖 6 连），\n　宿傩挨黑闪一定硬直，直到连击用完才会反击挣脱。\n被打中会掉血并被击退，但不会硬直，被击退时也能照常移动。\nv10：被宿傩近身（6 米内）打中会打断正在结的印——蓄「茈」、长按苍/赫的最大输出、领域展开的手印；反转、破坏大脑、出拳、点按苍/赫不用结印，不会被打断。\n新宿没有边界：往任何方向走，街道会一直生成下去；楼房是实心的，打坏的楼在这一局里一直是废墟。\n出拳途中按任何术式，术式立刻发动。反转术式和破坏大脑在体内进行、不用手，出拳、施术、蓄茈、结印时都能同时用。\n搬起障碍物：准星对着身边 4 米内的汽车或大块碎石，长按「攻击」= 举起来；松开「攻击」朝准星砸出去，威力等于普攻 20 次。\n搬起整栋大楼：准星对着 7 米内的楼墙长按「攻击」，整栋楼会从地里拔出来、横举在头顶；松开「攻击」朝准星砸过去（落在准星对着的敌人或地面上），沿途撞到的楼一起倒塌，落地有冲击波，威力同样是普攻 20 次。宿傩也会搬东西、甚至整栋楼砸你（无下限挡得住，熔断时会被砸中）。"],
 	["战斗回放", "每一局都会自动录下来。打完后在结算画面点「战斗回放」，从开场的楼顶茈一直看到最后一击。\n底部：-5秒 / 暂停·播放 / +5秒 / 速度（0.25× · 0.5× · 1× · 2×）/ 进度条（拖到任意时刻，城市会恢复成那一刻的样子）。\n三种镜头：\n　「自由」：左下角摇杆飞行（方向跟着视线，看着天上就往上飞），右侧拖动转视角，「升」「降」垂直移动。\n　「跟随」：自动从侧面拍下两人的打斗，距离随两人远近变化；拖动屏幕绕着他们转。\n　「第一视角」：你当时看到的画面和双手；再点一次换成宿傩（或魔虚罗）的眼睛。\n「隐藏界面」只留画面，点屏幕任意处恢复。「退出回放」或返回键回到结算画面。\n键盘：空格 播放/暂停　1 自由　2 跟随　3 第一视角　[ ] 后退/前进 5 秒　自由镜头 WASD 移动 Q/E 升降 方向键 转视角　Esc 退出"],
 	["跳跃 · 瞬移", "「跳跃」：只能按住——按住就一直上升（最高 22 米），松开立刻停止上升、按重力落下，没有悬停。\n不耗咒力，术式熔断时也能用。空中摇杆照常移动。\n地面上的近身攻击够不着空中的你，但宿傩会跳起来突进、魔虚罗会跃起挥剑；「解」和世界斩不受高度影响。\n「瞬移」：一次 9 米，冷却 0.225 秒；不会打断正在做的动作（反转、蓄茈、结印照常继续）。"],
 	["无下限与术式熔断", "「无下限」自动运转，不用按：远距离的「解」、「开」的火焰、魔虚罗适应前的剑都碰不到你。\n挡不住的：宿傩用「领域展延」近身的体术、伏魔御厨子的必中斩击、世界斩（即死）、适应后的魔虚罗。\n「捌」：只有你在术式熔断中、或在伏魔御厨子范围内且没开简易领域时才能命中，每次扣 25% 血。\n　→ 看到宿傩冲过来就「瞬移」拉开距离。世界斩：看到地上的红线立刻离开，碰到就死。\n术式熔断：自己的领域结束后（或领域对决落败）15 秒内无下限停转，苍·赫·茈·瞬移·领域都用不了，\n　这期间远距离的「解」也会命中你。"],
@@ -606,6 +625,9 @@ func show_title() -> void:
 	hud.set_battle_visible(false)
 	for r in _show_rigs:
 		r.visible = true
+	if arena.map_id!=Settings.map_id:
+		arena.select_map(Settings.map_id)
+		arena.reset_destruction()
 	arena.set_mode("normal")
 	Sfx.bgm_play()
 func start_battle(seed_value:= -1, autoplay:= false, kit:= "") -> void:
@@ -676,6 +698,15 @@ func _on_finished(win: bool, stats: Dictionary) -> void:
 	_review_screen(p,body,battle,summary)
 	_show_panel("result")
 func _kit_result_line(kit: String, st: Dictionary) -> String:
+	if kit in Kits.SENDAI:
+		var counts:= PackedStringArray()
+		for slot: String in ["blue","red","purple"]:
+			counts.append("%s %d"%[Kits.BTN[kit][slot][0],st.get(kit+"_"+slot,0)])
+		if kit=="uro":
+			counts.append("偏转成功 %d"%st.get("bends",0))
+		if kit=="kurourushi":
+			counts.append("再生 %d"%st.get("rebirth",0))
+		return " · ".join(counts)
 	match kit:
 		"yutajo":
 			return "咒言录音 %d · 茈 %d · 无量空处 %d" % [int(st.get("speech", 0)), st["purple"], st["void"]]
@@ -819,6 +850,8 @@ func _autotest(n: int) -> void:
 	get_tree().quit(0 if ok else 1)
 func _kit_fights(spec: String) -> void:
 	var parts:= spec.split(":")
+	if _args.has("map"):
+		Settings.map_id = "sendai" if _args.map=="sendai" else "shinjuku"
 	var kits: Array = Kits.ORDER if parts[0] == "all" else Array(parts[0].split(","))
 	var n:= int(parts[1]) if parts.size() > 1 else 2
 	var ok:= true
@@ -1510,7 +1543,7 @@ func _roster_shots(dir: String) -> void:
 	battle.gojo.rig.visible = false
 	battle.sukuna.visible = false
 	var cast: Array[Rig] = []
-	var x:= -10.2
+	var x:= -0.85*(Kits.ORDER.size()-1)
 	for k: String in Kits.ORDER:
 		var r:= Rig.build_player(k, Settings.effective_quality() == 0)
 		battle.add_child(r)
@@ -1534,7 +1567,7 @@ func _roster_shots(dir: String) -> void:
 			r.animate(1.0 / 60.0)
 	var c0:= battle.gojo.position
 	cam.fov = 58.0
-	cam.global_position = c0 + Vector3(0.0, 2.4, 19.0)
+	cam.global_position = c0 + Vector3(0.0, 2.4, 21.0)
 	cam.look_at(c0 + Vector3(0.0, 1.5, -1.0), Vector3.UP)
 	await snap.call("01_cast_front")
 	cam.global_position = c0 + Vector3(9.0, 2.6, 9.0)
@@ -6313,7 +6346,7 @@ func _v15_suite() -> void:
 	var check:= func (title: String, ok: bool):
 		results[0 if ok else 1] += 1
 		print("V15 ","PASS " if ok else "FAIL ",title)
-	check.call("17 playable fighters",Kits.ORDER.size()==17)
+	check.call("21 playable fighters",Kits.ORDER.size()==21)
 	for name_k in ["shoko","inumaki"]:
 		await _v12_fresh(name_k)
 		_v12_face(6.0)
@@ -7104,7 +7137,7 @@ func _v17_suite() -> void:
 	_select_kit("mahoraga")
 	await get_tree().process_frame
 	await get_tree().process_frame
-	ck.call("17 kits and select bounds "+str(panels.select.size),Kits.ORDER.size()==17 and panels.select.size.y<=menu_root.size.y and _sel_kit=="mahoraga")
+	ck.call("21 kits and select bounds "+str(panels.select.size),Kits.ORDER.size()==21 and panels.select.size.y<=menu_root.size.y and _sel_kit=="mahoraga")
 	await _v12_fresh("mahoraga")
 	_say_frame()
 	_say_open()
@@ -7785,7 +7818,7 @@ func _load_slot(i:int)->void:
 func _review_screen(p:Control,body:Control,b:Battle,summary:String)->void:
 	var box:=p.get_node("VBoxContainer") as VBoxContainer
 	var title:=box.get_node("Title") as Label
-	title.text=("胜利" if b._won else "败北")+"    /    新宿战报"
+	title.text=("胜利" if b._won else "败北")+("    /    仙台战报" if b.arena.map_id=="sendai" else "    /    新宿战报")
 	title.add_theme_font_size_override("font_size",32)
 	if not box.has_node("Navigation"):
 		var nav:=HBoxContainer.new()
@@ -8221,7 +8254,7 @@ func _test_motion202() -> void:
 		ck.call(kit+" joints",ok)
 		r.free()
 	print("LIVE TRIS ",all_tris)
-	ck.call("17 high-detail rigs (>=425k tris)",all_tris>=425000)
+	ck.call("21 high-detail rigs (>=425k tris)",all_tris>=425000)
 	# Check the actual player state machine, canonical poses, and first-person rig at 60 Hz.
 	for spec in [
 		["gojo","blue_max",0.22,"pull_blue"],
@@ -8415,3 +8448,8 @@ func _test_motion202() -> void:
 	await get_tree().create_timer(0.4).timeout
 	print("MOTION DONE ",score)
 	get_tree().quit(0 if score[1]==0 else 1)
+
+
+func _run_sendai_tests() -> void:
+	var suite = load("res://scripts/sendai_test.gd").new()
+	await suite.run(self)

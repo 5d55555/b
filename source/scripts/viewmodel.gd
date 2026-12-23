@@ -46,6 +46,10 @@ var sword: MeshInstance3D
 var sword_on:= false
 var style:= "fist"
 const ARMS:= {
+	"choso":[Color("eeeae3"),Color("cfcbd0"),Color("eddaca"),0.98],
+	"uro":[Color("a4edff"),Color("302430"),Color("ffe3d7"),0.91],
+	"ryu":[Color("24242c"),Color("fffdf8"),Color("ecc2a1"),1.13],
+	"kurourushi":[Color("1c181b"),Color("43242a"),Color("342023"),1.01],
 	"mahoraga":[Color("b7cfc3"),Color("73694e"),Color("d5e3dc"),1.16],
 	"shoko":[Color("e4ebf3"),Color("bccad6"),Color("e5f1f5"),0.89],
 	"inumaki":[Color("23233d"),Color("587688"),Color("f2d4c2"),0.94],
@@ -127,7 +131,7 @@ func build(per_vertex: bool, kit_name:= "gojo") -> void:
 				lower_l = lm
 			else:
 				lower_r = lm
-	if kit in ["yuta", "maki", "kashimo", "higuruma", "toji"]:
+	if kit in ["yuta", "maki", "kashimo", "higuruma", "toji", "kurourushi"]:
 		var wk:= "vm_w_" + kit
 		var wm:= MeshKit.baked(wk)
 		weapon = MeshInstance3D.new()
@@ -174,6 +178,8 @@ func _weapon_mesh() -> ArrayMesh:
 	var right_b:= d.cross(Vector3.UP).normalized()
 	var up_b:= right_b.cross(d).normalized()
 	match kit:
+		"kurourushi":
+			Rig.fester_blade(k,Vector3.ZERO,d)
 		"yuta", "maki":
 			var blade:= Color("ecf0f8")
 			var grip_c:= Color("1c1c26") if kit == "yuta" else Color("4a2e2e")
@@ -276,7 +282,7 @@ func _arm_mesh(side: float, shape: String) -> ArrayMesh:
 	var k:= MeshKit.new()
 	k.smooth_angle = 62.0
 	var to_fwd:= Basis(Vector3.RIGHT, - PI * 0.5)
-	var bare:= kit in ["mahoraga","yutajo", "todo", "sukuna_true", "sukuna_yuji", "toji"]
+	var bare:= kit in ["uro","mahoraga","yutajo", "todo", "sukuna_true", "sukuna_yuji", "toji"]
 	if bare:
 		k.cyl(Transform3D(to_fwd,Vector3.ZERO),0.059*aw,0.061*aw,0.098,18,skin)
 		k.cyl(Transform3D(to_fwd,Vector3(0,0,-0.098)),0.061*aw,0.034*aw,0.26,18,skin,false,skin2)
@@ -300,6 +306,12 @@ func _arm_mesh(side: float, shape: String) -> ArrayMesh:
 			Rig._seg(k,ridge,tip,0.047,0.001,4,Color("dae4cc"),true,Color("fffce9"),0.37)
 			Rig._seg(k,ridge+Vector3.UP*0.017,tip,0.009,0.0005,5,Color("a1bfae"))
 			Rig._seg(k,ridge+Vector3.LEFT*0.065,ridge+Vector3.RIGHT*0.065,0.012,0.012,8,Color("ba9348"))
+	if kit=="uro":
+		k.cyl(Transform3D(to_fwd,Vector3(0,0,-0.312)),0.042,0.042,0.026,14,cuff)
+	elif kit=="ryu":
+		Rig.fur_ring(k,Vector3(0,0,-0.31),to_fwd,0.054,0.052,12)
+	elif kit=="choso":
+		k.cyl(Transform3D(to_fwd,Vector3(0,0,-0.02)),0.067,0.082,0.25,16,navy)
 	if not bare:
 		k.cyl(Transform3D(to_fwd, Vector3(0, 0, -0.31)), 0.051 * aw, 0.05 * aw, 0.04, 18, cuff)
 		k.cyl(Transform3D(to_fwd,Vector3(0,0,-0.344)),0.0508*aw,0.0508*aw,0.0035,18,cuff.lightened(0.18),false)
@@ -438,6 +450,10 @@ func update(dt: float, g: Gojo) -> void:
 	var act:= "domain" if g.seal and g.action in ["","blink"] else g.action
 	if act=="vow_chant":
 		act = "speech"
+	if act.begins_with("sendai_"):
+		var cast: Array = Kits.CASTS[kit][act.trim_prefix("sendai_")]
+		act = cast[2]
+		t *= 0.32/float(cast[0])
 	if act.begins_with("wheel_"):
 		act = g.action
 	if act.begins_with("assist_"):
@@ -939,6 +955,8 @@ func _swing(i: int, e: float) -> Array:
 			return [Vector3(0.3 - 0.55 * e, -0.1, -0.42), Vector3(0.3, 1.0 - 1.9 * e, -1.5)]
 	return [Vector3(0.08, 0.22 - 0.42 * e, -0.3 - 0.2 * e), Vector3(2.0 - 1.9 * e, 0.0, -0.2)]
 func _kit_glow(act: String, g: Gojo) -> Array:
+	if kit in Kits.SENDAI:
+		return [Kits.BTN[kit].blue[1],Kits.BTN[kit].red[1]]
 	if act=="sfuga":
 		return [Color("ffab32"),Color("ff511f")]
 	match kit:

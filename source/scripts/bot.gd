@@ -214,6 +214,34 @@ func _kit_moves(g: Gojo, s: Sukuna, tgt: Fighter, d: float, inp: Dictionary) -> 
 	if g.kit in ["sukuna_yuji","sukuna_megumi"] and g.hp < 0.27*g.max_hp:
 		return press.call("reform")
 	match g.kit:
+		"choso":
+			if d<12 and g.ready_for("purple") and (b.roster.blood_orbs>=2 or d<4):
+				return press.call("purple")
+			if d<9 and g.ready_for("red"):
+				return press.call("red")
+			if d<48 and g.ready_for("blue"):
+				return press.call("blue")
+		"uro":
+			if g.ready_for("blue") and (not b.projectiles.is_empty() or (d<6 and s.action!="")):
+				return press.call("blue")
+			if g.ready_for("purple") and d<10 and (b.roster.sky_bonus>0 or d<5):
+				return press.call("purple")
+			if d<7 and g.ready_for("red"):
+				return press.call("red")
+		"ryu":
+			if g.ready_for("purple") and (b.roster.output>=65 or g.hp<600) and d<48:
+				return press.call("purple")
+			if d<5 and g.ready_for("red"):
+				return press.call("red")
+			if d<60 and g.ready_for("blue"):
+				return press.call("blue")
+		"kurourushi":
+			if d<15 and g.ready_for("purple") and (b.roster.infest.has(tgt) or d<4):
+				return press.call("purple")
+			if d<5 and g.ready_for("red"):
+				return press.call("red")
+			if d<35 and g.ready_for("blue"):
+				return press.call("blue")
 		"mahoraga":
 			if d<11 and g.ready_for("purple"):
 				return press.call("purple")

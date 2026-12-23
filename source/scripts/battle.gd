@@ -134,6 +134,7 @@ func setup(m: Node, seed_value: int, autoplay:= false, kit:= "") -> void:
 		bot = Bot.new()
 		bot.setup(self, seed_value + 7)
 	fx.clear()
+	arena.select_map(Settings.map_id)
 	arena.set_mode("normal")
 	arena.fx_ref = fx
 	arena.reset_destruction()
@@ -149,6 +150,7 @@ func setup(m: Node, seed_value: int, autoplay:= false, kit:= "") -> void:
 			referee=_channel("judge")
 	hud.bind_battle(self)
 	rec = Recorder.new()
+	rec.map_id = arena.map_id
 	rec.start()
 	_rec_attach(rec)
 	Voice.clear_progress()
@@ -954,6 +956,8 @@ func _hit_player(src: Fighter, h: Dictionary, push_dir: Vector3) -> void:
 	var hh:= h.duplicate()
 	hh["dmg"] = float(h["dmg"]) * (sukuna.power_ratio if src==sukuna else 1.0) * (1.0 if h.get("raw", false) else float(P["dmg"]) * DMG_IN)
 	var res:= gojo.defend(hh)
+	if res.result=="hit" and gojo.kit=="uro" and roster.bend_sky(src,hh):
+		res = {"result":"blocked","dmg":0.0}
 	if res["result"] == "hit":
 		res["dmg"] = roster.incoming(float(res["dmg"]), h, src)
 	var result: String = res["result"]
@@ -2504,7 +2508,7 @@ func _begin_intro() -> void:
 	state = "intro"
 	cut = {"kind": "intro", "t": 0.0, "dur": 99.0, "fired": false, "hit_t": -1.0, "blink_t": -1.0}
 	hud.letterbox(true)
-	hud.title_card("2018.12.24  新宿", "五条悟  VS  两面宿傩")
+	hud.title_card("仙台  ·  车站西口" if arena.map_id=="sendai" else "2018.12.24  新宿", "五条悟  VS  两面宿傩")
 	var roof:= _pick_intro_roof()
 	cut["roof"] = roof
 	if not roof.is_empty():
@@ -2553,7 +2557,7 @@ func _begin_intro_kit() -> void:
 	state = "intro"
 	cut = {"kind": "intro_kit", "t": 0.0}
 	hud.letterbox(true)
-	hud.title_card("2018.12.24  新宿", "%s  VS  两面宿傩" % str(gojo.K["name"]))
+	hud.title_card("仙台  ·  车站西口" if arena.map_id=="sendai" else "2018.12.24  新宿", "%s  VS  两面宿傩" % str(gojo.K["name"]))
 	var to:= sukuna.center() - gojo.eye()
 	gojo.look_yaw = atan2(to.x, to.z)
 	gojo.look_pitch = 0.0
@@ -2682,6 +2686,10 @@ func _intro_end() -> void:
 	Sfx.bgm_play()
 	cut = {}
 const KIT_TIPS:= {
+	"choso":"穿血命中凝聚血珠 · 靠近后用超新星，赤鳞强化近战",
+	"uro":"扭空偏转正面攻击 · 长按飞行，近身用宇守罗弹",
+	"ryu":"用爆射和近战积蓄输出，极射可贯穿建筑",
+	"kurourushi":"虫群附身后接土中蠕定，烂生刀命中后延迟孵化",
 	"mahoraga":"调伏仪式 · 伏黑惠假死，击败宿傩。法轮每转再生，四转完全适应。",
 	"shoko":"正能量输出 · 近身更强，按「再生」持续减伤回血",
 	"inumaki":"先用「别动」定身接「压溃」，留意喉咙负担，按「润喉」恢复",

@@ -20,6 +20,7 @@ var btn_size:= 1.0
 var btn_alpha:= 0.95
 var btn_layout:= {}
 var voice_on:= true
+var map_id:= "shinjuku"
 var kit:= "gojo"
 var auto_level:= -1
 var render_scale_override:= 0.0
@@ -77,6 +78,7 @@ func save() -> void:
 	cf.set_value("controls", "btn_layout", btn_layout)
 	cf.set_value("voice", "on", voice_on)
 	cf.set_value("game", "kit", kit)
+	cf.set_value("game","map",map_id)
 	cf.set_value("meta", "version", 2)
 	cf.set_value("assist","roles",profiles)
 	cf.set_value("assist","base",ai_base)
@@ -111,6 +113,7 @@ func _load() -> void:
 	var lay = cf.get_value("controls", "btn_layout", {})
 	btn_layout = lay if lay is Dictionary else {}
 	voice_on = bool(cf.get_value("voice", "on", voice_on))
+	map_id = "sendai" if cf.get_value("game","map","shinjuku")=="sendai" else "shinjuku"
 	var k:= str(cf.get_value("game", "kit", kit))
 	kit = k if Kits.DEF.has(k) else "gojo"
 	if int(cf.get_value("meta", "version", 1)) < 2:

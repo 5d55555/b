@@ -1,5 +1,8 @@
 class_name Arena
 extends Node3D
+const Sendai:= preload("res://scripts/sendai.gd")
+var sendai: Sendai
+var map_id:= "shinjuku"
 const CHUNK:= 64.0
 const ROAD_HALF:= 10.0
 const WORLD_SEED:= 20181224
@@ -113,8 +116,30 @@ func setup(environment: Environment, light: DirectionalLight3D, q: int) -> void:
 	apply_quality(q)
 	set_mode("normal")
 	update_stream(Vector3.ZERO, 999)
+func select_map(id: String) -> void:
+	var next:= "sendai" if id=="sendai" else "shinjuku"
+	if next==map_id:
+		return
+	# Remove bindings while the previous map still owns its slots.
+	for key: Vector2i in _chunks.keys():
+		_unload(key)
+	map_id = next
+	if next=="sendai":
+		sendai = Sendai.new()
+		add_child(sendai)
+		_city.append(sendai)
+		sendai.quality(quality)
+	else:
+		_city.erase(sendai)
+		sendai.visible = false
+		sendai.queue_free()
+		sendai = null
+	_stream_at = Vector2i(1 << 30, 0)
+
 func apply_quality(q: int, full:= true) -> void:
 	quality = q
+	if sendai:
+		sendai.quality(q)
 	_deb_scale = 0.5 if q == 0 else 1.0
 	load_r = 2 if q == 0 else 3
 	_stream_at = Vector2i(1 << 30, 0)
@@ -247,25 +272,24 @@ func _build_pools() -> void:
 		_deb_mm.set_instance_color(i, Color(0.55, 0.53, 0.5))
 	_rub_mm = _mm(rubble, MAX_PAGES * K_RUB, _rubble_mat).multimesh
 	var car:= MeshKit.baked("arena_car")
-	if car == null:
-		var ck:= MeshKit.new()
-		ck.box(Transform3D(Basis(), Vector3(0, 0.55, 0)), Vector3(1.8, 0.7, 4.2), Color.WHITE)
-		ck.box(Transform3D(Basis(), Vector3(0, 1.1, -0.2)), Vector3(1.6, 0.55, 2.2), Color(0.25, 0.3, 0.36))
-		for wx in [-0.85, 0.85]:
-			for wz in [-1.3, 1.3]:
-				ck.box(Transform3D(Basis(), Vector3(wx + (0.12 if wx < 0 else -0.12), 0.35, wz)), Vector3(0.24, 0.68, 0.68), Color(0.08, 0.08, 0.09))
-		car = MeshKit.bake("arena_car", ck.commit())
+	# Regenerate the old six-box car once per world if a v20.2 cache is present.
+	if car == null or car.get_aabb().size.z < 4.3:
+		car = MeshKit.bake("arena_car",_sedan())
 	_car_mm = _mm(car, MAX_PAGES * K_CAR, pm).multimesh
 	car_mesh = car
 	rubble_mesh = rubble
 	prop_mat = pm
 	_pile_mm = _mm(rubble, MAX_PAGES * K_B, _rubble_mat).multimesh
 	var lamp:= MeshKit.baked("arena_lamp")
-	if lamp == null:
+	if lamp == null or lamp.get_aabb().size.y < 7.1:
 		var lk:= MeshKit.new()
 		lk.cyl(Transform3D(), 0.12, 0.09, 7.0, 6, Color(0.3, 0.32, 0.35))
 		lk.box(Transform3D(Basis(), Vector3(0, 6.6, 0.9)), Vector3(0.3, 0.3, 2.0), Color(0.3, 0.32, 0.35))
 		lk.box(Transform3D(Basis(), Vector3(0, 6.3, 1.8)), Vector3(0.5, 0.25, 0.6), Color(0.9, 0.9, 0.8))
+		lk.cyl(Transform3D(),0.235,0.168,0.88,8,Color("424657"))
+		lk.cyl(MeshKit.t(Vector3.UP*6.96),0.146,0.103,0.22,8,Color("8b979e"))
+		lk.box(MeshKit.t(Vector3(0,6.05,0.63),Vector3(0.82,0,0)),Vector3(0.1,1.7,0.1),Color("6b727d"))
+		lk.box(MeshKit.t(Vector3(0,6.48,1.8)),Vector3(0.62,0.16,0.86),Color("454c57"))
 		lamp = MeshKit.bake("arena_lamp", lk.commit())
 	_lamp_mm = _mm(lamp, MAX_PAGES * K_LAMP, pm).multimesh
 	var marks:= MeshKit.baked("arena_roadmarks")
@@ -299,6 +323,33 @@ func _build_pools() -> void:
 		_b_signs[i] = []
 	for p in MAX_PAGES:
 		_free_pages.append(MAX_PAGES - 1 - p)
+func _sedan() -> ArrayMesh:
+	# One shared surface for parked vehicles and thrown cars. +Z is the bonnet.
+	var k:= MeshKit.new()
+	var rubber:= Color("24242c")
+	var glass:= Color("53677c")
+	k.box(MeshKit.t(Vector3(0,0.55,0)),Vector3(1.8,0.66,4.2),Color.WHITE)
+	k.box(MeshKit.t(Vector3(0,0.27,0)),Vector3(1.82,0.13,4.3),Color("898b93"))
+	var low:= [Vector3(-0.83,0.88,-1.57),Vector3(0.83,0.88,-1.57),Vector3(0.83,0.88,1.18),Vector3(-0.83,0.88,1.18)]
+	var high:= [Vector3(-0.7,1.42,-0.96),Vector3(0.7,1.42,-0.96),Vector3(0.7,1.42,0.46),Vector3(-0.7,1.42,0.46)]
+	for i in 4:
+		var j:= (i+1)%4
+		var normal: Vector3 = [Vector3.FORWARD,Vector3.RIGHT,Vector3.BACK,Vector3.LEFT][i]
+		k._quad_c(low[i],low[j],high[j],high[i],normal,glass,glass,glass.lightened(0.31),glass.lightened(0.31))
+	k.box(MeshKit.t(Vector3(0,1.44,-0.25)),Vector3(1.43,0.07,1.47),Color.WHITE)
+	for side: float in [-1.0,1.0]:
+		var rot:= Vector3(0,0,-side*PI/2)
+		for z: float in [-1.32,1.33]:
+			k.cyl(MeshKit.t(Vector3(side*0.76,0.35,z),rot),0.35,0.35,0.19,10,rubber)
+			k.cyl(MeshKit.t(Vector3(side*0.95,0.35,z),rot),0.203,0.188,0.026,8,Color("cbd1d9"))
+		k.box(MeshKit.t(Vector3(side*0.78,1.15,-0.24),Vector3(0,0,side*0.235)),Vector3(0.054,0.567,0.101),rubber)
+		k.box(MeshKit.t(Vector3(side*0.917,0.997,0.774)),Vector3(0.24,0.115,0.15),Color.WHITE)
+		k.box(MeshKit.t(Vector3(side*0.627,0.704,2.105)),Vector3(0.465,0.184,0.056),Color("fff5bf"))
+		k.box(MeshKit.t(Vector3(side*0.635,0.71,-2.105)),Vector3(0.433,0.188,0.055),Color("ff5752"))
+		k.box(MeshKit.t(Vector3(0,0.479,side*2.124)),Vector3(0.45,0.18,0.08),Color("d4d8da"))
+	k.box(MeshKit.t(Vector3(0,0.705,2.108)),Vector3(0.746,0.211,0.045),rubber)
+	return k.commit()
+
 func _road_marks_mesh() -> ArrayMesh:
 	var k:= MeshKit.new()
 	var white:= Color("7e7b75")
@@ -432,6 +483,8 @@ func _gen(key: Vector2i) -> Dictionary:
 			sgn = Transform3D(rb * Basis(Vector3.UP, atan2(face.x, face.z)) * Basis.from_scale(sz), Vector3(px, - sink, pz) + rb * at_local)
 			sgc = neon[r.randi() % neon.size()]
 		blds.append({"xf": xf, "col": palette[r.randi() % palette.size()], "roofs": roofs, "sign": sgn, "sign_col": sgc})
+	if sendai:
+		sendai.lots(key,blds)
 	var rub:= []
 	var invs:= []
 	for b: Dictionary in blds:
@@ -481,6 +534,14 @@ func _gen(key: Vector2i) -> Dictionary:
 			b = b * Basis(Vector3.FORWARD, PI * r.randf_range(0.4, 1.0))
 			p.y = 0.9
 		cars.append([Transform3D(b, p), car_cols[r.randi() % car_cols.size()]])
+	if sendai and key.y==-1 and key.x in [0,-1]:
+		cars.clear()
+	if sendai and key.y==1 and key.x in [-2,-1,0,1]:
+		for car: Array in cars:
+			var xf: Transform3D = car[0]
+			if absf(xf.origin.z-z0)<4:
+				xf.origin.z = z0 + 6.8
+				car[0] = xf
 	var lamps:= []
 	for i in K_LAMP:
 		var sx:= 1.0 if i == 0 else -1.0
@@ -489,7 +550,8 @@ func _gen(key: Vector2i) -> Dictionary:
 		var b:= Basis(Vector3.UP, atan2(- sx, - sz2))
 		if r.randf() < 0.2:
 			b = b * Basis(Vector3.RIGHT, r.randf_range(0.3, 0.6))
-		lamps.append(Transform3D(b, p))
+		var has_signal:= sendai != null and absf(p.x)<12 and absf(p.z)<12
+		lamps.append(HIDE if has_signal else Transform3D(b,p))
 	var crater = null
 	if lot or r.randf() < 0.3:
 		crater = Transform3D(Basis(Vector3.UP, r.randf() * TAU) * Basis.from_scale(Vector3.ONE * r.randf_range(0.7, 1.4)), Vector3(x0 + r.randf_range(4.0, 60.0), 0.0, z0 + r.randf_range(4.0, 60.0)))
@@ -516,6 +578,8 @@ func _load(key: Vector2i) -> void:
 			_bmm.set_instance_transform(slot, HIDE)
 			continue
 		var b: Dictionary = blds[j]
+		if sendai:
+			sendai.bind_slot(key,j,slot)
 		var xf: Transform3D = b["xf"]
 		_b_on[slot] = true
 		_b_key[slot] = key
@@ -584,6 +648,8 @@ func _unload(key: Vector2i) -> void:
 	var page: int = _chunks[key]
 	for j in K_B:
 		var slot:= page * K_B + j
+		if sendai:
+			sendai.detach(slot)
 		if _b_on[slot] and _b_t[slot] >= 0.0 and _b_t[slot] < 99.0:
 			_falling.erase(slot)
 		_b_on[slot] = false
@@ -651,6 +717,11 @@ func push_out(p: Vector3, r: float, vy:= 0.0) -> Vector3:
 	landed = false
 	if mode == "void":
 		return p
+	if sendai and vy<=0:
+		var deck_y:= sendai.floor_at(p)
+		if deck_y>=0 and p.y>=deck_y-1.15 and p.y<=deck_y+0.05:
+			p.y = deck_y
+			landed = true
 	for pass_i in 2:
 		var moved:= false
 		for s in _slots_near(p, r + 20.0):
@@ -819,6 +890,8 @@ func _mark_dust(s: int) -> void:
 		_dust[k] = {}
 	(_dust[k] as Dictionary)[s % K_B] = true
 func _hide_all(s: int) -> void:
+	if sendai:
+		sendai.detach(s)
 	_bmm.set_instance_transform(s, HIDE)
 	b_now[s] = HIDE
 	_pile_mm.set_instance_transform(s, HIDE)
@@ -873,6 +946,8 @@ func _place_building(i: int, k: float) -> void:
 		_pile_mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(sc0.x * 1.1, ph * 1.4, sc0.z * 1.1)), Vector3(xf.origin.x, -0.2, xf.origin.z)))
 		_pile_mm.set_instance_color(i, Color(0.52, 0.5, 0.47))
 	var delta:= nxf * xf.affine_inverse()
+	if sendai:
+		sendai.place(i,delta,_b_t[i]>=0)
 	for ri: int in _b_roofs[i]:
 		_roof_mm.set_instance_transform(ri, delta * _roof_xf0[ri])
 	for si: int in _b_signs[i]:
@@ -1129,6 +1204,8 @@ func lift_building(i: int, key:= Vector2i(1 << 30, 0)) -> Dictionary:
 			_rng.randf_range(0.7, 1.8) * clampf(sc.x / 10.0, 0.6, 1.4))
 	return inf
 func _hide_lifted(i: int) -> void:
+	if sendai:
+		sendai.detach(i)
 	var xf: Transform3D = _b_xf[i]
 	_bmm.set_instance_transform(i, HIDE)
 	b_now[i] = HIDE
@@ -1415,6 +1492,12 @@ func set_mode(m: String, shrine_pos:= Vector3.ZERO, shrine_face:= Vector3.FORWAR
 			env.ambient_light_energy = 0.55
 			sun.light_color = Color("ffd9b0")
 			sun.light_energy = 1.45
+			if sendai:
+				env.fog_light_color = Color("b2bec3")
+				env.ambient_light_color = Color("bccad9")
+				env.ambient_light_energy = 0.82
+				sun.light_color = Color("fff0ce")
+				sun.light_energy = 1.65
 			_apply_sky()
 		"void":
 			void_sphere.global_position = Vector3(_center.x, 0.0, _center.z)
