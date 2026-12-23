@@ -7,6 +7,44 @@ var v:= PackedVector3Array()
 var n:= PackedVector3Array()
 var c:= PackedColorArray()
 var smooth_angle:= 0.0
+# Opt in only for articulated characters and viewmodels. World, HUD and FX
+# keep their independent tessellation budgets.
+var sculpt:= false
+
+static func character() -> MeshKit:
+	var k:= MeshKit.new()
+	k.sculpt = true
+	k.smooth_angle = 62.0
+	return k
+
+# Monotone cubic midpoint of a profile. Limit tangents at each change in
+# slope so narrow cuffs, fingers and ankles stay inside the authored extrema.
+static func _mid(a: float,b: float,d: float,e: float) -> float:
+	var step:= d-b
+	var l:= b-a
+	var r:= e-d
+	var u:= 2*l*step/(l+step) if l*step>0.0 else 0.0
+	var v1:= 2*r*step/(r+step) if r*step>0.0 else 0.0
+	return (b+d)*0.5+(u-v1)*0.125
+
+static func _profile(sections: Array) -> Array:
+	var out:= []
+	for i in sections.size()-1:
+		var a: Array = sections[maxi(i-1,0)]
+		var b: Array = sections[i]
+		var d: Array = sections[i+1]
+		var e: Array = sections[mini(i+2,sections.size()-1)]
+		out.append(b)
+		if absf(d[0]-b[0])<0.018:
+			continue
+		var row:= [(b[0]+d[0])*0.5]
+		for j in range(1,4):
+			row.append(_mid(a[j],b[j],d[j],e[j]))
+		row.append((b[4] as Color).lerp(d[4],0.5))
+		out.append(row)
+	out.append(sections.back())
+	return out
+
 func _tri(a: Vector3, b: Vector3, d: Vector3, out_dir: Vector3, col: Color) -> void:
 	var nn:= (b - a).cross(d - a)
 	if nn.length_squared() < 1e-12:
@@ -42,6 +80,10 @@ func loft(xf: Transform3D, sections: Array, seg: int, caps:= true) -> MeshKit:
 	# sections: Array of [y, rx, rz, z_off, Color]
 	if sections.size() < 2 or seg < 3:
 		return self
+	if sculpt:
+		seg += ceili(seg*0.55)
+		if sections.size()>=3:
+			sections = _profile(sections)
 	var rings: Array = []
 	var centers: Array[Vector3] = []
 	var cols: Array[Color] = []
@@ -86,6 +128,8 @@ func box(xf: Transform3D, size: Vector3, col: Color) -> MeshKit:
 		_quad(a, b, d, e, (a + b + d + e) * 0.25 - cen, col)
 	return self
 func cyl(xf: Transform3D, r_bot: float, r_top: float, h: float, seg: int, col: Color, caps:= true, col_top:= Color(0, 0, 0, 0)) -> MeshKit:
+	if sculpt:
+		seg += ceili(seg*(0.55 if maxf(r_bot,r_top)>0.01 else 0.34))
 	var ct:= col if col_top.a == 0.0 else col_top
 	var axis_c:= xf * Vector3(0, h * 0.5, 0)
 	for i in seg:
@@ -108,13 +152,17 @@ func cyl(xf: Transform3D, r_bot: float, r_top: float, h: float, seg: int, col: C
 				_tri(tc, t1, t0, tc - axis_c, ct)
 	return self
 func sphere(xf: Transform3D, r: float, seg: int, rings: int, col: Color, sc:= Vector3.ONE) -> MeshKit:
+	if sculpt:
+		var extra:= 0.42 if r>=0.012 else 0.27
+		seg += ceili(seg*extra)
+		rings += ceili(rings*extra)
 	var cen:= xf.origin
 	var pts:= []
 	for j in rings + 1:
 		var row:= []
 		var phi:= PI * j / rings
 		for i in seg + 1:
-			var th:= TAU * i / seg
+			var th:= TAU * (i%seg if sculpt else i) / seg
 			row.append(xf * (Vector3(sin(phi) * cos(th), cos(phi), sin(phi) * sin(th)) * r * sc))
 		pts.append(row)
 	for j in rings:
@@ -193,14 +241,44 @@ static func baked(key: String) -> ArrayMesh:
 	if ResourceLoader.exists(p):
 		return load(p) as ArrayMesh
 	return null
+# A model is loaded and released as a unit. Store its submeshes in one
+# native resource rather than opening one file per joint and gesture.
+static func group(key: String) -> Dictionary:
+	if bake_mode or force_build:
+		return {}
+	var path:= BAKE_DIR+key+".res"
+	if ResourceLoader.exists(path):
+		var lib:= load(path) as MeshLibrary
+		if lib:
+			var pieces:= {}
+			for i in lib.get_item_list():
+				pieces[lib.get_item_name(i)] = lib.get_item_mesh(i)
+			return pieces
+	return {}
+
+static func bake_group(key: String, parts: Dictionary) -> void:
+	if not bake_mode:
+		return
+	var lib:= MeshLibrary.new()
+	for part: String in parts:
+		var id:= lib.get_last_unused_item_id()
+		lib.create_item(id)
+		lib.set_item_name(id,part)
+		lib.set_item_mesh(id,parts[part])
+	_save(key,lib,parts.size())
+
 static func bake(key: String, m: ArrayMesh) -> ArrayMesh:
+	if bake_mode:
+		_save(key,m,1)
+	return m
+
+static func _save(key: String, m: Resource, count: int) -> void:
 	if bake_mode:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(BAKE_DIR))
 		var err:= ResourceSaver.save(m, BAKE_DIR + key + ".res", ResourceSaver.FLAG_COMPRESS)
 		if err == OK:
-			bake_saved[key] = true
+			bake_saved[key] = count
 		else:
 			bake_failed.append(key)
-	return m
 static func t(pos: Vector3, rot:= Vector3.ZERO, scl:= Vector3.ONE) -> Transform3D:
 	return Transform3D(Basis.from_euler(rot) * Basis.from_scale(scl), pos)

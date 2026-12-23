@@ -78,12 +78,21 @@ func build(per_vertex: bool, kit_name:= "gojo") -> void:
 	kit = kit_name if ARMS.has(kit_name) else "gojo"
 	style = Kits.STYLE.get(kit, "fist")
 	mat = Rig.make_material(per_vertex, 0.0035)
+	var cached:= MeshKit.group("arms_"+kit)
 	for side_key in ["L", "R"]:
-		var side:= 1.0 if side_key == "L" else -1.0
+		var side:= 1.0 if side_key=="L" else -1.0
 		for s: String in SHAPES:
-			var key:= "vm_%s_%s" % [side_key, s] if kit == "gojo" else "vm_%s_%s_%s" % [kit, side_key, s]
-			var m:= MeshKit.baked(key)
-			_meshes["%s:%s" % [side_key, s]] = m if m != null else MeshKit.bake(key, _arm_mesh(side, s))
+			var key:= "%s:%s" % [side_key,s]
+			var mesh:= cached.get(key) as ArrayMesh
+			if mesh==null:
+				mesh = _arm_mesh(side,s)
+				if MeshKit.bake_mode:
+					var indexed:= SurfaceTool.new()
+					indexed.create_from(mesh,0)
+					indexed.index()
+					mesh = indexed.commit()
+			_meshes[key] = mesh
+	MeshKit.bake_group("arms_"+kit,_meshes)
 	arm_l = Node3D.new()
 	arm_r = Node3D.new()
 	_mat_l = mat.duplicate()
@@ -156,8 +165,7 @@ func set_sword(on: bool) -> void:
 		if weapon != null:
 			weapon.visible = not on
 func _sword_mesh() -> ArrayMesh:
-	var k:= MeshKit.new()
-	k.smooth_angle = 62.0
+	var k:= MeshKit.character()
 	var d:= Vector3(-0.15, 0.3, -0.94).normalized()
 	var gold:= Color("e0ba56")
 	var beam:= Color(1.18, 1.08, 0.72, 0.0)
@@ -172,8 +180,7 @@ func _sword_mesh() -> ArrayMesh:
 	Rig._seg(k, d * 0.06, d * 0.98, 0.011, 0.002, 6, core, true, Color(1.35, 1.32, 1.15, 0.0), 0.45)
 	return k.commit()
 func _weapon_mesh() -> ArrayMesh:
-	var k:= MeshKit.new()
-	k.smooth_angle = 62.0
+	var k:= MeshKit.character()
 	var d:= Vector3(-0.15, 0.3, -0.94).normalized()
 	var right_b:= d.cross(Vector3.UP).normalized()
 	var up_b:= right_b.cross(d).normalized()
@@ -279,8 +286,7 @@ func _arm_mesh(side: float, shape: String) -> ArrayMesh:
 	var curl: Array = spec[0]
 	var fan: float = spec[1]
 	var special: String = spec[2]
-	var k:= MeshKit.new()
-	k.smooth_angle = 62.0
+	var k:= MeshKit.character()
 	var to_fwd:= Basis(Vector3.RIGHT, - PI * 0.5)
 	var bare:= kit in ["uro","mahoraga","yutajo", "todo", "sukuna_true", "sukuna_yuji", "toji"]
 	if bare:
@@ -358,8 +364,7 @@ func _arm_mesh(side: float, shape: String) -> ArrayMesh:
 	_finger(k, Vector3(0.04 * side, -0.004, -0.4), tb, tc * 0.6, 0.039, 0.033, 0.021, palm_c, Color("6e121b", 0.5) if kit == "yuji" else skin2)
 	return k.commit()
 func _vibraslap_arm(skin: Color) -> ArrayMesh:
-	var k:= MeshKit.new()
-	k.smooth_angle = 62.0
+	var k:= MeshKit.character()
 	var to_fwd:= Basis(Vector3.RIGHT, - PI * 0.5)
 	k.cyl(Transform3D(to_fwd, Vector3.ZERO), 0.062, 0.054, 0.33, 14, Color(skin.r, skin.g, skin.b, 0.6))
 	k.cyl(Transform3D(to_fwd, Vector3(0, 0, -0.32)), 0.048, 0.045, 0.055, 14, Color("242228"))
@@ -386,7 +391,16 @@ func _finger(k: MeshKit, base: Vector3, root: Basis, c: float, l1: float, l2: fl
 	k.sphere(Transform3D(b2,mid),w*0.452,9,6,col2)
 	Rig._seg(k,mid,tip,w*0.45,w*0.388,10,col,false)
 	k.sphere(Transform3D(tip_basis,tip),w*0.39,10,6,col)
-	var nail:= Color("f2d0bd",0.02) if not (kit.begins_with("sukuna") or kit == "yuji") else Color("2b1620",0.04)
+	# Nail bed, free edge and a shallow crease over the middle joint.
+	var nail:= Color("2b1620",0.04) if kit.begins_with("sukuna") or kit=="yuji" else Color("f2d0bd",0.02)
+	if kit=="uro":
+		nail = Color("95477e",0.04)
+	elif kit=="kurourushi":
+		nail = Color("651d26",0.04)
+	var knuckle:= b1.slerp(b2,0.5)
+	k.sphere(Transform3D(knuckle,j+knuckle.y*w*0.48),w,8,5,col2,Vector3(0.31,0.045,0.06))
+	var rim:= tip+tip_basis*Vector3(0,w*0.344,-w*0.076)
+	k.sphere(Transform3D(tip_basis,rim),w,10,5,nail.lightened(0.12),Vector3(0.228,0.063,0.145))
 	k.sphere(Transform3D(tip_basis,tip + tip_basis*Vector3(0,w*0.367,w*0.23)),w,10,6,nail,Vector3(0.29,0.07,0.42))
 func _set_shape(left: bool, s: String) -> void:
 	if left:

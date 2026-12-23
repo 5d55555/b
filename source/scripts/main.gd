@@ -315,7 +315,7 @@ func _build_title() -> void:
 	v.add_child(_button("设置", func (): _open_settings("title")))
 	v.add_child(_button("操作说明", func (): _show_panel("help")))
 	var note:= Label.new()
-	note.text = "v20.3   /   新宿 × 仙台    ·    %d 名角色可选    ·    非官方同人作品" % Kits.ORDER.size()
+	note.text = "v20.4   /   新宿 × 仙台    ·    %d 名角色可选    ·    非官方同人作品" % Kits.ORDER.size()
 	note.add_theme_font_size_override("font_size", 18)
 	note.add_theme_color_override("font_color", Color(0.85, 0.85, 0.9))
 	note.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
@@ -482,7 +482,7 @@ func _show_panel(name: String) -> void:
 		p.reset_size()
 		p.position = (menu_root.size - p.size) * 0.5
 const HELP_PAGES:= [
-	["仙台 · v20.3", "选角时可切换新宿与仙台。仙台站西口有两侧楼梯，可登上步行平台。向车站反方向走可到达定禅寺通的中央绿道。\n胀相 · 穿血命中后凝聚血珠。赤鳞跃动强化近身战，超新星消耗血珠。\n乌鹭亨子 · 扭空偏转正面攻击，反弹飞来的斩击，趁势打出宇守罗弹。\n石流龙 · 近战和花岗岩爆射命中积累输出，极射贯穿建筑。\n黑沐死 · 虫群持续啃噬，烂生刀延迟孵化。每场可再生一次。"],
+	["仙台 · v20.4", "选角时可切换新宿与仙台。仙台站西口有两侧楼梯，可登上步行平台。向车站反方向走可到达定禅寺通的中央绿道。\n胀相 · 穿血命中后凝聚血珠。赤鳞跃动强化近身战，超新星消耗血珠。\n乌鹭亨子 · 扭空偏转正面攻击，反弹飞来的斩击，趁势打出宇守罗弹。\n石流龙 · 近战和花岗岩爆射命中积累输出，极射贯穿建筑。\n黑沐死 · 虫群持续啃噬，烂生刀延迟孵化。每场可再生一次。"],
 	["新宿决战 · v16", "五条悟与乙骨悟　长按苍蓄力，松手进入维持。向上拖动升高，向左拖动左移。轻点取消，再次原地长按则发动牵引，绕自身一圈后消散。向维持中的苍发射赫可融合成无限制的虚式「茈」。\n点「结印」切换帝释天印。领域槽与咒力足够时直接点领域就能瞬发。结印时移速和拳力下降，对拳处于劣势。宿傩会瞄准结印与咏唱的空隙。\n双方近战命中时差小于 0.1 秒会互相格挡。拳击消耗咒力，咒力不足时威力下降。黑闪让反转术式在 12 秒内增强，冷却缩短。\n无量空处命中宿傩时，使其僵直 1 秒并受到 9 秒脑伤。伏魔御厨子按咒力维持，玩家再次点领域可以收起。"],
 	["束缚 · 语音与对手", "开启语音后，依次念出三段。\n第一段「束缚」。第二段选一个代价「献出体力」「献出咒力」「舍弃领域」「舍弃反转」。第三段选一个收益「强化输出」「提升速度」「恢复咒力」。\n举例「束缚，献出体力，强化输出」。付出 12% 最大体力，换取 15 秒输出提升 24%。宿傩在 12 米内能听到立誓。双方的束缚各自生效。\n选角页点「模型设置」可切换离线、DeepSeek 或本机 Codex CLI。启用后可选择账户模型与思考强度，由宿傩根据文字战报做判断。默认低强度，模型默认对束缚持保守态度。"],
 
@@ -1982,16 +1982,24 @@ func _bake() -> void:
 		vm.build(false, k)
 		vm.free()
 	var n:= 0
-	for f in DirAccess.get_files_at("res://baked"):
-		if f.ends_with(".res"):
-			n += 1
-	print("BAKED %d meshes into res://baked" % n)
 	for key: String in MeshKit.bake_saved:
-		var m:= ResourceLoader.load(MeshKit.BAKE_DIR + key + ".res", "", ResourceLoader.CACHE_MODE_IGNORE) as ArrayMesh
-		if m == null or m.get_surface_count() == 0 or m.surface_get_array_len(0) == 0:
+		var res:= ResourceLoader.load(MeshKit.BAKE_DIR+key+".res","",ResourceLoader.CACHE_MODE_IGNORE)
+		var pieces:= []
+		if res is MeshLibrary:
+			for id in res.get_item_list():
+				pieces.append(res.get_item_mesh(id))
+		elif res is ArrayMesh:
+			pieces.append(res)
+		if pieces.size()!=MeshKit.bake_saved[key]:
 			MeshKit.bake_failed.append(key)
-	if not MeshKit.bake_failed.is_empty() or n != MeshKit.bake_saved.size() or n < BAKE_EXPECTED:
-		push_error("bake failed: saved %d, on disk %d, expected %d, errors %s" % [MeshKit.bake_saved.size(), n, BAKE_EXPECTED, MeshKit.bake_failed])
+		for m in pieces:
+			if not (m is ArrayMesh) or m.get_surface_count()==0 or m.surface_get_array_len(0)==0:
+				MeshKit.bake_failed.append(key)
+			else:
+				n += 1
+	print("BAKED %d meshes in %d resources" % [n,MeshKit.bake_saved.size()])
+	if not MeshKit.bake_failed.is_empty() or n<BAKE_EXPECTED:
+		push_error("bake failed: saved %d, expected %d, errors %s" % [n,BAKE_EXPECTED,MeshKit.bake_failed])
 		get_tree().quit(1)
 		return
 	get_tree().quit()
@@ -8222,6 +8230,17 @@ exit 1
 	print("CODEX DONE ", score)
 	get_tree().quit(0 if score[1] == 0 else 1)
 
+func _visible_triangles(n: Node) -> int:
+	var result:=0
+	for item in n.find_children("*","MeshInstance3D",true,false):
+		if item.is_visible_in_tree() and item.mesh!=null:
+			for surf in item.mesh.get_surface_count():
+				var count:int=item.mesh.surface_get_array_index_len(surf)
+				if count<=0:
+					count=item.mesh.surface_get_array_len(surf)
+				result+=count/3
+	return result
+
 func _test_motion202() -> void:
 	Settings.ai_on=false
 	Settings.sfx_volume=0
@@ -8230,19 +8249,54 @@ func _test_motion202() -> void:
 		score[0 if ok else 1]+=1
 		print("MOTION ", "PASS " if ok else "FAIL ",label)
 	var extra:=["slip_left","slip_right","body_hook","rising_strike","palm_recoil","knee_drive","kick_recover","cross_block","ascend","drop","touchdown","pull_blue","prime_red","dual_orbit","converge","fuga_ignite","draw_fire","bow","release_fire","enmaten","world_point","gavel_raise","gavel_court","trumpet_call","boogie_clap","piercing_blood","iai_draw","iai_slash","spear_thrust","shadow_dog","shadow_bird","shadow_elephant","wheel_brace","wheel_rise","voice_focus","voice_burst"]
+	# v20.3 visible triangles in the same pose, excluding hidden hand variants.
+	var baseline:={
+		"gojo":[23854, 6508],
+		"yuji":[23550, 6620],
+		"yuta":[24088, 6990],
+		"kashimo":[22331, 6668],
+		"higuruma":[22160, 6740],
+		"maki":[23461, 7398],
+		"todo":[21982, 3686],
+		"sukuna_yuji":[25329, 6572],
+		"sukuna_megumi":[25858, 6508],
+		"sukuna_true":[31758, 12904],
+		"megumi":[24518, 6508],
+		"angel":[25729, 6508],
+		"toji":[24931, 7068],
+		"yutajo":[25916, 6468],
+		"shoko":[21814, 6508],
+		"inumaki":[26966, 6508],
+		"mahoraga":[31840, 6863],
+		"choso":[23203, 6636],
+		"uro":[21258, 6396],
+		"ryu":[28588, 7660],
+		"kurourushi":[19968, 7310],
+	}
 	var all_tris:=0
 	for kit in Kits.ORDER:
 		var r:=Rig.build_player(kit,false)
 		add_child(r)
 		r.pose("maho_idle" if kit=="mahoraga" else "relaxed")
 		r.snap()
-		for item in r.find_children("*","MeshInstance3D",true,false):
-			if item.is_visible_in_tree() and item.mesh!=null:
-				for surf in item.mesh.get_surface_count():
-					var count:int=item.mesh.surface_get_array_index_len(surf)
-					if count<=0:
-						count=item.mesh.surface_get_array_len(surf)
-					all_tris+=count/3
+		var tris:=_visible_triangles(r)
+		all_tris+=tris
+		var arms:=Viewmodel.new()
+		add_child(arms)
+		arms.build(false,kit)
+		var fp:=_visible_triangles(arms)
+		arms.free()
+		var body_key:String="sukuna" if kit=="sukuna_megumi" else kit
+		var cached:=not MeshKit.group("body_"+body_key).is_empty() and not MeshKit.group("arms_"+kit).is_empty()
+		ck.call("%s body %d arms %d"%[kit,tris,fp], cached and tris>baseline[kit][0] and fp>baseline[kit][1])
+		if kit=="uro":
+			var upper:=r.joints.spine.get_node_or_null("sky_upper") as MeshInstance3D
+			var lower:=r.joints.hips.get_node_or_null("sky_lower") as MeshInstance3D
+			var separate:=is_instance_valid(upper) and is_instance_valid(lower) and upper.mesh!=lower.mesh
+			for lite in [true,false]:
+				r.set_quality(lite)
+				separate=separate and upper.material_override is ShaderMaterial and upper.material_override==lower.material_override and upper.material_override!=r.mat
+			ck.call("Uro sky follows separate joints and keeps shader across quality changes",separate)
 		var ok:=true
 		for p in extra:
 			ok=ok and r._pose_cache.has(p)
@@ -8254,7 +8308,7 @@ func _test_motion202() -> void:
 		ck.call(kit+" joints",ok)
 		r.free()
 	print("LIVE TRIS ",all_tris)
-	ck.call("21 high-detail rigs (>=425k tris)",all_tris>=425000)
+	ck.call("21 high-detail rigs (>=1M tris)",all_tris>=1000000)
 	# Check the actual player state machine, canonical poses, and first-person rig at 60 Hz.
 	for spec in [
 		["gojo","blue_max",0.22,"pull_blue"],

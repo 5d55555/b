@@ -1,5 +1,6 @@
 class_name Rig
 extends Node3D
+const UroForm:= preload("res://scripts/uro_form.gd")
 const JOINTS:= ["hips", "spine", "head", "sh_l", "el_l", "sh_r", "el_r", "hip_l", "kn_l", "hip_r", "kn_r"]
 const POSES:= {
 	"slip_left": {"hips": Vector3(0, 16, -5), "spine": Vector3(18, -30, -13), "head": Vector3(-14, 12, 10), "sh_l": Vector3(-48, -13, 23), "el_l": Vector3(-107, 0, 0), "sh_r": Vector3(-32, 18, -18), "el_r": Vector3(-124, 0, 0), "hip_l": Vector3(-34, 0, 10), "kn_l": Vector3(36, 0, 0), "hip_r": Vector3(5, 0, -8), "kn_r": Vector3(22, 0, 0)},
@@ -445,7 +446,7 @@ func set_quality(per_vertex: bool) -> void:
 	_apply_mat(body)
 func _apply_mat(n: Node) -> void:
 	for c in n.get_children():
-		if c is MeshInstance3D:
+		if c is MeshInstance3D and not c.has_meta("uro_sky"):
 			(c as MeshInstance3D).material_override = mat
 		_apply_mat(c)
 func _set_flash(c: Color) -> void:
@@ -547,13 +548,14 @@ func animate(dt: float) -> void:
 		_set_flash(Color.BLACK)
 	_secondary(dt)
 static func _baked_parts(key: String) -> Dictionary:
-	var out:= {}
-	for j: String in JOINTS + (EXTRAS.get("gojo" if key == "yutajo" else ("yuta" if key in ["shoko","inumaki"] else key), []) as Array):
-		var m:= MeshKit.baked("rig_%s_%s" % [key, j])
-		if m == null:
+	var parts:= MeshKit.group("body_"+key)
+	if parts.is_empty():
+		return {}
+	var spec:= "gojo" if key=="yutajo" else ("yuta" if key in ["shoko","inumaki"] else key)
+	for j: String in JOINTS + (EXTRAS.get(spec,[]) as Array):
+		if not (parts.get(j) is ArrayMesh):
 			return {}
-		out[j] = m
-	return out
+	return parts
 static func _bake_parts(key: String, parts: Dictionary) -> Dictionary:
 	var out:= {}
 	for j: String in parts:
@@ -563,11 +565,12 @@ static func _bake_parts(key: String, parts: Dictionary) -> Dictionary:
 			tool.create_from(mesh,0)
 			tool.index()
 			mesh=tool.commit()
-		out[j] = MeshKit.bake("rig_%s_%s" % [key, j], mesh)
+		out[j] = mesh
+	MeshKit.bake_group("body_"+key,out)
 	return out
 const EXTRAS:= {
 	"choso":["hand_l_open","hand_l_fist","hand_r_open","hand_r_fist","lid","mouth","dg_hem_b","dg_hem_fl","dg_hem_fr"],
-	"uro":["hand_l_open","hand_l_fist","hand_r_open","hand_r_fist","lid","mouth","dg_hair_1","dg_hair_2"],
+	"uro":["hand_l_open","hand_l_fist","hand_r_open","hand_r_fist","lid","mouth","sky_upper","sky_lower"],
 	"ryu":["hand_l_open","hand_l_fist","hand_r_open","hand_r_fist","lid","mouth"],
 	"kurourushi":["hand_l_open","hand_l_fist","hand_r_open","hand_r_fist"],
 	"gojo": ["hand_l_open", "hand_l_fist", "hand_r_open", "hand_r_fist", "dg_hem_b", "dg_hem_fl", "dg_hem_fr", "dg_hair_1", "dg_hair_2", "dg_hair_3", "lid", "mouth"],
@@ -678,17 +681,17 @@ static func _lips(k:MeshKit, ink:Color, smile:float, span:float) -> void:
 # Diagonal pinch folds around elbows, knees and the boot shaft.
 static func _fold(k:MeshKit, y:float, radius:float, z:float, height:float, skew:float, col:Color, phase:float) -> void:
 	var prev:Array[Vector3]=[]
-	for i in 25:
-		var th:=TAU*i/24.0
+	for i in 37:
+		var th:=TAU*i/36.0
 		var edge:=cos(2.0*th+phase)
 		var dy:=skew*cos(th+phase)+height*0.28*edge
 		var row:Array[Vector3]=[]
-		for j in 4:
-			var r:=radius+height*float([-0.28,0.18,0.43,-0.14][j])*(1.0+0.46*edge)
-			row.append(Vector3(r*cos(th),y+dy+height*float([-1.0,-0.25,0.08,0.72][j]),z+r*sin(th)))
+		for j in 6:
+			var r:=radius+height*float([-0.26,0.08,0.32,0.45,0.19,-0.14][j])*(1.0+0.46*edge)
+			row.append(Vector3(r*cos(th),y+dy+height*float([-1.0,-0.53,-0.27,0.08,0.39,0.72][j]),z+r*sin(th)))
 		if i>0:
-			for j in 3:
-				var shade:=col.darkened(0.16) if j==0 else (col.lightened(0.055) if j==1 else col)
+			for j in 5:
+				var shade:=col.darkened(0.16) if j==0 else (col.lightened(0.055) if j==2 else col)
 				k._quad(prev[j],row[j],row[j+1],prev[j+1],Vector3(cos(th),0,sin(th)),shade)
 		prev=row
 
@@ -698,8 +701,8 @@ static func _shoe(k:MeshKit, shoe:Color, sole:Color, w:float, sd:float) -> void:
 	var prev:Array[Vector3]=[]
 	for j in rows.size():
 		var row:Array[Vector3]=[]
-		for i in 32:
-			var a:=i*TAU/32.0
+		for i in 48:
+			var a:=i*TAU/48.0
 			var f:=sin(a)
 			var rad:float=rows[j][1]
 			var dx:=0.052*w*rad*cos(a)*(1.0+0.12*f+0.09*f*f)
@@ -707,19 +710,27 @@ static func _shoe(k:MeshKit, shoe:Color, sole:Color, w:float, sd:float) -> void:
 			var dy:float=rows[j][0]+0.009*pow(maxf(0.0,f),4.0)+(0.017*(1.0-f) if j>=6 else 0.0)
 			row.append(Vector3(dx-0.005*sd*f*f,dy,dz))
 		if j>0:
-			for i in 32:
-				var l:=(i+1)%32
+			for i in 48:
+				var l:=(i+1)%48
 				k._quad(prev[i],prev[l],row[l],row[i],row[i]-Vector3(0,-0.457,0.055*w),rows[j][2])
 		if j==0 or j==rows.size()-1:
-			for i in 32:
-				k._tri(Vector3(0,float(rows[j][0])+(0.018 if j>0 else 0.0),0.055*w),row[i],row[(i+1)%32],Vector3.DOWN if j==0 else Vector3.UP,rows[j][2])
+			for i in 48:
+				k._tri(Vector3(0,float(rows[j][0])+(0.018 if j>0 else 0.0),0.055*w),row[i],row[(i+1)%48],Vector3.DOWN if j==0 else Vector3.UP,rows[j][2])
 		prev=row
 	# Stitched toe and tied laces on the rising tongue.
 	var lace:=shoe.lightened(0.16)
+	# Raised welt follows the outer edge. Shallow traction bars sit flush
+	# with the heel and toe instead of intersecting the ground.
+	for i in 10:
+		var z:=(-0.052+0.022*i)*w
+		var f:=(z/w-0.055)/0.137
+		var width:=0.086*w*sqrt(maxf(0,1-f*f))
+		k.box(MeshKit.t(Vector3(0,-0.497+0.009*pow(maxf(f,0),4),z),Vector3(0,sd*0.13,0)),Vector3(width,0.0032,0.009),sole.darkened(0.22))
 	for i in 4:
 		var z:=(0.052+0.017*i)*w
 		var y:=-0.406-i*0.0042
 		for side in [-1.0,1.0]:
+			k.sphere(MeshKit.t(Vector3(side*0.023*w,y-0.001,z)),0.0048,7,4,shoe.lightened(0.28),Vector3(1,0.52,1))
 			_seg(k,Vector3(-0.023*w*side,y,z),Vector3(0.024*w*side,y-0.003,z+0.014*w),0.0027,0.0025,6,lace,false)
 	_fold(k,-0.393,0.047*w,-0.004,0.011,0.004,shoe,sd)
 
@@ -769,9 +780,7 @@ static func outline_material(w: float) -> ShaderMaterial:
 	m.set_shader_parameter("width", w)
 	return m
 static func _k() -> MeshKit:
-	var k:= MeshKit.new()
-	k.smooth_angle = 62.0
-	return k
+	return MeshKit.character()
 static func _seg(k: MeshKit, a: Vector3, b: Vector3, ra: float, rb: float, seg: int, col: Color, caps:= true, col_b:= Color(0, 0, 0, 0), flat:= 1.0) -> void:
 	var d:= b - a
 	var l:= d.length()
@@ -795,12 +804,17 @@ static func _hand(k: MeshKit, at: Vector3, skin_in: Color, nail_in: Color, w: fl
 		var base:= at + Vector3(- side * 0.004 * w, -0.08 * w, z)
 		var l1:= (0.031 if f in [1, 2] else 0.026) * w
 		var mid:= base + (Vector3.DOWN * 0.75 + pn * 0.35).normalized() * l1
-		var tip:= mid + (Vector3.DOWN * 0.3 + pn * 0.8).normalized() * l1 * 0.85
+		var distal:=mid+(Vector3.DOWN*0.54+pn*0.7).normalized()*l1*0.49
+		var tip:=distal+(Vector3.DOWN*0.23+pn*0.9).normalized()*l1*0.43
 		k.sphere(MeshKit.t(base), 0.009 * w, 8, 6, skin)
 		_seg(k, base, mid, 0.0085 * w, 0.0076 * w, 6, skin, false, shade)
-		_seg(k, mid, tip, 0.0076 * w, 0.0052 * w, 6, skin, true, nail)
+		_seg(k,mid,distal,0.0076*w,0.0066*w,8,skin,false,shade)
+		k.sphere(MeshKit.t(distal),0.0067*w,8,5,skin)
+		_seg(k,distal,tip,0.0066*w,0.0053*w,8,skin,false)
+		var bed:=distal.lerp(tip,0.69)+Vector3(0.0014*side,-0.0054,0)*w
+		k.sphere(MeshKit.t(bed,Vector3(0,0,side*0.26)),0.0048*w,10,5,nail,Vector3(1.31,0.27,0.86))
 		k.sphere(MeshKit.t(mid),0.0077*w,8,5,skin)
-		k.sphere(MeshKit.t(tip),0.0054*w,7,5,nail)
+		k.sphere(MeshKit.t(tip),0.0054*w,7,5,skin)
 	var tb:= at + Vector3(- side * 0.012 * w, -0.035 * w, 0.03 * w)
 	var tm:= tb + Vector3(- side * 0.25, -0.75, 0.6).normalized() * 0.03 * w
 	_seg(k, tb, tm, 0.0096 * w, 0.008 * w, 6, skin, false, shade)
@@ -841,6 +855,7 @@ static func _arms(parts: Dictionary, upper: Color, fore: Color, skin: Color, nai
 			ua.sphere(MeshKit.t(Vector3(0.006*sd,-0.162,0.042*w),Vector3(-0.06,0,0.04*sd)),0.043*w,14,10,upper.lightened(0.028),Vector3(0.94,2.34,0.92))
 		elif upper==fore:
 			_fold(ua,-0.245,0.055*w,0.008,0.012,0.017,upper,sd)
+			_fold(ua,-0.211,0.058*w,0.008,0.009,-0.013,upper,sd+1.2)
 		if fore!=skin:
 			_fold(fa,-0.048,0.052*w,0.006,0.012,-0.012,fore,sd)
 		parts["el_" + side] = fa
@@ -891,6 +906,9 @@ static func _legs(parts: Dictionary, thigh: Color, shin: Color, shoe: Color, w:=
 				sh.sphere(MeshKit.t(at),0.012-j*0.00085,7,5,shoe,Vector3(0.98,0.95,1.65))
 		else:
 			_shoe(sh,shoe,sole_c,w,1.0 if side=="l" else -1.0)
+		if not barefoot and w<1.34:
+			_fold(th,-0.354,0.068*w*wide,0.011,0.011,-0.024,thigh,1.15)
+			_fold(sh,-0.29,ankle_w*1.14,-0.008,0.009,-0.018,shin,0.25)
 		parts["kn_" + side] = sh
 static func _traps(k: MeshKit, col: Color, w: float) -> void:
 	for s in [-1.0, 1.0]:
@@ -922,14 +940,24 @@ static func _head_base(skin_in: Color, shade: Color, w:= 1.0) -> MeshKit:
 	var last: Array[Vector3] = []
 	for row: Array in rings:
 		var ring: Array[Vector3] = []
-		for i in 44:
-			var a:= TAU * i / 44.0
+		for i in 68:
+			var a:= TAU * i / 68.0
 			var front:= cos(a)
 			var z:= pow(front, 0.73) if front > 0.0 else front
-			ring.append(Vector3(sin(a) * row[1] * w, row[0], row[2] + row[3] * z))
+			var x:float = sin(a)*row[1]*w
+			var y:float = row[0]
+			var depth:float = row[2]+row[3]*z
+			if front>0.0:
+				# Round the cheeks below the eye line, taper into the temples,
+				# and blend a raised nasal bridge into the existing tip.
+				var cheek:= exp(-pow((absf(x)-0.049)/0.026,2)-pow((y-0.119)/0.021,2))
+				var bridge:= exp(-pow(x/0.010,2)-pow((y-0.129)/0.028,2))
+				var orbit:= exp(-pow((absf(x)-0.038)/0.020,2)-pow((y-0.148)/0.010,2))
+				depth += front*(0.0031*cheek+0.006*bridge-0.0018*orbit)
+			ring.append(Vector3(x,y,depth))
 		if not last.is_empty():
-			for i in 44:
-				var j:= (i+1)%44
+			for i in 68:
+				var j:= (i+1)%68
 				var normal:= (ring[i]+ring[j])*0.5 - Vector3(0,0.15,-0.01)
 				var tint:= skin.lerp(neck_sh, 0.58 if row[0] < 0.068 else (0.14 if row[0] < 0.095 else 0.04))
 				k._quad(last[i],last[j],ring[j],ring[i],normal,tint)
@@ -997,18 +1025,24 @@ static func _lock(k: MeshKit, root: Vector3, end: Vector3, width: float, bend: V
 	var normal:= side.cross(axis).normalized()
 	var sheen:= col.lerp(tip, 0.45).lightened(0.14)
 	var last: Array[Vector3] = []
-	var facets:=6 if width<0.025 or width>0.036 else 8
-	var spans:=4 if width<0.025 or width>0.036 else 6
+	var facets:= 8 if width<0.021 else 10
+	var spans:= 8 if width<0.025 else 10
 	for i in spans+1:
 		var t:=float(i)/spans
 		var mid:= root.lerp(end, t) + bend * sin(t * PI)
-		var size: float = width * [0.80,0.98,1.03,0.80,0.55,0.28,0.014][roundi(t*6.0)]
+		var size:= width*(0.8+0.48*sin(PI*t))*(1.0-0.992*pow(t,1.54))
+		var tangent:= (end-root+bend*(PI*cos(t*PI))).normalized()
+		var across:= (side-tangent*side.dot(tangent)).normalized()
+		var depth:= across.cross(tangent).normalized()
+		if across.length_squared()<0.5:
+			across = side
+			depth = normal
 		var ring: Array[Vector3] = []
 		for j in facets:
 			var a:= TAU * j / facets
-			ring.append(mid + (side * cos(a) + normal * sin(a) * 0.52) * size)
+			ring.append(mid + (across*cos(a)+depth*sin(a)*(0.47+0.08*cos(a*3))) * size)
 		if i > 0:
-			var base_tone:= sheen if i==spans/2 else col.lerp(tip, t * 0.9)
+			var base_tone:= col.lerp(tip,t*0.9).lerp(sheen,0.65*exp(-pow((t-0.47)/0.124,2)))
 			for j in facets:
 				var u:= (j + 1) % facets
 				var tone:= base_tone.darkened(0.12 if j>=facets/2 else 0.0)
@@ -1457,11 +1491,14 @@ static func _jacket(col: Color, col2: Color, skin: Color, collar: String, w:= 1.
 		_:
 			_seg(ch, Vector3(0, 0.38, -0.01), Vector3(0, 0.52, 0.0), 0.058, 0.052, 14, skin, false)
 			ch.sphere(MeshKit.t(Vector3(0, 0.36, 0.1)), 0.052, 10, 7, skin, Vector3(0.72, 1.12, 0.5))
-	ch.box(MeshKit.t(Vector3(0, 0.2, 0.134 * w)), Vector3(0.013, 0.43, 0.01), Color(minf(1.0, col2.r * 1.12), minf(1.0, col2.g * 1.12), minf(1.0, col2.b * 1.12), 0.0))
-	var fold_d:= Color(col.r * 0.84, col.g * 0.84, col.b * 0.84, 0.0)
-	for s in [-1.0, 1.0]:
-		ch.box(MeshKit.t(Vector3(0.145 * s * w, 0.29, 0.072 * w), Vector3(0, 0, 0.35 * s)), Vector3(0.012, 0.11, 0.01), fold_d)
-		ch.box(MeshKit.t(Vector3(0.068 * s * w, 0.05, 0.120 * w), Vector3(0, 0, 0.52 * s)), Vector3(0.010, 0.14, 0.009), fold_d)
+	# Taper the placket and darts along the actual jacket surface.
+	var cloth:= ch.v.duplicate()
+	_trim(ch,cloth,Vector2(0,-0.045),Vector2(0,0.379),Vector2.ZERO,0.0057,0.006,col2.lightened(0.09),0.0012,19,true)
+	for sd:float in [-1,1]:
+		_trim(ch,cloth,Vector2(0.114*sd,0.389),Vector2(0.181*sd,0.238),Vector2(0.014*sd,0.004),0.0015,0.003,col_d,0.0011,12)
+		for i in 3:
+			var y:= 0.054+0.033*i
+			_trim(ch,cloth,Vector2(sd*0.151*w,y+0.06),Vector2(sd*(0.029+0.021*i)*w,y-0.018),Vector2(-sd*0.006,-0.011),0.006,0.0006,col.lightened(0.026),0.0006,12,true)
 	return ch
 static func _face(parts: Dictionary, skin: Color, shade: Color, iris: Color, lash: Color, brow: Color, tilt: float, narrow:= 1.0, mouth:= Color("b06a62")) -> MeshKit:
 	var hd:= _head_base(skin, shade)
@@ -1572,7 +1609,8 @@ static func build_yuta(per_vertex: bool) -> Rig:
 			[-0.02, 0.165, 0.115, 0.0, white2],
 			[0.08,  0.160, 0.110, 0.0, white],
 		], 16, true)
-		hp.cyl(MeshKit.t(Vector3(0, -0.16, 0.0), Vector3.ZERO, Vector3(1, 1, 0.72)), 0.194, 0.170, 0.095, 16, white, false, white2)
+		hp.loft(Transform3D(),[[-0.192,0.211,0.162,0.006,white2],[-0.181,0.213,0.159,0.006,white],
+			[-0.085,0.204,0.149,0,white],[0.022,0.198,0.144,0,white],[0.083,0.165,0.115,0,white2]],24,false)
 		parts["hips"] = hp
 		parts["dg_hem_b"] = _panel(0.31, 0.17, 0.03, white, white2, 1.15)
 		parts["dg_hem_fl"] = _panel(0.155, 0.17, 0.03, white, white2, 1.15)
@@ -2211,7 +2249,8 @@ static func build_angel(per_vertex: bool) -> Rig:
 			[-0.02, 0.158, 0.110, 0.0, white],
 			[0.08,  0.154, 0.106, 0.0, white],
 		], 16, true)
-		hp.cyl(MeshKit.t(Vector3(0, -0.16, 0.0), Vector3.ZERO, Vector3(1, 1, 0.72)), 0.188, 0.165, 0.095, 16, white, false, white2)
+		hp.loft(Transform3D(),[[-0.366,0.227,0.165,0.011,white2],[-0.353,0.229,0.164,0.011,white],
+			[-0.19,0.206,0.151,0.004,white],[-0.029,0.196,0.142,0,white],[0.057,0.161,0.119,0,white2]],26,false)
 		parts["hips"] = hp
 		parts["dg_hem_b"] = _panel(0.31, 0.36, 0.03, white, white2, 1.24)
 		parts["dg_hem_fl"] = _panel(0.155, 0.34, 0.03, white, white2, 1.22)
@@ -2460,6 +2499,8 @@ static func build_school(key: String, per_vertex: bool) -> Rig:
 			[-0.02, 0.164, 0.118, 0.0, outer],
 			[0.10,  0.152, 0.108, 0.0, outer],
 		], 18, true)
+		hp.loft(Transform3D(),[[-0.199,0.206,0.159,0,shadow],[-0.162,0.209,0.155,0,outer],[-0.07,0.202,0.152,0,outer],
+			[0.006,0.193,0.14,0,outer],[0.082,0.158,0.117,0,outer]],24,false)
 		parts.hips = hp
 		parts.dg_hem_b = _panel(0.34,0.52 if doc else 0.15,0.04,outer,shadow,1.25)
 		for side in ["fl","fr"]:
@@ -2580,7 +2621,30 @@ static func build_sendai(key: String, lite: bool) -> Rig:
 			"kurourushi": _kurourushi(parts)
 		parts = _bake_parts(key,parts)
 	var size:= float(Kits.DEF[key].height)/1.83
-	return _finish_rig(key,parts,size,SPEC_YUTA,"relaxed",840+Kits.SENDAI.find(key),lite,key=="kurourushi")
+	var r:= _finish_rig(key,parts,size,SPEC_YUTA,"relaxed",840+Kits.SENDAI.find(key),lite,key=="kurourushi")
+	if key=="uro":
+		var sky_material:= UroForm.material()
+		for piece: String in ["sky_upper","sky_lower"]:
+			var panel:= r._mesh_node(parts[piece])
+			panel.set_meta("uro_sky",true)
+			panel.name = piece
+			panel.material_override = sky_material
+			panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			r.joints["spine" if piece=="sky_upper" else "hips"].add_child(panel)
+		r.joints.sh_l.position = Vector3(0.174,0.441,0)
+		r.joints.sh_r.position = Vector3(-0.174,0.441,0)
+		r.joints.hip_l.position.x = 0.09
+		r.joints.hip_r.position.x = -0.09
+		# Raise the right hand over a curl of sky in the resting pose only.
+		r._pose_cache.relaxed = {"hips":Vector3(0,-0.07,-0.048),"spine":Vector3(0,0.07,0.077),
+			"sh_r":Vector3(-0.14,0.24,-1.135),"el_r":Vector3(-0.27,0.04,-2.14),
+			"sh_l":Vector3(-0.015,0,0.24),"el_l":Vector3(-0.134,0,-0.125),
+			"head":Vector3(-0.055,0,-0.028),"hip_r":Vector3(-0.12,0,-0.042),
+			"kn_r":Vector3(0.16,0,0.11),"hip_l":Vector3(0.05,0,0.024),"kn_l":Vector3(0.042,0,0)}
+		r.set_base("relaxed")
+		r.pose("relaxed")
+		r.snap()
+	return r
 
 static func _choso(p: Dictionary) -> void:
 	var white:= Color("f4f1ea")
@@ -2626,57 +2690,84 @@ static func _choso(p: Dictionary) -> void:
 		thigh.loft(Transform3D(),[[-0.47,0.125,0.118,0.01,white],[-0.31,0.131,0.129,0,white],[-0.115,0.112,0.116,0,white]],18,false)
 		leg.loft(Transform3D(),[[-0.31,0.062,0.061,0,Color("cecacb")],[-0.226,0.121,0.127,0,white],[-0.06,0.133,0.139,0,white],[0.088,0.108,0.111,0,white]],18)
 
+static func _uro_hand(skin: Color, nail: Color) -> MeshKit:
+	# Spread the four fingers in a fan, from index to little finger.
+	var k:= _k()
+	var tint:= Color(skin,0.34)
+	k.loft(Transform3D(),[[-0.338,0.028,0.012,0,tint],[-0.317,0.036,0.015,0,tint],
+		[-0.287,0.029,0.018,0,tint],[-0.252,0.023,0.021,0,tint]],17)
+	for i in 4:
+		var base:= Vector3(0.024-i*0.016,-0.327,0)
+		var dir:= Vector3(-0.06-i*0.34,-1.0,0.03).normalized()
+		var length: float = [0.076,0.086,0.079,0.062][i]
+		var a:= base+dir*length*0.49
+		var b:= a+(dir+Vector3(-0.38,0.17,0.05)).normalized()*length*0.28
+		var tip:= b+(dir+Vector3(-0.54,0.45,0.028)).normalized()*length*0.23
+		_seg(k,base,a,0.0086,0.0074,9,tint,false)
+		k.sphere(MeshKit.t(a),0.0076,8,5,tint)
+		_seg(k,a,b,0.0075,0.0061,8,tint,false)
+		k.sphere(MeshKit.t(b),0.0063,8,5,tint)
+		_seg(k,b,tip,0.006,0.0045,8,tint,true)
+		_seg(k,tip.lerp(b,0.54)+Vector3.BACK*0.002,tip+(tip-b).normalized()*0.006,0.0059,0.0011,9,Color(nail,0.18),true,Color("733261",0.1))
+	_seg(k,Vector3(0.022,-0.287,0),Vector3(0.043,-0.314,0.013),0.013,0.009,9,tint)
+	_seg(k,Vector3(0.043,-0.314,0.013),Vector3(0.043,-0.347,0.024),0.009,0.005,9,tint,true,nail)
+	return k
+
 static func _uro(p: Dictionary) -> void:
-	var skin:= Color("ffe3d7")
-	var ink:= Color("271d2e")
-	var rose:= Color("f8c4ec")
-	var violet:= Color("bf83cf")
-	var sky:= Color("95ebff")
-	var light:= Color("cefcff")
-	var h:= _face(p,skin,Color("d69291"),violet,ink,ink,0.23,1.1,Color("a14456"))
-	h.sphere(MeshKit.t(Vector3(0,0.22,-0.032)),0.121,20,12,rose,Vector3(1.05,0.78,1))
+	var skin:= Color("ffe4d8")
+	var shade:= Color("e7baae")
+	var ink:= Color("281c2a")
+	var violet:= Color("a25496")
+	var gold:= Color("edad30")
+	var h:= _head_base(skin,shade,0.94)
+	p.lid = _lid(skin)
+	p.mouth = _mouth_mesh()
+	_lips(h,Color("a24456"),0.0024,0.018)
 	for sd: float in [-1,1]:
-		var eye:= Vector3(sd*0.038,0.148,0.103)
-		h.sphere(MeshKit.t(eye,Vector3(0,0,0.23*sd)),0.023,18,9,ink,Vector3(1.15,0.64,0.29))
-		h.sphere(MeshKit.t(eye+Vector3.BACK*0.007),0.006,12,8,Color("eeeeff"))
-		for j in 12:
-			var a:= TAU*j/12
-			var b:= TAU*(j+1)/12
-			_seg(h,Vector3(sd*0.107,0.086+cos(a)*0.029,sin(a)*0.021),Vector3(sd*0.107,0.086+cos(b)*0.029,sin(b)*0.021),0.009,0.009,7,Color("edb834"))
-		for j in 7:
-			var u:= j/6.0
-			var root:= Vector3(sd*(0.008+u*0.085),0.242,0.057-u*0.065)
-			var tip:= Vector3(sd*(0.019+0.287*u),0.856-0.25*u+0.111*sin(j*4.0+sd),-0.121+0.102*cos(j*3))
-			# Each lock fans up, then hooks back into a fine curl.
-			var prev:= root
-			for step in range(1,15):
-				var t:= step/14.0
-				var at:= root.lerp(tip,t)
-				at.x += sd*(0.048*sin(TAU*t+u*2)*sin(PI*t)+0.09*sin(PI*t*t*t))
-				at.y -= maxf(0,t-0.84)*0.51
-				at.z += 0.054*sin(j*2.4)*sin(t*PI)
-				var w:= (0.052-u*0.021)*(1.0-0.67*t*t)
-				var c:= rose.lerp(violet,0.29*(j%3)+t*0.16)
-				_seg(h,prev,at,w*(1.073-t*t),maxf(0.001,w*(1.012-t*t)),8,c,false,Color("ffe3f6"),0.76)
-				prev = at
+		var eye:= Vector3(sd*0.039,0.148,0.097)
+		h.sphere(MeshKit.t(eye,Vector3(0,0,0.25*sd)),0.0238,20,12,Color(ink,0),Vector3(1.19,0.67,0.28))
+		h.sphere(MeshKit.t(eye+Vector3.BACK*0.0066),0.0074,15,9,Color("9b88be",0))
+		h.sphere(MeshKit.t(eye+Vector3.BACK*0.012),0.0049,10,7,Color("faf2ff",0))
+		_seg(h,Vector3(sd*0.016,0.167,0.101),Vector3(sd*0.066,0.192,0.082),0.0041,0.0016,8,Color(ink,0))
+		for j in 5:
+			var start:= Vector3(sd*(0.039+0.0056*j),0.161+0.0005*j,0.099-j*0.001)
+			_seg(h,start,start+Vector3(sd*(0.005+j*0.001),0.009,0.001),0.0022,0.0001,6,Color(ink,0))
+		# Stud, angled gold hoop and a narrow specular edge.
+		h.sphere(MeshKit.t(Vector3(sd*0.095,0.121,0.002)),0.009,12,7,gold)
+		for j in 32:
+			var a:= TAU*j/32
+			var b:= TAU*(j+1)/32
+			var mid:= Vector3(sd*0.102,0.088,0.004)
+			var axis:= Vector3(0.013*sd,0,0.021)
+			_seg(h,mid+Vector3.UP*cos(a)*0.026+axis*sin(a),mid+Vector3.UP*cos(b)*0.026+axis*sin(b),0.008,0.008,8,gold.lightened(0.45*pow(maxf(sin(a),0),8)),false)
+	UroForm.hair(h)
 	p.head = h
-	# Opaque sky panels overlap around the whole body during aerial poses.
 	var c:= _k()
-	c.loft(Transform3D(),[[-0.094,0.162,0.112,0,sky],[0.075,0.125,0.098,0,Color("509ebc")],[0.213,0.155,0.119,0,sky],[0.35,0.19,0.133,0,light],[0.43,0.163,0.101,0,sky]],20)
-	_traps(c,skin,0.87)
-	_seg(c,Vector3(0,0.385,0),Vector3(0,0.578,0),0.061,0.054,15,skin)
-	_seg(c,Vector3(0,0.487,0),Vector3(0,0.515,0),0.063,0.063,16,ink)
-	p.hips = _k().loft(Transform3D(),[[-0.153,0.191,0.135,0,sky],[0,0.183,0.131,0,light],[0.075,0.143,0.114,0,sky]],18)
-	for sd: float in [-1,1]:
-		for j in 3:
-			_lock(c,Vector3(-sd*0.067,0.252+j*0.04,0.131),Vector3(sd*(0.28+j*0.036),0.294+j*0.073,0.03),0.057,Vector3(0,-0.043,0.051),sky,light)
-			_lock(p.hips,Vector3(-0.09*sd,-0.053,0.124),Vector3(sd*(0.31+j*0.035),0.04+j*0.047,-0.06),0.061,Vector3(0,-0.051,0.065),sky,light)
-		p["dg_hair_1" if sd>0 else "dg_hair_2"] = _hair_tuft(rose,violet,0.18,0.023)
+	# A continuous skin-coloured waist bridges the spine and hip joints.
+	c.loft(Transform3D(),[[-0.083,0.142,0.104,0,skin],[-0.015,0.129,0.103,0,skin],
+		[0.083,0.11,0.091,0,skin],[0.152,0.122,0.097,0,skin],[0.219,0.15,0.11,0,skin],
+		[0.319,0.161,0.115,0,skin],[0.406,0.162,0.102,0,skin],[0.46,0.138,0.08,-0.006,skin],
+		[0.489,0.059,0.055,0,skin]],26)
+	_seg(c,Vector3(0,0.385,0),Vector3(0,0.578,0),0.06,0.048,20,skin)
+	_seg(c,Vector3(0,0.51,0),Vector3(0,0.537,0),0.055,0.055,20,ink)
+	for sd:float in [-1,1]:
+		_seg(c,Vector3(sd*0.033,0.464,0),Vector3(sd*0.172,0.437,0),0.047,0.042,20,skin)
+		_seg(c,Vector3(sd*0.02,0.437,0.091),Vector3(sd*0.115,0.449,0.057),0.0024,0.001,7,Color(shade,0))
+		_seg(c,Vector3(sd*0.019,0.199,0.111),Vector3(sd*0.062,0.177,0.092),0.0031,0.0012,7,Color(shade,0))
+	c.sphere(MeshKit.t(Vector3(0,0.046,0.097)),0.0039,9,6,Color("be887c",0),Vector3(0.74,2.35,0.42))
 	p.spine = c
-	_arms(p,skin,skin,skin,violet,0.84)
-	_legs(p,skin,skin,skin,0.91,0.96,skin.darkened(0.09),true)
+	p.hips = _k().loft(Transform3D(),[[-0.075,0.154,0.121,0,skin],[-0.021,0.185,0.13,0,skin],
+		[0.043,0.163,0.116,0,skin],[0.093,0.129,0.099,0,skin]],26)
+	p.sky_upper = UroForm.sky(true)
+	p.sky_lower = UroForm.sky(false)
+	_arms(p,skin,skin,skin,violet,0.754)
+	p.hand_r_open = _uro_hand(skin,violet)
+	_legs(p,skin,skin,skin,0.922,1.06,skin.darkened(0.09),true)
 	for side: String in ["l","r"]:
-		_seg(p["el_"+side],Vector3(0,-0.21,0),Vector3(0,-0.233,0),0.04,0.04,12,ink)
+		_seg(p["el_"+side],Vector3(0,-0.21,0),Vector3(0,-0.233,0),0.036,0.036,14,ink)
+		var leg: MeshKit = p["hip_"+side]
+		leg.loft(Transform3D(),[[-0.346,0.067,0.067,0.012,skin],[-0.24,0.086,0.082,0.014,skin],
+			[-0.095,0.097,0.102,0.002,skin],[-0.04,0.096,0.107,0,skin],[0.014,0.082,0.091,0,skin]],22)
 
 static func fur_ring(k: MeshKit, center: Vector3, b: Basis, r: float, length: float, n: int) -> void:
 	for j in n:
