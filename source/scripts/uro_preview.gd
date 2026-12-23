@@ -108,10 +108,10 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 
 func _frame() -> void:
-	var focus:=1.15 if kit=="uro" else 1.005
-	var height:=2.54 if kit=="uro" else 2.27
-	lens.position.y=lerpf(focus,1.614,zoom)
-	lens.fov=rad_to_deg(2.0*atan(lerpf(height,1.53 if kit=="uro" else 1.05,zoom)/8.9))
+	var focus:=0.91 if kit=="uro" else 1.005
+	var height:=2.05 if kit=="uro" else 2.27
+	lens.position.y=lerpf(focus,1.35 if kit=="uro" else 1.614,zoom)
+	lens.fov=rad_to_deg(2.0*atan(lerpf(height,1.05 if kit=="uro" else 1.05,zoom)/8.9))
 	model.rotation.y=turn
 
 func _process(dt: float) -> void:

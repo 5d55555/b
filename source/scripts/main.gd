@@ -241,6 +241,7 @@ func _build_menus() -> void:
 	menu_root.theme = _theme
 	_build_title()
 	panels["settings"] = _panel("设置", [])
+	panels["lens"] = _panel("镜头设置", [])
 	panels["help"] = _panel("操作说明", [])
 	panels["pause"] = _panel("暂停", [["继续", _resume], ["设置", func (): _open_settings("pause")], ["操作说明", func (): _show_panel("help")], ["重新开始", _restart], ["返回标题", _quit_to_title]])
 	panels["result"] = _panel("", [["战斗回放", start_replay], ["再战一场", _restart], ["返回标题", _quit_to_title]])
@@ -321,7 +322,7 @@ func _build_title() -> void:
 	v.add_child(_button("设置", func (): _open_settings("title")))
 	v.add_child(_button("操作说明", func (): _show_panel("help")))
 	var note:= Label.new()
-	note.text = "v20.7   /   新宿 × 仙台    ·    %d 名角色可选    ·    非官方同人作品" % Kits.ORDER.size()
+	note.text = "v20.8   /   新宿 × 仙台    ·    %d 名角色可选    ·    非官方同人作品" % Kits.ORDER.size()
 	note.add_theme_font_size_override("font_size", 18)
 	note.add_theme_color_override("font_color", Color(0.85, 0.85, 0.9))
 	note.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
@@ -519,8 +520,8 @@ func _show_panel(name: String) -> void:
 		p.reset_size()
 		p.position = (menu_root.size - p.size) * 0.5
 const HELP_PAGES:= [
-	["训练与视角", "在选角页点「训练场」，宿傩固定在原地，血量耗尽后回满。开场可直接使用领域。\n点暂停左侧的视角键，依次切换第一、第三和第二人称。第二人称从宿傩眼中看自己。点右侧切换锁定或滑动，电脑按 V 和 L。\n乌鹭在领域内可隔空扭曲目标周围的天空，石流龙在领域内咒力放出必中。术式熔断时，乌鹭的天空消失，飞行和偏转停止。"],
-	["仙台 · v20.7", "选角时可切换新宿与仙台。仙台站西口有两侧楼梯，可登上步行平台。向车站反方向走可到达定禅寺通的中央绿道。\n胀相 · 穿血命中后凝聚血珠。赤鳞跃动强化近身战，超新星消耗血珠。\n乌鹭亨子 · 扭空偏转正面攻击，反弹飞来的斩击，趁势打出宇守罗弹。\n石流龙 · 近战和花岗岩爆射命中积累输出，极射贯穿建筑。\n黑沐死 · 虫群持续啃噬，烂生刀延迟孵化。每场可再生一次。"],
+	["训练与视角", "在选角页点「训练场」，宿傩固定在原地，血量耗尽后回满。开场可直接使用领域。\n点发言下方的人称键，依次切换第一、第三和第二人称。第二人称从宿傩眼中看自己。点右侧切换锁定或滑动，电脑按 V 和 B。设置里的「镜头设置」可选开局人称、调视野和跟随距离。\n乌鹭在领域内可隔空扭曲目标周围的天空，石流龙在领域内咒力放出必中。术式熔断时，乌鹭的天空消失，飞行和偏转停止。"],
+	["仙台 · v20.8", "选角时可切换新宿与仙台。仙台站西口有两侧楼梯，可登上步行平台。向车站反方向走可到达定禅寺通的中央绿道。\n胀相 · 穿血命中后凝聚血珠。赤鳞跃动强化近身战，超新星消耗血珠。\n乌鹭亨子 · 扭空偏转正面攻击，反弹飞来的斩击，趁势打出宇守罗弹。\n石流龙 · 近战和花岗岩爆射命中积累输出，极射贯穿建筑。\n黑沐死 · 虫群持续啃噬，烂生刀延迟孵化。每场可再生一次。"],
 	["新宿决战 · v16", "五条悟与乙骨悟　长按苍蓄力，松手进入维持。向上拖动升高，向左拖动左移。轻点取消，再次原地长按则发动牵引，绕自身一圈后消散。向维持中的苍发射赫可融合成无限制的虚式「茈」。\n点「结印」切换帝释天印。领域槽与咒力足够时直接点领域就能瞬发。结印时移速和拳力下降，对拳处于劣势。宿傩会瞄准结印与咏唱的空隙。\n双方近战命中时差小于 0.1 秒会互相格挡。拳击消耗咒力，咒力不足时威力下降。黑闪让反转术式在 12 秒内增强，冷却缩短。\n无量空处命中宿傩时，使其僵直 1 秒并受到 9 秒脑伤。伏魔御厨子按咒力维持，玩家再次点领域可以收起。"],
 	["束缚 · 语音与对手", "开启语音后，依次念出三段。\n第一段「束缚」。第二段选一个代价「献出体力」「献出咒力」「舍弃领域」「舍弃反转」。第三段选一个收益「强化输出」「提升速度」「恢复咒力」。\n举例「束缚，献出体力，强化输出」。付出 12% 最大体力，换取 15 秒输出提升 24%。宿傩在 12 米内能听到立誓。双方的束缚各自生效。\n选角页点「模型设置」可切换离线、DeepSeek 或本机 Codex CLI。启用后可选择账户模型与思考强度，由宿傩根据文字战报做判断。默认低强度，模型默认对束缚持保守态度。"],
 
@@ -572,12 +573,85 @@ func _help_turn(d: int) -> void:
 		p.reset_size()
 		p.position = (menu_root.size - p.size) * 0.5
 var _settings_from:= "title"
+func _open_lens() -> void:
+	var body: VBoxContainer = panels.lens.get_node("VBoxContainer/Body")
+	for old in body.get_children():
+		body.remove_child(old)
+		old.queue_free()
+	var choices:= HBoxContainer.new()
+	choices.alignment=BoxContainer.ALIGNMENT_CENTER
+	body.add_child(choices)
+	var group:=ButtonGroup.new()
+	for i in Settings.VIEW_NAMES.size():
+		var b:=_button(Settings.VIEW_NAMES[i],func ():
+			Settings.start_view=i
+			Settings.save())
+		b.custom_minimum_size=Vector2(250,58)
+		b.toggle_mode=true
+		b.button_group=group
+		b.button_pressed=i==Settings.start_view
+		choices.add_child(b)
+	var tip:=Label.new()
+	tip.text="上方选择下局的开局视角。视野越小，画面越近。"
+	tip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	tip.add_theme_font_size_override("font_size",21)
+	body.add_child(tip)
+	for i in 4:
+		var follow:=i==3
+		var row:=HBoxContainer.new()
+		body.add_child(row)
+		var name_lbl:=Label.new()
+		name_lbl.text="第三人称跟随距离" if follow else Settings.VIEW_NAMES[i]+"视野"
+		name_lbl.custom_minimum_size.x=224
+		name_lbl.add_theme_font_size_override("font_size",24)
+		row.add_child(name_lbl)
+		var slider:=HSlider.new()
+		slider.name="Distance" if follow else "Fov%d"%i
+		slider.custom_minimum_size=Vector2(440,66)
+		slider.min_value=1.5 if follow else 40.0
+		slider.max_value=7.0 if follow else 105.0
+		slider.step=0.05 if follow else 1.0
+		slider.value=Settings.follow_distance if follow else Settings.view_fov[i]
+		row.add_child(slider)
+		var value_lbl:=Label.new()
+		value_lbl.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		value_lbl.custom_minimum_size.x=110
+		value_lbl.add_theme_font_size_override("font_size",24)
+		row.add_child(value_lbl)
+		var update:=func (v:float):
+			value_lbl.text=("%.2f 米"%v) if follow else ("%.0f°"%v)
+			if follow:
+				Settings.follow_distance=v
+			else:
+				Settings.view_fov[i]=v
+		update.call(slider.value)
+		slider.value_changed.connect(update)
+		slider.drag_ended.connect(func (changed:bool):
+			if changed:
+				Settings.save())
+	var foot:=HBoxContainer.new()
+	foot.alignment=BoxContainer.ALIGNMENT_CENTER
+	body.add_child(foot)
+	foot.add_child(_button("恢复默认",func ():
+		Settings.start_view=Battle.View.FIRST
+		Settings.follow_distance=Settings.FOLLOW_DEFAULT
+		Settings.view_fov=Settings.FOV_DEFAULT.duplicate()
+		Settings.save()
+		_open_lens()))
+	foot.add_child(_button("保存并返回",_close_lens))
+	_show_panel("lens")
+
+func _close_lens() -> void:
+	Settings.save()
+	_open_settings(_settings_from)
+
 func _open_settings(from: String) -> void:
 	_settings_from = from
 	if not Voice.status_changed.is_connected(_on_voice_status):
 		Voice.status_changed.connect(_on_voice_status)
 	var body: VBoxContainer = panels["settings"].get_node("VBoxContainer/Body")
 	for c in body.get_children():
+		body.remove_child(c)
 		c.queue_free()
 	var rows:= [
 		["画质", func (): return Settings.quality_label(), func ():
@@ -588,6 +662,7 @@ func _open_settings(from: String) -> void:
 		["帧率上限", func (): return "%d FPS" % Settings.fps_cap, func ():
 			Settings.fps_cap = 30 if Settings.fps_cap == 60 else 60
 			Settings.apply_engine()],
+		["镜头设置", func (): return Settings.VIEW_NAMES[Settings.start_view]+" 开局", _open_lens],
 		["视角灵敏度", func (): return "%.1f" % Settings.look_sens, func ():
 			var steps:= [0.6, 0.8, 1.0, 1.3, 1.6, 2.0]
 			var i:= 0
@@ -790,6 +865,9 @@ func _on_back() -> void:
 		return
 	if hud.editing:
 		hud.end_layout_edit(false)
+		return
+	if panels.lens.visible:
+		_close_lens()
 		return
 	if panels["settings"].visible or panels["help"].visible:
 		_show_panel("pause" if battle and get_tree().paused else "none")
@@ -7030,17 +7108,22 @@ var say_send: Button
 var life_check:= ""
 func _say_menu() -> void:
 	say_entry = _button("发言",_say_open)
-	say_entry.custom_minimum_size = Vector2(92,50)
+	say_entry.custom_minimum_size = Vector2(100,50)
 	say_entry.add_theme_font_size_override("font_size",21)
 	say_entry.add_theme_color_override("font_color",Color("bceaff"))
 	say_entry.visible = false
 	menu_root.add_child(say_entry)
 	agito_entry = _button("颚吐",_call_agito)
-	agito_entry.custom_minimum_size = Vector2(124,50)
+	agito_entry.custom_minimum_size = Vector2(100,50)
 	agito_entry.add_theme_font_size_override("font_size",19)
 	agito_entry.add_theme_color_override("font_color",Color("dbb6ff"))
 	agito_entry.hide()
 	menu_root.add_child(agito_entry)
+	for entry: Button in [say_entry,agito_entry]:
+		for state in ["normal","hover","pressed"]:
+			var style:=entry.get_theme_stylebox(state).duplicate() as StyleBoxFlat
+			style.set_content_margin_all(4)
+			entry.add_theme_stylebox_override(state,style)
 	var pane:= _panel("战斗暂停   /   发言与束缚",[])
 	panels.speech = pane
 	pane.get_node("VBoxContainer/Title").add_theme_font_size_override("font_size",27)
@@ -7151,12 +7234,14 @@ func _say_frame() -> void:
 	if agito_entry.visible:
 		var pet:= battle.roster.ally_of("agito")
 		agito_entry.scale = Vector2.ONE*hud._scale
-		agito_entry.position = Vector2(menu_root.size.x*0.5+44*hud._scale,9*hud._scale)
+		agito_entry.position = hud.top_slots.agito.position
+		agito_entry.size = hud.top_slots.agito.size/hud._scale
 		agito_entry.text = "在场 %d"%ceili(pet.life) if pet else ("冷却 %d"%ceili(battle.agito_cool) if battle.agito_cool>0 else "颚吐")
 	if allow:
 		var sc:= hud._scale
 		say_entry.scale = Vector2.ONE*sc
-		say_entry.position = Vector2(menu_root.size.x*0.5-142*sc,9*sc)
+		say_entry.position = hud.top_slots.say.position
+		say_entry.size = hud.top_slots.say.size/sc
 	if panels.speech.visible:
 		panels.speech.position = Vector2((menu_root.size.x-panels.speech.size.x)*0.5,10)
 func _call_agito() -> void:
@@ -8336,12 +8421,26 @@ func _test_motion202() -> void:
 			var lower:=r.joints.hips.get_node_or_null("sky_lower") as MeshInstance3D
 			var bank:=MeshKit.group("body_uro")
 			r.sky_effect.set_enabled(false)
+			var box: AABB=r.extras.uro_hair.mesh.get_aabb()
+			ck.call("Uro hanging hair",box.position.y+0.18 < -0.40 and box.end.y+0.18 < 0.32)
+			var lower_node: MeshInstance3D=r.joints.hips.get_child(0)
+			var skeleton: Skeleton3D=r.extras.lower_rig
+			var skin_ok:=lower_node.get_node(lower_node.skeleton)==skeleton and lower_node.skin.get_bind_count()==4
+			var lower_data:=lower_node.mesh.surface_get_arrays(0)
+			var weights: PackedFloat32Array=lower_data[Mesh.ARRAY_WEIGHTS]
+			var points: PackedVector3Array=lower_data[Mesh.ARRAY_VERTEX]
+			skin_ok=skin_ok and weights.size()==points.size()*4
+			for vi in points.size():
+				var wi:=vi*4
+				var sum:=weights[wi]+weights[wi+1]+weights[wi+2]+weights[wi+3]
+				skin_ok=skin_ok and absf(sum-1.0)<0.0001
+			ck.call("Uro skin and normalized weights",skin_ok)
 			var body_only:=_visible_triangles(r)
-			ck.call("Uro visible body during burnout %d"%body_only,body_only>=120000 and body_only<tris)
+			ck.call("Uro visible body during burnout %d"%body_only,body_only>=200000 and body_only<tris)
 			r._set_hand("l","fist")
 			r._set_hand("r","fist")
 			var combat_tris:=_visible_triangles(r)
-			ck.call("Uro burnout closed fists %d"%combat_tris,combat_tris>=120000)
+			ck.call("Uro burnout closed fists %d"%combat_tris,combat_tris>=200000)
 			r._set_hand("l","open")
 			r._set_hand("r","open")
 			r.sky_effect.set_enabled(true)
@@ -8355,6 +8454,15 @@ func _test_motion202() -> void:
 				r.animate(1.0/60)
 			ck.call("Uro cast displaces sky on this actor only",sky.elapsed>0 and sky.strength>0.38 and instance.sky_effect.strength==0 and absf(r.extras.uro_hair.rotation.z)>0.0001)
 			instance.free()
+			var follows:=true
+			for pose_name in ["knee_drive","kick","relaxed"]:
+				r.pose(pose_name)
+				for step in 12:
+					r.animate(1.0/60.0)
+					for joint in ["hip_l","hip_r","spine"]:
+						var bone:=skeleton.find_bone(joint)
+						follows=follows and skeleton.get_bone_pose(bone).is_equal_approx(r.joints[joint].transform)
+			ck.call("Uro raises knee, kicks and returns to rest",follows)
 			for tick in 100:
 				r.animate(1.0/60)
 			ck.call("Uro settles after cast",sky.strength<0.01)

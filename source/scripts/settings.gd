@@ -15,6 +15,13 @@ var vibration:= true
 var sfx_volume:= 1.0
 var bgm_volume:= 0.6
 var look_sens:= 1.0
+# Same order as Battle.View. Defaults only affect the start of a match.
+const VIEW_NAMES:= ["第一人称","第三人称","第二人称"]
+const FOV_DEFAULT:= [75.0,62.0,72.0]
+const FOLLOW_DEFAULT:= 3.0
+var start_view:= 0
+var view_fov:= FOV_DEFAULT.duplicate()
+var follow_distance:= FOLLOW_DEFAULT
 var joy_fixed:= true
 var btn_size:= 1.0
 var btn_alpha:= 0.95
@@ -72,6 +79,10 @@ func save() -> void:
 	cf.set_value("audio", "sfx", sfx_volume)
 	cf.set_value("audio", "bgm", bgm_volume)
 	cf.set_value("game", "look_sens", look_sens)
+	cf.set_value("camera","start_view",start_view)
+	cf.set_value("camera","distance",follow_distance)
+	for i in VIEW_NAMES.size():
+		cf.set_value("camera","fov_%d"%i,view_fov[i])
 	cf.set_value("controls", "joy_fixed", joy_fixed)
 	cf.set_value("controls", "btn_size", btn_size)
 	cf.set_value("controls", "btn_alpha", btn_alpha)
@@ -107,6 +118,10 @@ func _load() -> void:
 	sfx_volume = clampf(float(cf.get_value("audio", "sfx", sfx_volume)), 0.0, 1.0)
 	bgm_volume = clampf(float(cf.get_value("audio", "bgm", bgm_volume)), 0.0, 1.0)
 	look_sens = clampf(float(cf.get_value("game", "look_sens", look_sens)), 0.4, 2.0)
+	start_view = clampi(int(cf.get_value("camera","start_view",0)),0,VIEW_NAMES.size()-1)
+	follow_distance = clampf(float(cf.get_value("camera","distance",FOLLOW_DEFAULT)),1.5,7.0)
+	for i in VIEW_NAMES.size():
+		view_fov[i] = clampf(float(cf.get_value("camera","fov_%d"%i,FOV_DEFAULT[i])),40,105)
 	joy_fixed = bool(cf.get_value("controls", "joy_fixed", joy_fixed))
 	btn_size = clampf(float(cf.get_value("controls", "btn_size", btn_size)), 0.6, 1.6)
 	btn_alpha = clampf(float(cf.get_value("controls", "btn_alpha", btn_alpha)), 0.4, 1.0)

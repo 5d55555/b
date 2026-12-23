@@ -3,6 +3,7 @@ extends Node3D
 const UroForm:= preload("res://scripts/uro_form.gd")
 const UroSky:= preload("res://scripts/uro_sky.gd")
 var sky_effect: UroSky
+var _hair_time:=0.0
 const JOINTS:= ["hips", "spine", "head", "sh_l", "el_l", "sh_r", "el_r", "hip_l", "kn_l", "hip_r", "kn_r"]
 const POSES:= {
 	"slip_left": {"hips": Vector3(0, 16, -5), "spine": Vector3(18, -30, -13), "head": Vector3(-14, 12, 10), "sh_l": Vector3(-48, -13, 23), "el_l": Vector3(-107, 0, 0), "sh_r": Vector3(-32, 18, -18), "el_r": Vector3(-124, 0, 0), "hip_l": Vector3(-34, 0, 10), "kn_l": Vector3(36, 0, 0), "hip_r": Vector3(5, 0, -8), "kn_r": Vector3(22, 0, 0)},
@@ -412,6 +413,8 @@ func _secondary(dt: float) -> void:
 			wing_y = wsd * sin(_breath * 1.25 - ph) * (0.14 + 0.12 * run_amt)
 		n.rotation = Vector3(rest.x + rot.x, rest.y + wing_y, rest.z + rot.y)
 func sync_mirrors() -> void:
+	if extras.has("lower_rig"):
+		UroForm.sync_lower(self)
 	# Lower arms protect the body during strikes, form lower Enmaten mudra during chants/domain, and brace the Furnace seal during Fuga.
 	for m in mirrors:
 		var src: String = m["src"]
@@ -466,9 +469,15 @@ func hit_flash(col:= Color.WHITE, amount:= 1.0) -> void:
 func animate(dt: float) -> void:
 	if sky_effect:
 		sky_effect.advance(dt,active_pose,run_amt)
-		var t:=sky_effect.elapsed if sky_effect.enabled else 0.0
-		var sway:=0.032+0.055*sky_effect.strength
-		extras.uro_hair.rotation=Vector3(sway*sin(2.4*t),0.042*sin(1.2*t),sway*sin(1.8*t))
+		_hair_time+=dt
+		var t:=_hair_time
+		var sway:=0.024+0.045*sky_effect.strength+0.035*run_amt
+		# Relaxed below the crown in every state. A small trailing rotation
+		# compensates head pitch and lets the ends follow motion and casts.
+		var pitch:=clampf(-joints.head.rotation.x*0.74,-0.12,0.55)
+		var target:=Vector3(pitch+0.14*run_amt+sway*sin(2.4*t),0.036*sin(1.2*t),sway*sin(1.8*t))
+		var hair: Node3D = extras.uro_hair
+		hair.rotation=hair.rotation.lerp(target,1.0-exp(-10.0*dt))
 	if parry_left>0.0:
 		parry_left=maxf(0.0,parry_left-dt)
 		if lying<0.1 and active_pose not in ["down","hit","stun"]:
@@ -570,6 +579,9 @@ static func _baked_parts(key: String) -> Dictionary:
 static func _bake_parts(key: String, parts: Dictionary) -> Dictionary:
 	var out:= {}
 	for j: String in parts:
+		if parts[j] is ArrayMesh:
+			out[j]=parts[j]
+			continue
 		var mesh:=(parts[j] as MeshKit).commit()
 		if MeshKit.bake_mode and mesh.get_surface_count()>0:
 			var tool:=SurfaceTool.new()

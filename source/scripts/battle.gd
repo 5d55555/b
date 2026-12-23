@@ -85,13 +85,14 @@ var _combo_t:= 0.0
 var training:= false
 const TRAINING_ANCHOR:= Vector3(0,0,-3.5)
 enum View { FIRST, THIRD, SECOND }
-var view_mode:= View.FIRST
+var view_mode: int = View.FIRST
 var view_locked:= [false,true,true]
 var observer_yaw:= 0.0
 var observer_pitch:= 0.0
 
 func setup(m: Node, seed_value: int, autoplay:= false, kit:= "") -> void:
 	main = m
+	view_mode = Settings.start_view
 	hud = m.hud
 	cam = m.cam
 	arena = m.arena
@@ -2899,7 +2900,13 @@ func _view_input(inp: Dictionary) -> void:
 func _follow_camera() -> Vector3:
 	var anchor:= gojo.eye()
 	var side:= Vector3(-cos(gojo.look_yaw),0,sin(gojo.look_yaw))
-	var end:= anchor-gojo.aim_dir()*4.1+side*0.82+Vector3.UP*0.72
+	# Move closer to shoulder height as the player zooms in. Scale the
+	# side offset with the lens so a narrow FOV keeps the character in shot.
+	var distance:= Settings.follow_distance
+	var lens:= tan(deg_to_rad(Settings.view_fov[View.THIRD]*0.5))
+	var offset:= minf(0.82,distance*lens*0.42)
+	var height:= clampf(distance*0.15-0.76,-0.55,0.38)
+	var end:= anchor-gojo.aim_dir()*distance+side*offset+Vector3.UP*height
 	end.y = maxf(0.42,end.y)
 	var dir:= anchor.direction_to(end)
 	var wall:= arena.find_building(anchor,dir,anchor.distance_to(end)+0.2)
@@ -3023,7 +3030,7 @@ func _camera(rdt: float) -> void:
 		cam.fov = 75.0
 	elif state=="fight" and view_mode!=View.FIRST:
 		snap_cam = true
-		cam.fov = 72.0 - 6.0*_fov_kick
+		cam.fov = Settings.view_fov[view_mode] - 6.0*_fov_kick
 		if view_mode==View.THIRD:
 			pos = _follow_camera()
 			look = sukuna.center() if view_locked[view_mode] else gojo.eye()+gojo.aim_dir()*12
@@ -3037,7 +3044,7 @@ func _camera(rdt: float) -> void:
 		fp = true
 	if fp:
 		var bob:= Vector3(0, sin(t_total * 9.0) * 0.03 * gojo.move_world.length(), 0)
-		cam.fov = 75.0 - 10.0 * _fov_kick
+		cam.fov = (Settings.view_fov[View.FIRST] if state=="fight" else 75.0) - 10.0 * _fov_kick
 		cam.global_transform = Transform3D(Basis.looking_at(gojo.aim_dir(), Vector3.UP), gojo.eye() + bob + sh)
 		_cam_pos = cam.global_position
 		_cam_look = cam.global_position + gojo.aim_dir() * 10.0

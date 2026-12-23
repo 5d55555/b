@@ -25,6 +25,7 @@ func run(m: Node) -> void:
 	var font:= ThemeDB.fallback_font
 	var sample:= "仙台駅西口定禅寺通胀相穿血百敛赤鳞跃动超新星乌鹭亨子折面扭空宇守罗弹石流龙花岗岩爆射轰拳黑沐死蜚蠊群烂生刀孵化土中蠕定单性生殖"
 	sample+="侧面正面预览近景扭空返回全身左右拖动旋转训练场第一二三人称锁定视角滑动天幕折界花岗岩炮阵必中隔空抓取"
+	sample+="镜头设置上方选择下局的开局视角视野越小画面越近第三人称跟随距离米°恢复默认保存并返回"
 	var missing:= ""
 	for i in sample.length():
 		if not font.has_char(sample.unicode_at(i)):
@@ -138,6 +139,7 @@ func run(m: Node) -> void:
 			check("replay seek",a.map_id=="sendai" and a.sendai.slots.size()==4)
 			m.replay.close()
 			await m.get_tree().process_frame
+	await _lens(m)
 	await _practice(m)
 	a.set_mode("normal")
 	a.reset_destruction()
@@ -185,6 +187,93 @@ func _tap_view(m: Node, key: Label) -> void:
 	m.hud._input(e)
 	m._v12_run({"move":Vector2.ZERO},1)
 
+func _top_keys(m: Node) -> void:
+	for vs in [Vector2(1280,720),Vector2(1536,709),Vector2(1600,720),Vector2(1280,960),Vector2(1280,1280),Vector2(2560,1440)]:
+		var slots:=Hud.top_controls(vs)
+		var ok:=true
+		for a in slots:
+			ok=ok and Rect2(Vector2.ZERO,vs).encloses(slots[a])
+			for b in slots:
+				if a!=b and slots[a].grow(2).intersects(slots[b]):
+					ok=false
+		check("top hit targets %s"%vs,ok)
+	m._say_frame()
+	var keys: Array[Rect2]=[m.say_entry.get_global_rect(),m.agito_entry.get_global_rect(),m.hud.top_slots.pause,
+		m.hud.view_button.get_global_rect(),m.hud.lock_button.get_global_rect()]
+	var safe:bool=m.say_entry.visible and m.agito_entry.visible and m.hud.lock_button.visible
+	for i in keys.size():
+		for j in i:
+			safe=safe and not keys[i].intersects(keys[j])
+	check("live speech, summon, pause, view, lock %s"%str(keys),safe)
+	for key in [m.say_entry,m.agito_entry]:
+		var e:=InputEventScreenTouch.new()
+		e.index=6
+		e.pressed=true
+		e.position=key.get_global_rect().get_center()
+		m.hud._input(e)
+		check(key.text+" no camera action",m.battle.view_mode==Battle.View.THIRD and m.battle.view_locked[1] and not m.hud._look.has(6))
+		e.pressed=false
+		m.hud._input(e)
+
+func _lens(m: Node) -> void:
+	m._open_settings("title")
+	await m.get_tree().process_frame
+	await m.get_tree().process_frame
+	check("settings fit %s"%m.panels.settings.size,m.panels.settings.size.y<=720)
+	var body:=m.panels.settings.get_node("VBoxContainer/Body") as VBoxContainer
+	for btn in body.get_child(0).get_children():
+		if btn.text.begins_with("镜头设置"):
+			btn.pressed.emit()
+	await m.get_tree().process_frame
+	await m.get_tree().process_frame
+	var panel: PanelContainer=m.panels.lens
+	check("lens fits %s"%panel.size,panel.visible and panel.size.x<=1280 and panel.size.y<=720)
+	var option: Button=panel.get_node("VBoxContainer/Body").get_child(0).get_child(1)
+	option.pressed.emit()
+	for i in 3:
+		panel.find_child("Fov%d"%i,true,false).value=[71,56,82][i]
+	panel.find_child("Distance",true,false).value=2.65
+	m._on_back()
+	Settings.start_view=0
+	Settings.follow_distance=7
+	Settings.view_fov=Settings.FOV_DEFAULT.duplicate()
+	Settings._load()
+	check("lens persistence",Settings.start_view==1 and is_equal_approx(Settings.follow_distance,2.65) and Settings.view_fov==[71.0,56.0,82.0])
+	for mode in [Battle.View.THIRD,Battle.View.SECOND,Battle.View.FIRST]:
+		Settings.start_view=mode
+		await m.start_battle(807,true,"uro",true)
+		var b:Battle=m.battle
+		b.set_process(false)
+		b.bot=null
+		m._v12_run({},3)
+		check("start view %d FOV %.2f"%[mode,b.cam.fov],b.view_mode==mode and is_equal_approx(b.cam.fov,Settings.view_fov[mode]) and b.vm.visible==(mode==0) and b.sukuna.rig.visible!=(mode==2))
+		if mode==Battle.View.THIRD:
+			var head:=b.gojo.position+Vector3.UP*1.83
+			var near:=b.cam.unproject_position(b.gojo.position).y-b.cam.unproject_position(head).y
+			Settings.follow_distance=4.1
+			Settings.view_fov[1]=72
+			b._camera(0)
+			var far:=b.cam.unproject_position(b.gojo.position).y-b.cam.unproject_position(head).y
+			Settings.follow_distance=Settings.FOLLOW_DEFAULT
+			Settings.view_fov[1]=Settings.FOV_DEFAULT[1]
+			b._camera(0)
+			var feet:=b.cam.unproject_position(b.gojo.position)
+			var top:=b.cam.unproject_position(head)
+			var screen:=b.cam.get_viewport().get_visible_rect()
+			var ratio:=(feet.y-top.y)/screen.size.y
+			check("third person near %.1f far %.1f default %.1f%%"%[near,far,100*ratio],near>far*1.5 and ratio>0.42 and screen.has_point(feet) and screen.has_point(top))
+	m.toggle_pause()
+	m._open_settings("pause")
+	m._open_lens()
+	m.panels.lens.find_child("Fov0",true,false).value=68
+	m._close_lens()
+	m._show_panel("pause")
+	m._resume()
+	m._v12_run({},2)
+	check("resume uses new lens",is_equal_approx(m.cam.fov,68.0) and m.battle.view_mode==Battle.View.FIRST)
+	Settings.view_fov=Settings.FOV_DEFAULT.duplicate()
+	Settings.save()
+
 func _practice(m: Node) -> void:
 	for kit: String in Kits.ORDER:
 		await m.start_battle(803,true,kit,true)
@@ -198,6 +287,8 @@ func _practice(m: Node) -> void:
 		var health:= g.hp
 		m._v12_run({"move":Vector2.ZERO},2)
 		_tap_view(m,m.hud.view_button)
+		if kit=="sukuna_megumi":
+			_top_keys(m)
 		var third:= b.view_mode==Battle.View.THIRD and not b.vm.visible and g.rig.visible and s.rig.visible
 		_tap_view(m,m.hud.lock_button)
 		var yaw:= g.look_yaw

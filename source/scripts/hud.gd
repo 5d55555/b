@@ -179,7 +179,7 @@ func _ready() -> void:
 	pause_btn.texture_normal = _circle_tex
 	pause_btn.action = "pause"
 	var ps:= CircleShape2D.new()
-	ps.radius = 96.0 * 1.7
+	ps.radius = 96.0 * (34.0/28.0)
 	pause_btn.shape = ps
 	pause_btn.shape_centered = true
 	pause_btn.modulate = Color(1, 1, 1, 0.7)
@@ -251,9 +251,26 @@ func _make_vignette() -> ImageTexture:
 			var d:= Vector2((x - 31.5) / 32.0, (y - 17.5) / 18.0).length()
 			img.set_pixel(x, y, Color(1, 1, 1, clampf((d - 0.72) * 2.4, 0.0, 1.0)))
 	return ImageTexture.create_from_image(img)
+# Both CanvasLayers use the same viewport-space rectangles. Reserve the
+# full pause hit circle, which extends six units beyond the visible disc.
+var top_slots: Dictionary
+static func hud_scale(vs: Vector2) -> float:
+	return minf(2.0,minf(vs.x/1280.0,vs.y/720.0))
+
+static func top_controls(vs: Vector2) -> Dictionary:
+	var s:=hud_scale(vs)
+	var origin:=Vector2(vs.x*0.5,0)
+	return {
+		"say":Rect2(origin+Vector2(-142,11)*s,Vector2(100,50)*s),
+		"pause":Rect2(origin+Vector2(-34,2)*s,Vector2(68,68)*s),
+		"agito":Rect2(origin+Vector2(42,11)*s,Vector2(100,50)*s),
+		"view":Rect2(origin+Vector2(-112,78)*s,Vector2(106,48)*s),
+		"lock":Rect2(origin+Vector2(6,78)*s,Vector2(106,48)*s)}
+
 func _layout() -> void:
 	var vs:= get_viewport().get_visible_rect().size
-	_scale = clampf(vs.y / 720.0, 0.6, 2.0)
+	_scale = hud_scale(vs)
+	top_slots = top_controls(vs)
 	var s:= _scale
 	var atk_c:= Vector2(vs.x - 150.0 * s, vs.y - 140.0 * s)
 	var lay: Dictionary = _edit_layout if editing else Settings.btn_layout
@@ -294,24 +311,29 @@ func _layout() -> void:
 	var w0:= 400.0 * s
 	_bar_lbl["hp"].position = Vector2(x0 + 6.0 * s, 40.0 * s)
 	_bar_lbl["ce"].position = Vector2(x0 + w0 + 8.0 * s, 62.0 * s)
-	_bar_lbl["inf"].position = Vector2(x0 + w0 + 8.0 * s, 38.0 * s)
+	# Keep long technique names over the health bar, away from top keys.
+	var status: Label = _bar_lbl.inf
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	status.position = Vector2(192,12)*s
+	status.size = Vector2(286,28)*s
+	status.label_settings.font_size = roundi(19*s)
+	status.clip_text = true
 	_bar_lbl["tech"].position = Vector2(x0 + 4.0 * s, 98.0 * s)
 	_bar_lbl["dom"].position = Vector2(x0 + w0 * 0.52 + 4.0 * s, 98.0 * s)
 	_bar_lbl["maho"].position = Vector2(vs.x - 26.0 * s - 460.0 * s + 6.0 * s, 92.0 * s)
 	_bar_lbl["zone"].position = Vector2(x0 + w0 * 0.25, 120.0 * s)
 	_bar_lbl["sdom"].position = Vector2(vs.x - 26.0 * s - 460.0 * s + 230.0 * s + 6.0 * s, 62.0 * s)
-	var cw:= minf(104*s,vs.x*0.5-548*s)
-	var cy:= 12*s if cw>=90*s else 74*s
-	cw = maxf(cw,96*s)
 	for key: Label in [view_button,lock_button]:
+		var slot: Rect2 = top_slots.view if key==view_button else top_slots.lock
 		key.label_settings.font_size = roundi(19*s)
-		key.size = Vector2(cw,44*s)
-		key.position = Vector2(vs.x*0.5+(-cw-39*s if key==view_button else 39*s),cy)
+		key.size = slot.size
+		key.position = slot.position
+	var disc:= (top_slots.pause as Rect2).grow(-6*s)
 	pause_btn.scale = Vector2.ONE * (28.0 * s / 96.0)
-	pause_btn.position = Vector2(vs.x * 0.5, 34.0 * s) - Vector2.ONE * 28.0 * s
+	pause_btn.position = disc.position
 	var pc: Label = _captions["pause"]
-	pc.size = Vector2.ONE * 56.0 * s
-	pc.position = Vector2(vs.x * 0.5, 34.0 * s) - Vector2.ONE * 28.0 * s
+	pc.size = disc.size
+	pc.position = disc.position
 	_letter_top.size = Vector2(vs.x, 80.0 * s)
 	_letter_bot.size = Vector2(vs.x, 80.0 * s)
 	_flash.size = vs
@@ -329,6 +351,10 @@ func _layout() -> void:
 	_title2.position = Vector2(0, vs.y * 0.42)
 func _clamp_on_screen(c: Vector2, r: float, vs: Vector2) -> Vector2:
 	var m:= 6.0
+	# Keep dragged controls (including their invisible touch margin) away
+	# from both rows, also after loading a layout for a different aspect.
+	if absf(c.x-vs.x*0.5)<142*_scale+r+m:
+		c.y=maxf(c.y,126*_scale+r+m)
 	return Vector2(clampf(c.x, r + m, maxf(r + m, vs.x - r - m)), clampf(c.y, r + m, maxf(r + m, vs.y - r - m)))
 func _settle(cs: Array[Vector2], rs: Array[float], vs: Vector2) -> void:
 	for attempt in 6:
@@ -455,7 +481,7 @@ func _button_at(p: Vector2) -> String:
 		if p.distance_to(_btn_centers[k]) <= float(_btn_r[k]) * TOUCH_K:
 			return k
 	var vs:= get_viewport().get_visible_rect().size
-	if p.distance_to(Vector2(vs.x * 0.5, 34.0 * _scale)) <= 48.0 * _scale:
+	if p.distance_to(Vector2(vs.x * 0.5, 36.0 * _scale)) <= 34.0 * _scale:
 		return "pause"
 	return ""
 func _input(event: InputEvent) -> void:
@@ -470,12 +496,16 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and _fighting():
 		if event.keycode==KEY_V:
 			battle.cycle_view()
-		elif event.keycode==KEY_L:
+		elif event.keycode==KEY_B:
 			battle.toggle_lock()
 	if event is InputEventScreenTouch:
 		var e:= event as InputEventScreenTouch
 		if e.pressed:
 			if _fighting():
+				# Speech and summon are GUI Buttons handled after _input.
+				# A tap here must never start a look drag.
+				if (battle.main.say_entry.visible and top_slots.say.has_point(e.position)) or (battle.main.agito_entry.visible and top_slots.agito.has_point(e.position)):
+					return
 				if view_button.visible and view_button.get_global_rect().has_point(e.position):
 					battle.cycle_view()
 					return
@@ -833,7 +863,7 @@ func update_battle(b: Node, dt: float) -> void:
 	_duel.visible = b.state=="fight" and strip.size()>0
 	_duel.position = Vector2(24*s,195*s)
 	_duel.size = Vector2(vs.x-48*s,35*s)
-	_phase_lbl.position = Vector2(vs.x - 500.0 * s, 12.0 * s)
+	_phase_lbl.position = Vector2(vs.x - 486.0 * s, 12.0 * s)
 	var m: Mahoraga = b.mahoraga
 	_adapt_delay -= dt
 	_adapt_lbl.size.x = 490.0 * s
@@ -887,7 +917,10 @@ func _draw_bars() -> void:
 	var sk: Sukuna = battle.sukuna
 	var sx:= vs.x - 26.0 * s - 460.0 * s
 	var sw:= 460.0 * s
-	_draw_arms(Vector2(sx - 52.0 * s, 44.0 * s), sk.arm_hp, Sukuna.ARM_MAX)
+	var arm_pos:=Vector2(sx-52*s,44*s)
+	if arm_pos.x<top_slots.agito.end.x+6*s:
+		arm_pos=Vector2(sx+sw-42*s,68*s)
+	_draw_arms(arm_pos,sk.arm_hp,Sukuna.ARM_MAX)
 	_bar(bars, Vector2(sx, 44.0 * s), sw, 20.0 * s, sk.hp / sk.max_hp, Color(0.95, 0.22, 0.25))
 	if sk.soul > 1.0:
 		var sf:= clampf(sk.soul / sk.max_hp, 0.0, 1.0)
