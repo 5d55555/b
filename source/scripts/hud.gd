@@ -80,6 +80,8 @@ var _look_acc:= Vector2.ZERO
 var _tapped:= false
 var _taps:= 0
 var pause_btn: TouchScreenButton
+var view_button: Label
+var lock_button: Label
 var _scale:= 1.0
 var _stick_center:= Vector2.ZERO
 var _stick_r:= 80.0
@@ -183,6 +185,8 @@ func _ready() -> void:
 	pause_btn.modulate = Color(1, 1, 1, 0.7)
 	add_child(pause_btn)
 	_caption("pause", "II", 26)
+	view_button = _camera_key()
+	lock_button = _camera_key()
 	_build_editor()
 	_fade_rect = ColorRect.new()
 	_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -207,6 +211,18 @@ func _canvas(cb: Callable) -> Control:
 	c.draw.connect(cb)
 	ui.add_child(c)
 	return c
+func _camera_key() -> Label:
+	var key:= _label(20,Color("d6f5ff"))
+	key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	key.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var box:= StyleBoxFlat.new()
+	box.bg_color = Color("0c1c2fcf")
+	box.border_color = Color("8bd9f5bc")
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(10)
+	key.add_theme_stylebox_override("normal",box)
+	key.visible = false
+	return key
 func _label(size: int, col: Color) -> Label:
 	var l:= Label.new()
 	l.label_settings = _ls.get(size, _ls[32]).duplicate()
@@ -284,6 +300,13 @@ func _layout() -> void:
 	_bar_lbl["maho"].position = Vector2(vs.x - 26.0 * s - 460.0 * s + 6.0 * s, 92.0 * s)
 	_bar_lbl["zone"].position = Vector2(x0 + w0 * 0.25, 120.0 * s)
 	_bar_lbl["sdom"].position = Vector2(vs.x - 26.0 * s - 460.0 * s + 230.0 * s + 6.0 * s, 62.0 * s)
+	var cw:= minf(104*s,vs.x*0.5-548*s)
+	var cy:= 12*s if cw>=90*s else 74*s
+	cw = maxf(cw,96*s)
+	for key: Label in [view_button,lock_button]:
+		key.label_settings.font_size = roundi(19*s)
+		key.size = Vector2(cw,44*s)
+		key.position = Vector2(vs.x*0.5+(-cw-39*s if key==view_button else 39*s),cy)
 	pause_btn.scale = Vector2.ONE * (28.0 * s / 96.0)
 	pause_btn.position = Vector2(vs.x * 0.5, 34.0 * s) - Vector2.ONE * 28.0 * s
 	var pc: Label = _captions["pause"]
@@ -359,6 +382,8 @@ func set_battle_visible(v: bool) -> void:
 	for k in _captions:
 		(_captions[k] as Label).visible = v
 	pause_btn.visible = v
+	view_button.visible = false
+	lock_button.visible = false
 	if not v:
 		reset_input()
 func reset_input() -> void:
@@ -442,9 +467,21 @@ func _input(event: InputEvent) -> void:
 		_edit_input(event)
 		return
 	var vs:= get_viewport().get_visible_rect().size
+	if event is InputEventKey and event.pressed and not event.echo and _fighting():
+		if event.keycode==KEY_V:
+			battle.cycle_view()
+		elif event.keycode==KEY_L:
+			battle.toggle_lock()
 	if event is InputEventScreenTouch:
 		var e:= event as InputEventScreenTouch
 		if e.pressed:
+			if _fighting():
+				if view_button.visible and view_button.get_global_rect().has_point(e.position):
+					battle.cycle_view()
+					return
+				if lock_button.visible and lock_button.get_global_rect().has_point(e.position):
+					battle.toggle_lock()
+					return
 			_tapped = true
 			_taps += 1
 			if not _fighting():
@@ -532,6 +569,8 @@ func _nearest(size: int) -> int:
 			best = k
 	return best
 func subtitle(text: String, dur:= 2.0, col:= Color.WHITE) -> void:
+	if is_instance_valid(battle) and battle.training and text.begins_with("宿傩："):
+		return
 	if is_instance_valid(battle) and battle.state in ["fight","end"] and text.begins_with("宿傩："):
 		battle.book.record("宿傩",text.trim_prefix("宿傩："))
 	if recorder:
@@ -609,6 +648,10 @@ func update_battle(b: Node, dt: float) -> void:
 		(buttons[k] as TouchScreenButton).visible = controls and not b.gojo.immobile and not _hidden.has(k)
 		(_captions[k] as Label).visible = controls and not b.gojo.immobile and not _hidden.has(k)
 	pause_btn.visible = controls
+	view_button.visible = controls
+	view_button.text = ["第一人称","第三人称","第二人称"][b.view_mode]
+	lock_button.visible = controls and b.view_mode!=Battle.View.FIRST
+	lock_button.text = "锁定视角" if b.view_locked[b.view_mode] else "滑动视角"
 	(_captions["pause"] as Label).visible = controls
 	if not controls and not _look.is_empty():
 		_look.clear()
@@ -899,8 +942,9 @@ func _draw_overlay() -> void:
 	if g.immobile:
 		return
 	var tnow:= Time.get_ticks_msec() * 0.001
-	_draw_crosshair(g, tnow)
-	_draw_arrows(tnow)
+	if battle.view_mode!=Battle.View.SECOND:
+		_draw_crosshair(g, tnow)
+		_draw_arrows(tnow)
 	_draw_mic(tnow)
 	for b: Array in BTN:
 		var name: String = b[0]

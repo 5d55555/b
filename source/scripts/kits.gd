@@ -38,8 +38,8 @@ const STYLE:= {"choso":"fist","uro":"fist","ryu":"fist","kurourushi":"blade","ma
 	"sukuna_yuji": "fist", "sukuna_megumi": "fist", "sukuna_true": "fist", "megumi": "fist", "angel": "fist", "toji": "staff"}
 const BTN:= {
 	"choso":{"blue":["穿血",Color("ff5771")],"red":["赤鳞",Color("ffab85")],"purple":["超新星",Color("ffc2d9")],"blink":["闪步",Color("82bdea")],"jump":["跳跃",Color.WHITE]},
-	"uro":{"blue":["扭空",Color("70e5fa")],"red":["折面",Color("aca3ff")],"purple":["宇守罗弹",Color("ffd8ff")],"blink":["闪步",Color("82bdea")],"jump":["飞行",Color.WHITE]},
-	"ryu":{"blue":["爆射",Color("85d0ff")],"red":["轰拳",Color("ff7457")],"purple":["极射",Color("bcafff")],"blink":["冲刺",Color("82bdea")],"jump":["跳跃",Color.WHITE]},
+	"uro":{"domain":["领域",Color("79ebff")],"blue":["扭空",Color("70e5fa")],"red":["折面",Color("aca3ff")],"purple":["宇守罗弹",Color("ffd8ff")],"blink":["闪步",Color("82bdea")],"jump":["飞行",Color.WHITE]},
+	"ryu":{"domain":["领域",Color("e7b4ff")],"blue":["爆射",Color("85d0ff")],"red":["轰拳",Color("ff7457")],"purple":["极射",Color("bcafff")],"blink":["冲刺",Color("82bdea")],"jump":["跳跃",Color.WHITE]},
 	"kurourushi":{"blue":["虫群",Color("ff8d47")],"red":["烂生刀",Color("e35457")],"purple":["土中蠕定",Color("faca7f")],"blink":["冲刺",Color("82bdea")],"jump":["跳跃",Color.WHITE]},
 	"mahoraga":{"blue":["退魔剑",Color("acf8e6")],"red":["震地",Color("edaf72")],"purple":["八握剑",Color("ffe597")],"blink":["突进",Color("82bdea")],"jump":["跳跃",Color.WHITE]},
 	"shoko":{"blue":["输出",Color("7be7de")],"red":["再生",Color("69eb97")],"purple":["全开",Color("fff6a4")],"heal":["反转",Color("76ffc8")],"blink":["冲刺",Color("82bdea")],"jump":["跳跃",Color.WHITE]},
@@ -78,10 +78,10 @@ const DEF:= {
 		"ce":true,"regen":10.0,"heal":[],"sd":false,"domain":[],"dash":[10.0,0.42,4.0],"jump":17.0,"burnout":10.0,
 		"ready":["purple"],"cost":{"blue":10.0,"red":13.0,"purple":28.0},"cd":{"blue":1.65,"red":9.5}},
 	"uro":{"name":"乌鹭亨子","title":"操控天空 · 空中反击","hp":1160.0,"speed":17.2,"height":1.72,"dmg_in":0.96,"bf":1.0,"bf_chain":4,"zone":10.0,
-		"ce":true,"regen":10.0,"heal":[],"sd":false,"domain":[],"dash":[11.0,0.4,4.0],"jump":0.0,"fly":true,"burnout":10.0,
+		"ce":true,"regen":10.0,"heal":[],"sd":false,"domain":["天幕折界",40.0,0.6,1.0],"dash":[11.0,0.4,4.0],"jump":0.0,"fly":true,"burnout":10.0,
 		"ready":["purple"],"cost":{"blue":12.0,"red":11.0,"purple":27.0},"cd":{"blue":4.4,"red":1.75}},
 	"ryu":{"name":"石流龙","title":"咒力放出 · 高输出","hp":1510.0,"speed":14.0,"height":1.93,"dmg_in":0.85,"bf":1.05,"bf_chain":4,"zone":10.0,
-		"ce":true,"regen":9.0,"heal":[],"sd":false,"domain":[],"dash":[8.5,0.52,5.0],"jump":16.0,"burnout":10.0,
+		"ce":true,"regen":9.0,"heal":[],"sd":false,"domain":["花岗岩炮阵",40.0,0.6,1.0],"dash":[8.5,0.52,5.0],"jump":16.0,"burnout":10.0,
 		"ready":["purple"],"cost":{"blue":17.0,"red":8.0,"purple":36.0},"cd":{"blue":2.6,"red":3.9}},
 	"kurourushi":{"name":"黑沐死","title":"特级咒灵 · 蜚蠊","hp":1220.0,"speed":15.6,"height":1.86,"dmg_in":0.91,"bf":0.95,"bf_chain":4,"zone":10.0,
 		"ce":true,"regen":10.0,"heal":[],"sd":false,"domain":[],"dash":[10.0,0.43,4.0],"jump":18.0,"burnout":10.0,
@@ -140,8 +140,8 @@ const DEF:= {
 }
 const DESC:= {
 	"choso":["穿血消耗咒力，命中凝聚一枚血珠，最多三枚。","赤鳞跃动持续 5 秒，移速提升 18%，近战提升 25%。","超新星向四周爆发，每枚血珠追加 55 点基础伤害。"],
-	"uro":["长按跳跃飞行。扭空在 1.2 秒内偏转一次正面攻击。","偏转后 5 秒内强化一次折面或宇守罗弹，远程斩击会反弹。","折面击退前方敌人，宇守罗弹击碎空间并震飞敌人。"],
-	"ryu":["花岗岩爆射可追踪目标。命中或近战连击积蓄输出。","轰拳近身震退并积蓄输出，上限 100%。","极射消耗全部输出贯穿建筑，基础伤害 370 至 550。"],
+	"uro":["长按跳跃飞行。扭空在 1.2 秒内偏转一次正面攻击。","偏转后 5 秒内强化一次折面或宇守罗弹，远程斩击会反弹。","领域「天幕折界」内隔空抓取，扭空、折面和宇守罗弹必中。"],
+	"ryu":["花岗岩爆射可追踪目标。命中或近战连击积蓄输出。","轰拳近身震退并积蓄输出，上限 100%。","极射消耗输出贯穿建筑。领域「花岗岩炮阵」内咒力放出必中。"],
 	"kurourushi":["虫群追踪并持续啃噬，烂生刀近身命中后延迟孵化。","土中蠕定引爆周围虫群，剩余啃噬次数越多威力越高。","每场首次致命受击时以单性生殖恢复 22% 体力。"],
 	"mahoraga":["伏黑惠发起调伏仪式，击败宿傩","法轮分析实际接触的现象，每转恢复 8.5% 体力，四转完全适应","退魔剑突进 · 震地击飞 · 八握剑随轮转强化。式神禁用发言、咏唱与束缚。"],
 	"shoko":["白大褂 · 反转术式治疗 32% 体力","输出正能量冲击，近距离命中更强","再生持续回血并减伤，爆发技「全开」治疗并震退敌人"],

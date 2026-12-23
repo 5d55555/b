@@ -24,7 +24,7 @@ func run(m: Node) -> void:
 	check("shared street props",a.car_mesh.get_aabb().size.z>4.3 and a._lamp_mm.mesh.get_aabb().size.y>7.1)
 	var font:= ThemeDB.fallback_font
 	var sample:= "仙台駅西口定禅寺通胀相穿血百敛赤鳞跃动超新星乌鹭亨子折面扭空宇守罗弹石流龙花岗岩爆射轰拳黑沐死蜚蠊群烂生刀孵化土中蠕定单性生殖"
-	sample+="预览近景扭空返回全身左右拖动旋转"
+	sample+="预览近景扭空返回全身左右拖动旋转训练场第一二三人称锁定视角滑动天幕折界花岗岩炮阵必中隔空抓取"
 	var missing:= ""
 	for i in sample.length():
 		if not font.has_char(sample.unicode_at(i)):
@@ -52,6 +52,10 @@ func run(m: Node) -> void:
 			view.find_child("扭空",true,false).pressed.emit()
 			view._process(0.1)
 			check("Uro portrait rotation zoom and cast",view.model.rotation.y>0 and view.lens.fov<29 and view.model.sky_effect.strength>0)
+			view.find_child("熔断",true,false).pressed.emit()
+			check("burnout preview",not view.model.sky_effect.enabled and view.find_child("扭空",true,false).disabled)
+			view.find_child("熔断",true,false).pressed.emit()
+			check("preview restore",view.model.sky_effect.enabled and not view.find_child("扭空",true,false).disabled)
 			m._on_back()
 			await m.get_tree().process_frame
 			check("Uro portrait closes",not is_instance_valid(view) and m.panels.select.visible and m._sel_kit=="uro")
@@ -124,6 +128,7 @@ func run(m: Node) -> void:
 			check("replay seek",a.map_id=="sendai" and a.sendai.slots.size()==4)
 			m.replay.close()
 			await m.get_tree().process_frame
+	await _practice(m)
 	a.set_mode("normal")
 	a.reset_destruction()
 	var landing:= a.push_out(Vector3(15,4.9,-36),0.4,-5)
@@ -160,3 +165,91 @@ func run(m: Node) -> void:
 	await m.get_tree().create_timer(0.2).timeout
 	print("SENDAI DONE ",[passed,failed])
 	m.get_tree().quit(0 if failed==0 else 1)
+
+func _tap_view(m: Node, key: Label) -> void:
+	var e:= InputEventScreenTouch.new()
+	e.pressed = true
+	e.position = key.get_global_rect().get_center()
+	m.hud._input(e)
+	e.pressed = false
+	m.hud._input(e)
+	m._v12_run({"move":Vector2.ZERO},1)
+
+func _practice(m: Node) -> void:
+	for kit: String in Kits.ORDER:
+		await m.start_battle(803,true,kit,true)
+		var b: Battle = m.battle
+		b.set_process(false)
+		b.bot = null
+		var g:= b.gojo
+		var s:= b.sukuna
+		var r:= b.roster
+		var stop:= s.global_transform
+		var health:= g.hp
+		m._v12_run({"move":Vector2.ZERO},2)
+		_tap_view(m,m.hud.view_button)
+		var third:= b.view_mode==Battle.View.THIRD and not b.vm.visible and g.rig.visible and s.rig.visible
+		_tap_view(m,m.hud.lock_button)
+		var yaw:= g.look_yaw
+		m._v12_run({"look":Vector2(0.33,0)},1)
+		third = third and absf(g.look_yaw-yaw)>0.3
+		_tap_view(m,m.hud.view_button)
+		var second: bool = b.view_mode==Battle.View.SECOND and g.rig.visible and not s.rig.visible and b.view_locked[b.view_mode]
+		_tap_view(m,m.hud.lock_button)
+		yaw = b.observer_yaw
+		m._v12_run({"look":Vector2(-0.43,0.2)},1)
+		second = second and absf(b.observer_yaw-yaw)>0.4 and absf(g.look_yaw-PI)<0.001
+		_tap_view(m,m.hud.view_button)
+		check(kit+" camera cycle",third and second and b.view_mode==0 and not g.rig.visible and s.rig.visible and b.vm.visible)
+		s.bf_taken = 4
+		b._deal(s,3*s.max_hp,"melee",Vector3.ONE*50,1.6)
+		m._v12_run({"move":Vector2.ZERO},8)
+		check(kit+" stationary dummy",b.state=="fight" and stop.is_equal_approx(s.global_transform) and s.hp==s.max_hp and s.alive and g.hp==health and s.action=="" and not b.taunt_spoke)
+		if kit not in ["uro","ryu"]:
+			continue
+		check(kit+" domain key",g.has_slot("domain") and not m.hud._hidden.has("domain") and g.ready_for("domain"))
+		g.position = Vector3(0,0,48)
+		g.look_yaw = 0
+		m._v15_tap("domain",43)
+		check(kit+" expanded",b.domain=="kdomain" and b.arena.mode==r.domain_mode() and g.dom<10)
+		var prev:= s.hp
+		m._v12_run({"move":Vector2.ZERO},25)
+		check(kit+" automatic sure hit",s.hp<prev)
+		for slot: String in ["blue","red","purple"]:
+			var hp:= s.hp
+			s.invuln = 4.0
+			r.sendai_cast(slot)
+			check(kit+" distant rear "+slot,s.hp<hp and s.invuln==0)
+		check(kit+" static through domain",s.global_transform==stop and g.hp==health)
+		m._v12_run({"move":Vector2.ZERO},370)
+		check(kit+" domain burnout",b.domain=="" and g.burnout>0 and not g.ready_for("domain") and b.arena.mode=="normal")
+		if kit=="uro":
+			var sky=g.rig.sky_effect
+			check("both panels off after domain",not sky.enabled and not sky.panels[0].visible and not sky.panels[1].visible)
+			m._v12_run({"move":Vector2.ZERO},610)
+			check("sky restored after cooldown",sky.enabled and sky.panels[0].visible and sky.panels[1].visible)
+			b.rec.snap(b,true)
+			var idle_at:= b.rec.clock
+			m._v12_run({"move":Vector2.ZERO},10)
+			r.sendai_cast("blue")
+			r.sky_bonus = 5
+			check("burnout for power",b.bind_pact(true,"burnout","power",0,25,4))
+			m._v12_run({"jump_held":true},15)
+			check("vow stops flight, counters and draw",not sky.enabled and sky.strength==0 and r.sky_left==0 and r.sky_bonus==0 and not g.thrusting and not g.ready_for("red") and not r.bend_sky(s,{"kind":"melee"}))
+			b.rec.snap(b,true)
+			var frame:= Recorder.decode(b.rec.frames.back())
+			check("record burnout",frame.f[0].sky.x==0)
+			var saved_at:= b.rec.clock
+			m._v12_run({"move":Vector2.ZERO},245)
+			check("sky and guard restored separately",sky.enabled and r.sky_left==0 and r.sky_bonus==0 and g.ready_for("red"))
+			b.rec.stop()
+			m.start_replay()
+			await m.get_tree().process_frame
+			m.replay.seek(saved_at+1.0)
+			m.replay._apply_frame()
+			check("seek into burnout",not m.replay._rig(0).sky_effect.enabled)
+			m.replay.seek(idle_at+0.02)
+			m.replay._apply_frame()
+			check("rewind restores sky",m.replay._rig(0).sky_effect.enabled)
+			m.replay.close()
+			await m.get_tree().process_frame

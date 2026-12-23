@@ -66,7 +66,14 @@ func _ready() -> void:
 	detail.pressed.connect(func():
 		target=1.0-target
 		detail.text="全身" if target>0 else "近景")
-	_add_button(buttons,"扭空").pressed.connect(func(): model.sky_effect.cast("blue"))
+	var cast_key:=_add_button(buttons,"扭空")
+	cast_key.pressed.connect(func(): model.sky_effect.cast("blue"))
+	var burn_key:=_add_button(buttons,"熔断")
+	burn_key.pressed.connect(func():
+		var on: bool = not model.sky_effect.enabled
+		model.sky_effect.set_enabled(on)
+		cast_key.disabled = not on
+		burn_key.text = "熔断" if on else "恢复")
 	_add_button(buttons,"返回").pressed.connect(func(): closed.emit())
 
 func _add_button(parent: Control,label: String) -> Button:

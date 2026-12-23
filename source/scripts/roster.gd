@@ -443,6 +443,11 @@ func _beam(dmg: float, w: float, col: Color, cat: String, extra_on:= {}, tag:= "
 	b.arena.pulverize_along(from, to, w)
 	b.arena.wreck_props_along(from, to, w + 1.0)
 	for e: Fighter in b.enemies:
+		if g.kit=="ryu" and _sendai_domain():
+			if _domain_target(e):
+				_granite_line(from,e.center(),col,w)
+				deal(e,dmg,cat,from.direction_to(e.center())*16+Vector3.UP*6,1.2,-1.0,Vector3.INF,tag)
+			continue
 		if not e.alive or not e.is_vulnerable():
 			continue
 		var cp:= Geometry3D.get_closest_point_to_segment(e.center(), from, to)
@@ -733,6 +738,10 @@ func domain_name() -> String:
 	return "无量空处" if g.is_gojo() else str(g.K["domain"][0])
 func domain_mode() -> String:
 	match g.kit:
+		"uro":
+			return "sky_domain"
+		"ryu":
+			return "granite_domain"
 		"yuji":
 			return "ydomain"
 		"yuta":
@@ -768,6 +777,16 @@ func domain_cast() -> void:
 			b.hud.screen_flash(Color(1, 1, 1, 0.5), 0.3)
 			Sfx.play("domain", 4.0, 1.1)
 			b.stats["pdomain"] = int(b.stats.get("pdomain", 0)) + 1
+			if g.kit in ["uro","ryu"]:
+				var tint:= Color("91f3ff") if g.kit=="uro" else Color("e9b4ff")
+				b.fx.ring(g.center(),tint,0.6,28,0.78)
+				for i in 8:
+					var axis:= Vector3.FORWARD.rotated(Vector3.UP,TAU*i/8.0)
+					var at:= g.center()+axis*9+Vector3.UP*(3+sin(i*2.0))
+					if g.kit=="uro":
+						b.fx.ring(at,tint,3.8,0.18,0.85,axis)
+					else:
+						b.fx.bolt(at+Vector3.UP*9,at-Vector3.UP*4,tint,0.5,1.4)
 			if g.kit == "yuta":
 				for i in 10:
 					var a:= float(i) * TAU / 10.0
@@ -784,6 +803,11 @@ func domain_tick(dt: float) -> void:
 	if b.domain != "kdomain":
 		kd = {}
 		return
+	if g.kit in ["uro","ryu"] and g.burnout>0:
+		var left:= g.burnout
+		domain_end()
+		g.burnout = maxf(g.burnout,left)
+		return
 	kd["t"] = float(kd["t"]) + dt
 	b.domain_t = kd["t"]
 	var sk: Sukuna = b.sukuna
@@ -798,7 +822,17 @@ func domain_tick(dt: float) -> void:
 	kd["tick"] = float(kd["tick"]) - dt
 	if float(kd["tick"]) <= 0.0 and sk.alive:
 		kd["tick"] = {"yuji": 0.6, "megumi": 0.8}.get(g.kit, 0.9)
-		if g.kit == "megumi":
+		if g.kit in ["uro","ryu"]:
+			kd.tick = 1.1
+			for e: Fighter in b.enemies:
+				if not _domain_target(e):
+					continue
+				if g.kit=="uro":
+					_grab_sky(e,44.0,false)
+				else:
+					_granite_line(g.eye()+Vector3.UP*0.21,e.center(),Color("e7b4ff"),0.34)
+					deal(e,55.0,"domain",Vector3.ZERO,0.19)
+		elif g.kit == "megumi":
 			sk.invuln = 0.0
 			deal(sk, 45.0, "domain", Vector3.ZERO, 0.2)
 			var sc:= sk.position
@@ -1092,6 +1126,8 @@ func status() -> Array:
 		"choso":
 			return ["百敛 %d/3   ·   赤鳞 %.1fs"%[blood_orbs,scale_left],Color("ff879b")]
 		"uro":
+			if g.burnout>0:
+				return ["天空熔断 · %.1fs"%g.burnout,Color("ff9968")]
 			return ["扭空 %.1fs"%sky_left if sky_left>0 else ("反击 %.1fs"%sky_bonus if sky_bonus>0 else "操控天空 · 长按飞行"),Color("96eaff")]
 		"ryu":
 			return ["咒力输出 %d%%"%int(output),Color("bedfff")]
@@ -1730,8 +1766,35 @@ func rebirth() -> bool:
 	Sfx.play("heal",0.0,0.65)
 	return true
 
+# Closed domains in this arena cover the field. Bypass dodge frames, not the
+# spawn sequence, death or the adaptation check in Battle._deal.
+func _sendai_domain() -> bool:
+	return g.kit in ["uro","ryu"] and b.domain=="kdomain" and not kd.is_empty() and g.burnout<=0
+
+func _domain_target(e: Fighter) -> bool:
+	if not e.alive or (e==b.mahoraga and b.mahoraga._rising>0):
+		return false
+	e.invuln = 0.0
+	return e.is_vulnerable()
+
+func _grab_sky(e: Fighter,dmg: float,active: bool) -> void:
+	var at:= e.center()
+	var norm:= g.flat_dir_to(e.position)
+	var tint:= Color("91f3ff")
+	b.fx.ring(at,tint,2.1,0.1,0.3,norm)
+	b.fx.ring(at,tint,1.6,0.12,0.26,Vector3.UP)
+	b.fx.slash(at,Vector3(0.4,1,-0.3),tint,2.7,0.2,0.22)
+	deal(e,dmg,"blue" if active else "domain",-norm*(8.0 if active else 1.6),0.52 if active else 0.16,-1.0,at,"扭空" if active else domain_name())
+
+func _granite_line(origin: Vector3,at: Vector3,tint: Color,width: float) -> void:
+	var ray:= at-origin
+	if ray.length_squared()>0.01:
+		b.fx.slash((origin+at)*0.5,ray.normalized(),tint,ray.length(),width,0.26)
+		b.fx.slash((origin+at)*0.5,ray.normalized(),Color.WHITE,ray.length(),width*0.32,0.18)
+	b.fx.impact_star(at,tint,width+0.6,0.24)
+
 func bend_sky(src: Fighter, hit: Dictionary) -> bool:
-	if sky_left<=0 or not is_instance_valid(src) or not src.alive:
+	if g.burnout>0 or sky_left<=0 or not is_instance_valid(src) or not src.alive:
 		return false
 	if hit.get("raw",false) or hit.get("dot",false) or hit.kind not in ["melee","cleave","counter","dismantle","blade","throw"]:
 		return false
@@ -1749,6 +1812,9 @@ func bend_sky(src: Fighter, hit: Dictionary) -> bool:
 	return true
 
 func sendai_cast(slot: String) -> void:
+	if g.burnout>0:
+		return
+	var sure:= _sendai_domain()
 	var origin:= g.center()
 	var dir: Vector3 = b._aim(g)
 	var muzzle:= g.eye()+dir*0.8
@@ -1775,12 +1841,22 @@ func sendai_cast(slot: String) -> void:
 			return
 		"uro_blue":
 			sky_left = 1.2
+			if sure:
+				for target: Fighter in b.enemies:
+					if _domain_target(target):
+						_grab_sky(target,88.0,true)
 			b.fx.ring(origin+dir,tint,0.15,1.44,0.24,dir)
 			Sfx.play("whoosh")
 			return
 		"ryu_blue":
 			var from:= g.eye()+Vector3.UP*0.21+dir*0.75
-			_shot("granite",from,dir*83,0.72,212,1.35,{"seek":_target(64),"turn":6.0})
+			if sure:
+				for target: Fighter in b.enemies:
+					if _domain_target(target):
+						_granite_line(from,target.center(),tint,1.2)
+						_shot_hit({"kind":"granite","dmg":212.0},target,from.direction_to(target.center()))
+			else:
+				_shot("granite",from,dir*83,0.72,212,1.35,{"seek":_target(64),"turn":6.0})
 			b.fx.ring(from,tint,0.12,1.64,0.25,dir)
 			Sfx.play("red_boom",1,1.25)
 			return
@@ -1815,12 +1891,18 @@ func sendai_cast(slot: String) -> void:
 	Sfx.play("katana" if key=="kurourushi_red" else ("red_boom" if full else "hit"),1.0)
 	var punched:= false
 	for e: Fighter in b.enemies:
-		if not e.alive or not e.is_vulnerable() or origin.distance_to(e.center())>reach+e.radius:
-			continue
-		if not radial and dir.dot((e.center()-g.eye()).normalized())<0.38:
-			continue
-		if not b.arena.buildings_along(origin,e.center(),0.06).is_empty():
-			continue
+		if sure:
+			if not _domain_target(e):
+				continue
+			if g.kit=="ryu":
+				_granite_line(muzzle,e.center(),tint,0.72)
+		else:
+			if not e.alive or not e.is_vulnerable() or origin.distance_to(e.center())>reach+e.radius:
+				continue
+			if not radial and dir.dot((e.center()-g.eye()).normalized())<0.38:
+				continue
+			if not b.arena.buildings_along(origin,e.center(),0.06).is_empty():
+				continue
 		var knock:= g.flat_dir_to(e.position)
 		var pos:= e.center()
 		match g.kit:

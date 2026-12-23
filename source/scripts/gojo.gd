@@ -43,7 +43,19 @@ var zone:= 0.0
 var look_yaw:= PI
 var look_pitch:= 0.0
 var move_world:= Vector3.ZERO
-var burnout:= 0.0
+var burnout:= 0.0:
+	set(value):
+		var changed:= (burnout>0.0)!=(value>0.0)
+		burnout = maxf(0.0,value)
+		if changed and kit=="uro":
+			if rig and rig.sky_effect:
+				rig.sky_effect.set_enabled(burnout<=0.0)
+			if burnout>0:
+				thrusting = false
+				hover = false
+				if battle and battle.roster:
+					battle.roster.sky_left = 0.0
+					battle.roster.sky_bonus = 0.0
 var repair_streak:= 0
 var bf_count:= 0
 var blocked_count:= 0
@@ -669,8 +681,9 @@ func end_action() -> void:
 func _control(dt: float, inp: Dictionary) -> void:
 	_find_aim_target()
 	var mv: Vector2 = inp.get("move", Vector2.ZERO)
-	var fwd:= Vector3(sin(look_yaw), 0, cos(look_yaw))
-	var right:= Vector3(- cos(look_yaw), 0, sin(look_yaw))
+	var move_yaw: float = battle.observer_yaw if battle.view_mode==Battle.View.SECOND else look_yaw
+	var fwd:= Vector3(sin(move_yaw), 0, cos(move_yaw))
+	var right:= Vector3(-cos(move_yaw), 0, sin(move_yaw))
 	move_world = right * mv.x + fwd * - mv.y
 	if move_world.length() > 1.0:
 		move_world = move_world.normalized()
@@ -860,7 +873,7 @@ func _control(dt: float, inp: Dictionary) -> void:
 		dash_t -= dt
 func _flight(dt: float, inp: Dictionary) -> void:
 	var held: bool = inp.get("jump_held", false) or inp.get("jump", false)
-	thrusting = held and action not in ["clash", "victory"]
+	thrusting = held and (kit!="uro" or burnout<=0) and action not in ["clash", "victory"]
 	if thrusting:
 		if position.y >= FLY_MAX - RISE_V * dt:
 			position.y = FLY_MAX

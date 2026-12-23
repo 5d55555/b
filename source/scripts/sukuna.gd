@@ -61,6 +61,10 @@ func setup(b: Node, params: Dictionary, seed_value: int) -> void:
 	dom = [0.0, 12.0, 20.0][battle.diff]
 	rng.seed = seed_value
 func apply_damage(dmg: float, knock: Vector3, stun: float) -> bool:
+	if battle.training:
+		hp = maxf(0,hp-dmg)
+		bf_taken = -1
+		return false
 	var bf:= bf_taken
 	bf_taken = -1
 	if bf >= 0 and action != "clash":
@@ -107,7 +111,15 @@ func apply_damage(dmg: float, knock: Vector3, stun: float) -> bool:
 		if action != "":
 			_cancel()
 	return interrupted
+func die() -> void:
+	if battle.training:
+		battle._pin_dummy()
+	else:
+		super()
+
 func notify_threat(kind: String) -> void:
+	if battle.training:
+		return
 	if not alive or stunned > 0.0 or cd["dodge"] > 0.0 or _react_t >= 0.0:
 		return
 	if action != "" and action != "dismantle":

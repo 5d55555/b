@@ -405,7 +405,10 @@ func _apply_frame() -> void:
 		if s<2 and da.true_form!=db.true_form:
 			db = da
 		var r:= _rig(s)
-		r.visible = not (mode == Cam.FIRST and fp_target == s)
+		var hidden:= fp_target
+		if fp_target==0 and _fa.view!=Battle.View.FIRST:
+			hidden = 1 if _fa.view==Battle.View.SECOND else -1
+		r.visible = not (mode == Cam.FIRST and hidden==s)
 		r.global_transform = _mix_xf(da["xf"], db["xf"], k)
 		r.body.position = (da["bp"] as Vector3).lerp(db["bp"], k)
 		r.body.rotation = _mix_rot(da["br"], db["br"], k)
@@ -441,6 +444,12 @@ func _apply_frame() -> void:
 				var fist: bool = da["fist_" + side]
 				(h["fist"] as Node3D).visible = fist
 				(h["open"] as Node3D).visible = not fist
+		if r.sky_effect:
+			var sky: Vector3 = da.sky
+			if sky.x==db.sky.x:
+				sky = sky.lerp(db.sky,k)
+			r.sky_effect.restore(sky)
+			r.extras.uro_hair.rotation = (da.hair as Vector3).lerp(db.hair,k)
 		var fc: Vector3 = da["flash_col"]
 		r._set_flash(Color(fc.x, fc.y, fc.z) * float(da["flash"]))
 		(r.joints["spine"] as Node3D).visible = da["spine"]
@@ -630,6 +639,8 @@ func _camera(dt: float) -> void:
 				_update_mode_ui()
 			if fp_target == 0:
 				var k:= _alpha()
+				if _fa.view!=_fb.view:
+					k = 0.0
 				cam.global_transform = _mix_xf(_fa["cam"], _fb["cam"], k)
 				cam.fov = lerpf(_fa["fov"], _fb["fov"], k)
 				vm_on = _apply_vm(k)

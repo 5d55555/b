@@ -1521,6 +1521,16 @@ func set_mode(m: String, shrine_pos:= Vector3.ZERO, shrine_face:= Vector3.FORWAR
 			var f:= shrine_face.normalized()
 			shrine.position = shrine_pos - f * 22.0
 			shrine.rotation = Vector3(0, atan2(f.x, f.z), 0)
+		"sky_domain","granite_domain":
+			var sky:= m=="sky_domain"
+			ground_mat.albedo_color = (Color("81c9e0") if sky else Color("8872ae")) * GROUND_GAIN
+			_sky_mat.panorama = TEX_SKY if sky else TEX_SHRINE
+			env.background_mode = Environment.BG_SKY
+			env.fog_light_color = Color("96e1ff") if sky else Color("391557")
+			env.ambient_light_color = Color("afd9fc") if sky else Color("b085d2")
+			env.ambient_light_energy = 0.91 if sky else 0.78
+			sun.light_color = Color("fff4ff") if sky else Color("ffbf96")
+			sun.light_energy = 1.25
 		"ydomain":
 			ground_mat.albedo_color = Color(0.75, 0.6, 0.55) * GROUND_GAIN
 			_sky_mat.panorama = TEX_SKY

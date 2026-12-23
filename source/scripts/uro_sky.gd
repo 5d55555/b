@@ -9,6 +9,24 @@ var elapsed:=0.0
 var burst:=0.0
 var strength:=0.0
 var simple:=false
+var enabled:=true
+
+func set_enabled(on: bool) -> void:
+	if enabled==on:
+		return
+	enabled=on
+	burst=0.0
+	strength=0.0
+	for panel in panels:
+		panel.visible=on
+	_sync()
+
+func restore(value: Vector3) -> void:
+	set_enabled(value.x>0.5)
+	elapsed=value.y
+	strength=value.z
+	_sync()
+
 
 # The inner shell is opaque. Pass a mobility weight in vertex alpha so
 # the ragged perimeter moves freely while the two cores stay registered.
@@ -166,9 +184,13 @@ func _sync() -> void:
 	material.set_shader_parameter("strength",strength)
 
 func cast(slot: String) -> void:
+	if not enabled:
+		return
 	burst=1.0 if slot=="purple" else (0.84 if slot=="red" else 0.69)
 
 func advance(dt: float, pose: String, run: float) -> void:
+	if not enabled:
+		return
 	var drive:=0.28 if pose in ["cross_block","palm","dual_orbit"] else 0.0
 	strength=lerpf(strength,maxf(drive+0.15*run,burst),1.0-exp(-14.0*dt))
 	burst=maxf(0.0,burst-1.55*dt)

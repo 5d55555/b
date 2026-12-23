@@ -69,6 +69,7 @@ func snap(b: Node, force:= false) -> void:
 	var cam: Camera3D = b.cam
 	put_xf(a, cam.global_transform)
 	a.append(cam.fov)
+	a.append(float(b.view_mode) if b.state=="fight" else 0.0)
 	_put_vm(a, b.vm)
 	var al: Array = b.roster.allies if b.roster != null else []
 	for i in 2:
@@ -102,7 +103,7 @@ func _put_vm(a: PackedFloat32Array, vm: Viewmodel) -> void:
 	a.append(1.0 if vm.sword_on else 0.0)
 func _put_fighter(a: PackedFloat32Array, f: Fighter, b: Node) -> void:
 	var here: bool = f != null and is_instance_valid(f) and f.is_inside_tree() and f.visible
-	if here and f != b.gojo:
+	if here and f != b.gojo and f != b.sukuna:
 		here = f.rig.visible
 	a.append(1.0 if here else 0.0)
 	if not here:
@@ -138,6 +139,9 @@ func _put_fighter(a: PackedFloat32Array, f: Fighter, b: Node) -> void:
 	var sv: bool = sh != null and is_instance_valid(sh) and sh.visible
 	a.append(1.0 if sv else 0.0)
 	put_xf(a, sh.global_transform if sv else Transform3D())
+	var sky = r.sky_effect
+	put_v3(a,Vector3(1.0 if sky.enabled else 0.0,sky.elapsed,sky.strength) if sky else Vector3.ZERO)
+	put_v3(a,r.extras.uro_hair.rotation if sky else Vector3.ZERO)
 	a.append(f.hp)
 	a.append(f.max_hp)
 func _put_fx(a: PackedFloat32Array, fx: Fx) -> void:
@@ -216,6 +220,7 @@ static func decode(arr: PackedFloat32Array) -> Dictionary:
 	var out:= {}
 	out["cam"] = r.xf()
 	out["fov"] = r.f()
+	out["view"] = int(r.f())
 	var vm:= {}
 	vm["vis"] = r.f() > 0.5
 	vm["xf"] = r.xf()
@@ -264,6 +269,8 @@ static func decode(arr: PackedFloat32Array) -> Dictionary:
 		d["cut"] = r.f() > 0.5
 		d["sh_vis"] = r.f() > 0.5
 		d["sh"] = r.xf()
+		d["sky"] = r.v3()
+		d["hair"] = r.v3()
 		d["hp"] = r.f()
 		d["mhp"] = r.f()
 		fs.append(d)

@@ -466,7 +466,7 @@ func hit_flash(col:= Color.WHITE, amount:= 1.0) -> void:
 func animate(dt: float) -> void:
 	if sky_effect:
 		sky_effect.advance(dt,active_pose,run_amt)
-		var t:=sky_effect.elapsed
+		var t:=sky_effect.elapsed if sky_effect.enabled else 0.0
 		var sway:=0.032+0.055*sky_effect.strength
 		extras.uro_hair.rotation=Vector3(sway*sin(2.4*t),0.042*sin(1.2*t),sway*sin(1.8*t))
 	if parry_left>0.0:

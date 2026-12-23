@@ -82,6 +82,14 @@ var _purple_fx:= {}
 var _mash:= 0
 var _combo:= 0
 var _combo_t:= 0.0
+var training:= false
+const TRAINING_ANCHOR:= Vector3(0,0,-3.5)
+enum View { FIRST, THIRD, SECOND }
+var view_mode:= View.FIRST
+var view_locked:= [false,true,true]
+var observer_yaw:= 0.0
+var observer_pitch:= 0.0
+
 func setup(m: Node, seed_value: int, autoplay:= false, kit:= "") -> void:
 	main = m
 	hud = m.hud
@@ -140,14 +148,16 @@ func setup(m: Node, seed_value: int, autoplay:= false, kit:= "") -> void:
 	arena.reset_destruction()
 	add_child(book)
 	book.b=self
-	book.model_allowed=not autoplay
-	if Settings.ai_on and not autoplay:
+	book.model_allowed=not autoplay and not training
+	if Settings.ai_on and not autoplay and not training:
 		if Settings.active("combat") or Settings.active("judge") or Settings.active("reply"):
 			director=_channel("combat")
 		if (Settings.separate("reply") or Settings.separate("combat")) and Settings.active("reply"):
 			talker=_channel("reply")
 		if Settings.active("judge") and (Settings.separate("judge") or Settings.separate("combat")):
 			referee=_channel("judge")
+	if training and Settings.ai_on and not autoplay and Settings.active("judge"):
+		referee = _channel("judge")
 	hud.bind_battle(self)
 	rec = Recorder.new()
 	rec.map_id = arena.map_id
@@ -156,7 +166,47 @@ func setup(m: Node, seed_value: int, autoplay:= false, kit:= "") -> void:
 	Voice.clear_progress()
 	Voice.chant_level.connect(_on_chant)
 	Voice.phrase_heard.connect(_on_phrase)
-	_begin_intro()
+	if training:
+		_begin_training()
+	else:
+		_begin_intro()
+
+func _begin_training() -> void:
+	state = "fight"
+	gojo.position = Vector3(0,0,3.5)
+	gojo.rotation.y = PI
+	gojo.tech = 100
+	if not gojo.K.domain.is_empty():
+		gojo.dom = 100
+	if gojo.kit=="mahoraga":
+		prepare_ritual()
+	_pin_dummy()
+	sukuna.physics(0)
+	sukuna.rig.set_base("relaxed")
+	sukuna.rig.pose("relaxed")
+	sukuna.rig.snap()
+	hud.letterbox(false)
+	hud.reset_input()
+	hud.announce("训练场",Color("aaeaff"),56,1.1)
+	Sfx.bgm_play()
+
+func _pin_dummy() -> void:
+	# Position swaps, pulls, throws and executions can write to the target directly.
+	sukuna.position = TRAINING_ANCHOR
+	sukuna.vel = Vector3.ZERO
+	sukuna.yaw = 0
+	sukuna.rotation.y = 0
+	sukuna.invuln = 0
+	sukuna.hitstun = 0
+	sukuna.stunned = 0
+	sukuna.dom = 0
+	if sukuna.action!="":
+		sukuna.end_action()
+	if sukuna.hp<=0 or not sukuna.alive:
+		sukuna.alive = true
+		sukuna.hp = sukuna.max_hp
+		sukuna.soul = 0
+
 func _rec_attach(r: Recorder) -> void:
 	for o: Object in [arena, fx, Sfx, hud]:
 		if r != null or o.get("recorder") == rec:
@@ -238,7 +288,16 @@ func _held_only(inp: Dictionary) -> Dictionary:
 	return out
 func _fight(dt: float, inp: Dictionary) -> void:
 	stats["time"] += dt
-	duel_tick(dt)
+	if training:
+		wheel_tick(dt)
+		flush_hits()
+		pact_tick(dt)
+		if referee:
+			referee.tick(dt)
+		if domain=="" and gojo.burnout<=0 and not gojo.K.domain.is_empty() and vow_delay<=0 and gojo.pact.get("cost","")!="domain":
+			gojo.dom = 100
+	else:
+		duel_tick(dt)
 	if not gojo.alive or not sukuna.alive:
 		_check_end()
 		return
@@ -247,7 +306,7 @@ func _fight(dt: float, inp: Dictionary) -> void:
 		counter_window = false
 	_tick_fighters(dt, inp)
 	roster.tick(dt)
-	if _summon_t >= 0.0:
+	if not training and _summon_t >= 0.0:
 		_summon_t += dt
 		if _summon_t >= 1.4 and domain == "":
 			_summon_t = -1.0
@@ -268,8 +327,9 @@ func _fight(dt: float, inp: Dictionary) -> void:
 		if gojo.immobile:
 			gojo.position = gojo.still_at
 			gojo.vel = Vector3.ZERO
-		_consider_restart(dt)
-		_phases()
+		if not training:
+			_consider_restart(dt)
+			_phases()
 		_check_end()
 	# Resolve all spell and phase announcements before the kill banner.
 	if _finish_notice:
@@ -277,7 +337,11 @@ func _fight(dt: float, inp: Dictionary) -> void:
 		if state == "fight":
 			hud.announce("魔虚罗击破 · " + maho_finish, Color(1, 0.9, 0.6), 44, 1.8)
 func _tick_fighters(dt: float, inp: Dictionary) -> void:
+	_view_input(inp)
 	gojo.tick(dt, inp)
+	if training:
+		_pin_dummy()
+		return
 	agito_tick(dt)
 	for e in enemies:
 		e.rig.look_at_pos = gojo.eye()
@@ -305,7 +369,10 @@ func _separate() -> void:
 				if a == gojo or b == gojo:
 					var e:= b if a == gojo else a
 					var sgn:= 1.0 if e == b else -1.0
-					e.position += Vector3(over.x, 0, over.y) * sgn
+					if training and e==sukuna:
+						gojo.position -= Vector3(over.x, 0, over.y) * sgn
+					else:
+						e.position += Vector3(over.x, 0, over.y) * sgn
 				else:
 					a.position -= Vector3(over.x, 0, over.y) * 0.5
 					b.position += Vector3(over.x, 0, over.y) * 0.5
@@ -939,6 +1006,8 @@ func enemy_aoe(src: Fighter, pos: Vector3, r: float, h: Dictionary) -> void:
 		var dir:= Vector3(gojo.position.x - pos.x, 0, gojo.position.z - pos.z).normalized()
 		_hit_player(src, h, dir)
 func _hit_player(src: Fighter, h: Dictionary, push_dir: Vector3) -> void:
+	if training and src==sukuna:
+		return
 	if not gojo.alive or state != "fight" or roster.court_active():
 		return
 	if src==sukuna and h.kind in ["melee","cleave","counter"] and not h.get("settled",false):
@@ -1244,6 +1313,8 @@ func _arm_near(e: Fighter, p: Vector3, reach: float) -> String:
 			best = side
 	return best
 func _wound_sukuna_arm(side: String, amount: float, at: Vector3) -> void:
+	if training:
+		return
 	var was: float = sukuna.arm_hp[side]
 	sukuna.arm_hp[side] = maxf(0.0, was - amount)
 	fx.flash(at, Color(1, 0.6, 0.2, 0.8), 0.35, 0.15)
@@ -1393,6 +1464,8 @@ func _clash(dt: float, inp: Dictionary) -> void:
 		hud.prompt("按「简易」挡必中，或瞬移逃出红圈" if gojo.K["sd"] else "冲刺逃出红圈！", 2.4)
 		stats["clash_lost"] = int(stats.get("clash_lost", 0)) + 1
 func sukuna_domain_power() -> float:
+	if training:
+		return 0.0
 	if sukuna.brain>0 or sukuna.ce<=0 or sukuna.pact.get("cost","")=="domain":
 		return 0.0
 	var ok_l: bool = sukuna.arm_hp["l"] > 0.0
@@ -2387,6 +2460,8 @@ func _mahoraga_down(move_name: String) -> void:
 	_finish_notice = true
 	Sfx.play("break", 2.0)
 func _check_end() -> void:
+	if training:
+		_pin_dummy()
 	if state != "fight":
 		return
 	if not gojo.alive:
@@ -2441,7 +2516,7 @@ func _finish(win: bool) -> void:
 		sukuna.end_action()
 		sukuna.vel=Vector3.ZERO
 		sukuna.rig.run_amt=0.0
-		if sukuna.alive:
+		if sukuna.alive and not training:
 			book.request("ending")
 		if stats.get("death_cause","")=="life":
 			hud.subtitle("束缚已履行 · 生命耗尽",3.0,Color("ffe3a8"))
@@ -2460,7 +2535,9 @@ func _ending(dt: float) -> void:
 	gojo.tick(dt, {})
 	for e in enemies:
 		if e == sukuna:
-			if not _won and sukuna.alive:
+			if training:
+				_pin_dummy()
+			elif not _won and sukuna.alive:
 				book.move_actor(dt)
 			else:
 				sukuna.tick(dt)
@@ -2489,7 +2566,7 @@ func _ending(dt: float) -> void:
 		hud.slash_mark()
 		Sfx.play("slash", -2.0, 1.0, 0.05)
 	stats["buildings"] = arena.destroyed
-	var emit_at:= 10.0 if not _won and sukuna.alive else (4.4 if not _won else 2.6)
+	var emit_at:= 1.5 if training else (10.0 if not _won and sukuna.alive else (4.4 if not _won else 2.6))
 	if _end_t >= emit_at and _end_t - dt < emit_at:
 		stats["win"] = _won
 		stats["hp_left"] = gojo.hp / gojo.max_hp
@@ -2782,7 +2859,59 @@ func _cutscene(dt: float) -> void:
 		state = "fight"
 		hud.reset_input()
 		cut = {}
+func cycle_view() -> void:
+	view_mode = (view_mode+1)%3
+	if view_mode==View.SECOND:
+		_face_observer()
+
+func toggle_lock() -> void:
+	if view_mode==View.FIRST:
+		return
+	view_locked[view_mode] = not view_locked[view_mode]
+	if view_mode==View.SECOND:
+		_face_observer()
+
+func _observer_eye() -> Vector3:
+	return sukuna.position+Vector3.UP*(sukuna.height*0.91)
+
+func _face_observer() -> void:
+	var v:= (gojo.center()-_observer_eye()).normalized()
+	if v.length_squared()>0.1:
+		observer_yaw = atan2(v.x,v.z)
+		observer_pitch = clampf(asin(clampf(v.y,-1,1)),-1.52,1.52)
+
+func _view_input(inp: Dictionary) -> void:
+	if view_mode==View.FIRST or (view_mode==View.THIRD and not view_locked[view_mode]):
+		return
+	var aim:= (sukuna.center()-gojo.eye()).normalized()
+	if Vector2(aim.x,aim.z).length_squared()>0.00001:
+		gojo.look_yaw = atan2(aim.x,aim.z)
+	gojo.look_pitch = clampf(asin(clampf(aim.y,-1,1)),-1.25,1.25)
+	if view_mode==View.SECOND:
+		if view_locked[view_mode]:
+			_face_observer()
+		else:
+			var drag: Vector2 = inp.get("look",Vector2.ZERO)
+			observer_yaw -= drag.x
+			observer_pitch = clampf(observer_pitch-drag.y,-1.52,1.52)
+	inp.look = Vector2.ZERO
+
+func _follow_camera() -> Vector3:
+	var anchor:= gojo.eye()
+	var side:= Vector3(-cos(gojo.look_yaw),0,sin(gojo.look_yaw))
+	var end:= anchor-gojo.aim_dir()*4.1+side*0.82+Vector3.UP*0.72
+	end.y = maxf(0.42,end.y)
+	var dir:= anchor.direction_to(end)
+	var wall:= arena.find_building(anchor,dir,anchor.distance_to(end)+0.2)
+	if wall>=0:
+		end = anchor+dir*maxf(0.1,arena._ray_box(wall,anchor,dir)-0.24)
+	return end
+
 func _camera(rdt: float) -> void:
+	if state=="fight" or view_mode==View.SECOND:
+		sukuna.rig.visible = not (state=="fight" and view_mode==View.SECOND)
+	if state=="fight":
+		gojo.rig.visible = view_mode!=View.FIRST
 	var kind: String = cut.get("kind", "")
 	shake = maxf(0.0, shake - rdt * 2.6)
 	_fov_kick = maxf(0.0, _fov_kick - rdt * 1.2)
@@ -2892,6 +3021,18 @@ func _camera(rdt: float) -> void:
 		pos = gojo.position + Vector3(0, lerpf(1.74, 0.35, k3), 0)
 		look = pos + gojo.aim_dir().slerp(Vector3.UP, k3 * 0.6) * 5.0
 		cam.fov = 75.0
+	elif state=="fight" and view_mode!=View.FIRST:
+		snap_cam = true
+		cam.fov = 72.0 - 6.0*_fov_kick
+		if view_mode==View.THIRD:
+			pos = _follow_camera()
+			look = sukuna.center() if view_locked[view_mode] else gojo.eye()+gojo.aim_dir()*12
+			gojo.rig.visible = pos.distance_to(gojo.eye())>0.66
+		else:
+			if view_locked[view_mode]:
+				_face_observer()
+			pos = _observer_eye()
+			look = pos+Vector3(sin(observer_yaw)*cos(observer_pitch),sin(observer_pitch),cos(observer_yaw)*cos(observer_pitch))*5
 	else:
 		fp = true
 	if fp:
@@ -2908,8 +3049,9 @@ func _camera(rdt: float) -> void:
 		_cam_pos = _cam_pos.lerp(pos, k2)
 		_cam_look = _cam_look.lerp(look, minf(1.0, k2 * 1.5))
 		cam.global_position = _cam_pos + sh
-		if (_cam_look - cam.global_position).length() > 0.01:
-			cam.look_at(_cam_look, Vector3.UP)
+		var camera_dir:= cam.global_position.direction_to(_cam_look)
+		if not camera_dir.is_zero_approx():
+			cam.look_at(_cam_look, Vector3.UP if absf(camera_dir.y)<0.99999 else Vector3.FORWARD)
 	cam_fwd = Vector3(sin(gojo.look_yaw), 0, cos(gojo.look_yaw))
 	cam_right = Vector3(- cos(gojo.look_yaw), 0, sin(gojo.look_yaw))
 func _on_player_killed(kind: String, src: Fighter) -> void:
@@ -3231,6 +3373,8 @@ func on_player_healed() -> void:
 	vm.wound("l", 0.0)
 	vm.wound("r", 0.0)
 func enemy_say(text: String, dur: float) -> void:
+	if training:
+		return
 	hud.subtitle("宿傩：%s" % text, dur, Color(1, 0.65, 0.4))
 	hud.announce(text, Color(1, 0.5, 0.25), 56, dur)
 func _perf_sample(rdt: float) -> void:
@@ -3630,6 +3774,8 @@ func risk_value() -> float:
 	var hurt:= 1.0-gojo.hp/gojo.max_hp
 	return clampf(36.0*float(gojo.burnout>0)+32.0*spent+40.0*share+12.0*hurt+24.0*float(share>0.5),0,100)
 func start_taunt(line:= "") -> void:
+	if training:
+		return
 	if taunt_cd>0 or sukuna.hp<sukuna.max_hp*0.18:
 		return
 	taunt_cd = 16.0+maxf(0,40-playfulness)*0.15
@@ -3867,6 +4013,8 @@ func prepare_ritual() -> void:
 	wheel_actor.height = gojo.height
 	wheel_actor.speed = gojo.speed
 	gojo.radius = 0.85
+	if training:
+		return
 	summoner = Rig.build_megumi(Settings.effective_quality()==0)
 	add_child(summoner)
 	summoner.position = gojo.position+Vector3(-1.75,0,-2.4)
@@ -4073,6 +4221,8 @@ func force_burn(f,seconds: float) -> void:
 	if f==gojo:
 		if domain in ["void","pshrine"]:
 			_end_domain()
+		elif domain=="kdomain" and gojo.kit in ["uro","ryu"]:
+			roster.domain_end()
 		gojo.break_sign()
 		if gojo.action not in ["","atk","blink","carry"] and not gojo.action.begins_with("wheel_"):
 			gojo.end_action()
