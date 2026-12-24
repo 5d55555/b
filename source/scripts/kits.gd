@@ -2,16 +2,18 @@ class_name Kits
 extends RefCounted
 const ORDER:= ["gojo", "yuji", "yuta", "kashimo", "higuruma", "maki", "todo",
 	"sukuna_yuji", "sukuna_megumi", "sukuna_true", "megumi", "angel", "toji", "yutajo", "shoko", "inumaki", "mahoraga",
-	"choso", "uro", "ryu", "kurourushi"]
+	"choso", "uro", "ryu", "kurourushi", "miwa"]
 const SENDAI:= ["choso","uro","ryu","kurourushi"]
 # Wind-up, full-body pose and first-person gesture share the same action timeline.
 const CASTS:= {
+	"miwa":{"blue":[0.13,"iai_draw","spear"],"red":[0.14,"cross_block","guard"],"purple":[0.43,"iai_draw","beam"]},
 	"choso":{"blue":[0.22,"piercing_blood","blood"],"red":[0.19,"cross_block","heal"],"purple":[0.42,"spread","ladder"]},
 	"uro":{"blue":[0.09,"cross_block","guard"],"red":[0.16,"palm","red"],"purple":[0.34,"dual_orbit","purple"]},
 	"ryu":{"blue":[0.33,"prime_red","red"],"red":[0.18,"rising_strike","spear"],"purple":[0.65,"converge","beam"]},
 	"kurourushi":{"blue":[0.22,"shadow_bird","lance"],"red":[0.17,"spear_thrust","spear"],"purple":[0.38,"wheel_rise","ladder"]}
 }
 const MELEE:= {
+	"miwa":[[0.27,0.10,19.0,3.1,2.0,0.33],[0.29,0.11,21.0,3.15,2.2,0.34],[0.35,0.14,26.0,3.2,3.1,0.42],[0.44,0.16,42.0,3.4,8.0,0.56]],
 	"choso":[[0.27,0.1,20.0,2.5,2.0,0.3],[0.29,0.1,22.0,2.55,2.0,0.34],[0.36,0.13,28.0,2.7,3.0,0.4],[0.46,0.18,44.0,2.9,10.0,0.6]],
 	"uro":[[0.26,0.1,17.0,2.5,2.0,0.3],[0.28,0.1,19.0,2.6,2.0,0.3],[0.34,0.14,24.0,2.75,3.0,0.4],[0.43,0.17,38.0,2.9,8.0,0.56]],
 	"ryu":[[0.33,0.12,26.0,2.7,2.5,0.36],[0.35,0.14,28.0,2.8,3.0,0.38],[0.39,0.16,34.0,2.9,4.0,0.45],[0.54,0.23,58.0,3.1,13.0,0.68]],
@@ -34,9 +36,11 @@ const MELEE:= {
 	"angel": [[0.3, 0.12, 18.0, 2.6, 2.0, 0.34], [0.3, 0.12, 18.0, 2.6, 2.0, 0.34], [0.38, 0.15, 24.0, 2.7, 3.0, 0.4], [0.52, 0.2, 40.0, 2.9, 9.0, 0.6]],
 	"toji": [[0.3, 0.12, 34.0, 3.3, 4.0, 0.4], [0.3, 0.12, 34.0, 3.3, 4.0, 0.4], [0.36, 0.15, 42.0, 3.4, 5.0, 0.46], [0.52, 0.2, 72.0, 3.6, 14.0, 0.75]],
 }
-const STYLE:= {"choso":"fist","uro":"fist","ryu":"fist","kurourushi":"blade","mahoraga":"fist","shoko":"fist","inumaki":"fist","yutajo": "fist", "gojo": "fist", "yuji": "fist", "yuta": "blade", "kashimo": "staff", "higuruma": "gavel", "maki": "blade", "todo": "fist",
+const STYLE:= {
+	"miwa":"blade","choso":"fist","uro":"fist","ryu":"fist","kurourushi":"blade","mahoraga":"fist","shoko":"fist","inumaki":"fist","yutajo": "fist", "gojo": "fist", "yuji": "fist", "yuta": "blade", "kashimo": "staff", "higuruma": "gavel", "maki": "blade", "todo": "fist",
 	"sukuna_yuji": "fist", "sukuna_megumi": "fist", "sukuna_true": "fist", "megumi": "fist", "angel": "fist", "toji": "staff"}
 const BTN:= {
+	"miwa":{"blue":["拔刀",Color("7addff")],"red":["简易领域",Color("b4ceff")],"purple":["一闪",Color("efd59b")],"blink":["踏步",Color("83b9ff")],"jump":["跳跃",Color.WHITE]},
 	"choso":{"blue":["穿血",Color("ff5771")],"red":["赤鳞",Color("ffab85")],"purple":["超新星",Color("ffc2d9")],"blink":["闪步",Color("82bdea")],"jump":["跳跃",Color.WHITE]},
 	"uro":{"domain":["领域",Color("79ebff")],"blue":["扭空",Color("70e5fa")],"red":["折面",Color("aca3ff")],"purple":["宇守罗弹",Color("ffd8ff")],"blink":["闪步",Color("82bdea")],"jump":["飞行",Color.WHITE]},
 	"ryu":{"domain":["领域",Color("e7b4ff")],"blue":["爆射",Color("85d0ff")],"red":["轰拳",Color("ff7457")],"purple":["极射",Color("bcafff")],"blink":["冲刺",Color("82bdea")],"jump":["跳跃",Color.WHITE]},
@@ -74,6 +78,9 @@ const BTN:= {
 		"blink": ["冲刺", Color(0.85, 0.9, 1.0)], "jump": ["跳跃", Color(0.85, 0.95, 1.0)]},
 }
 const DEF:= {
+	"miwa":{"name":"三轮霞","title":"新阴流 · 居合","hp":1040.0,"speed":16.3,"height":1.62,"dmg_in":1.0,"bf":1.0,"bf_chain":4,"zone":10.0,
+		"ce":true,"regen":10.0,"heal":[],"sd":false,"domain":[],"dash":[8.5,0.39,4.0],"jump":15.0,"burnout":9.0,
+		"ready":["purple"],"cost":{"blue":9.0,"red":14.0,"purple":25.0},"cd":{"blue":1.35,"red":6.0}},
 	"choso":{"name":"胀相","title":"咒胎九相图 · 赤血操术","hp":1350.0,"speed":16.0,"height":1.81,"dmg_in":0.88,"bf":1.15,"bf_chain":4,"zone":10.0,
 		"ce":true,"regen":10.0,"heal":[],"sd":false,"domain":[],"dash":[10.0,0.42,4.0],"jump":17.0,"burnout":10.0,
 		"ready":["purple"],"cost":{"blue":10.0,"red":13.0,"purple":28.0},"cd":{"blue":1.65,"red":9.5}},
@@ -139,6 +146,7 @@ const DEF:= {
 		"cost": {}, "cd": {"blue": 6.0, "red": 3.0}},
 }
 const DESC:= {
+	"miwa":["拔刀斩击前方。简易领域持续 5 秒，迎击半径 2.21 米，离开原位解除。","一闪向前突进，斩击沿途对手。简易领域可抵消领域必中。"],
 	"choso":["穿血消耗咒力，命中凝聚一枚血珠，最多三枚。","赤鳞跃动持续 5 秒，移速提升 18%，近战提升 25%。","超新星向四周爆发，每枚血珠追加 55 点基础伤害。"],
 	"uro":["长按跳跃飞行。扭空在 1.2 秒内偏转一次正面攻击。","偏转后 5 秒内强化一次折面或宇守罗弹，远程斩击会反弹。","领域「天幕折界」内隔空抓取，扭空、折面和宇守罗弹必中。"],
 	"ryu":["花岗岩爆射可追踪目标。命中或近战连击积蓄输出。","轰拳近身震退并积蓄输出，上限 100%。","极射消耗输出贯穿建筑。领域「花岗岩炮阵」内咒力放出必中。"],
@@ -190,6 +198,7 @@ const DESC:= {
 		"万里锁（远程锁链，把宿傩拽到面前）· 游云全力（开局就能用，8 秒狂攻）· 没有黑闪、没有领域"],
 }
 const LINES:= {
+	"miwa":["三轮：新阴流，拔刀！","三轮：这次总算帮上忙了。","三轮：再练一次吧。"],
 	"choso":["胀相：这次换我守在前面。","胀相：可以回去了。","胀相：悠仁……"],
 	"uro":["乌鹭：你看得清天空的边界吗？","乌鹭：轮到我决定自己的去向了。","乌鹭：连这片天也……"],
 	"ryu":["石流：来吧，给我一场痛快的。","石流：这一口，够味。","石流：哈……真够劲。"],
@@ -222,6 +231,7 @@ static func hit(kit: String, i: int) -> Dictionary:
 	var m: Array = melee(kit)[i]
 	return {"dur": m[0], "hit": m[1], "dmg": m[2], "range": m[3], "knock": m[4], "stun": m[5]}
 const RATING:= {
+	"miwa":[3,2,2,4,3],
 	"choso":[4,4,3,4,3],"uro":[2,4,2,5,4],"ryu":[5,3,4,5,3],"kurourushi":[3,3,3,4,3],
 	"mahoraga":[5,3,5,4,3],"shoko":[3,3,2,5,2],"inumaki":[2,4,2,5,3],
 	"yutajo": [3, 4, 3, 5, 4],

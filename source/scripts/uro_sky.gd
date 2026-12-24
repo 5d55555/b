@@ -10,6 +10,11 @@ var burst:=0.0
 var strength:=0.0
 var simple:=false
 var enabled:=true
+var displayed:=true
+
+func show_effect(on:bool) -> void:
+	displayed=on
+	for panel in panels: panel.visible=on and enabled
 
 func set_enabled(on: bool) -> void:
 	if enabled==on:
@@ -18,7 +23,7 @@ func set_enabled(on: bool) -> void:
 	burst=0.0
 	strength=0.0
 	for panel in panels:
-		panel.visible=on
+		panel.visible=on and displayed
 	_sync()
 
 func restore(value: Vector3) -> void:

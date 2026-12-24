@@ -62,6 +62,10 @@ func tick(dt: float) -> void:
 		_said["conf"] = false
 		b.hud.toast("宿傩的术式回来了")
 	rct_block = maxf(0.0, rct_block - dt)
+	if g.kit=="miwa":
+		b.fx.channel="slot_red"
+		_miwa_guard(dt)
+		b.fx.channel="other"
 	if g.kit in Kits.SENDAI:
 		_tick_sendai(dt)
 	_tick_delayed(dt)
@@ -132,15 +136,15 @@ func _in_reach(e: Fighter, reach: float) -> bool:
 func deal(e: Fighter, dmg: float, cat: String, knock: Vector3, stun: float, soul:= -1.0, at:= Vector3.INF, tag:= "", phenomenon:= "") -> float:
 	var move:= tech_label(cat, tag)
 	return b._deal(e, dmg, cat, knock, stun, at, soul, move, move if phenomenon.is_empty() else phenomenon)
-const MELEE_NAME:= {"yuta": "刀", "kashimo": "如意", "higuruma": "木槌", "maki": "释魂刀", "toji": "游云"}
+const MELEE_NAME:= {"mahoraga":"退魔之剑","miwa":"居合","kurourushi":"烂生刀","yuta": "刀", "kashimo": "如意", "higuruma": "木槌", "maki": "释魂刀", "toji": "游云"}
 func tech_label(cat: String, tag: String) -> String:
 	if tag != "":
 		return tag
 	match cat:
 		"melee":
-			if g.kit == "toji" and g.berserk_t > 0.0:
+			if g.weapon_kit() == "toji" and g.berserk_t > 0.0:
 				return "游云 · 全力"
-			return str(MELEE_NAME.get(g.kit, "体术"))
+			return str(MELEE_NAME.get(g.weapon_kit(), "体术"))
 		"throw":
 			return "投掷"
 		"domain":
@@ -977,6 +981,7 @@ func on_dash(_g: Gojo, dir: Vector3) -> void:
 func _shot(kind: String, pos: Vector3, v: Vector3, r: float, dmg: float, life: float, extra: Dictionary) -> void:
 	var s:= {"kind": kind, "pos": pos, "prev": pos, "vel": v, "r": r, "dmg": dmg, "life": life, "t": 0.0, "hit": []}
 	s.merge(extra)
+	s.channel=b.fx.channel
 	shots.append(s)
 func _kill_vis(s: Dictionary) -> void:
 	if s.has("vis"):
@@ -984,6 +989,7 @@ func _kill_vis(s: Dictionary) -> void:
 func _tick_shots(dt: float) -> void:
 	var keep: Array[Dictionary] = []
 	for s in shots:
+		b.fx.channel="fuga" if s.kind=="pfuga" else s.get("channel","other")
 		s["t"] = float(s["t"]) + dt
 		if s.has("seek"):
 			var target: Fighter = s.seek if is_instance_valid(s.seek) else null
@@ -1081,6 +1087,7 @@ func _tick_shots(dt: float) -> void:
 			_kill_vis(s)
 		else:
 			keep.append(s)
+	b.fx.channel="other"
 	shots = keep
 func _shot_hit(s: Dictionary, e: Fighter, dir: Vector3) -> void:
 	var p:= e.center()
@@ -1241,6 +1248,12 @@ func player_cleave(_g: Gojo) -> void:
 			deal(e, 50.0 + e.max_hp * 0.02 * _power(), "red", f * 6.0, 0.5, -1.0, Vector3.INF, "捌")
 		b.fx.slash(e.center(), f.rotated(Vector3.UP, 1.4), Color(1, 0.3, 0.3, 0.95), 3.0, 0.12, 0.2)
 func fuga_charge_fx(_g: Gojo, t: float) -> void:
+	var prev_group:String=b.fx.channel
+	b.fx.channel="fuga"
+	fuga_charge_fx_run(_g,t)
+	b.fx.channel=prev_group
+
+func fuga_charge_fx_run(_g: Gojo, t: float) -> void:
 	var in_dom: bool = b.domain == "pshrine" and not ps.is_empty()
 	var big: bool = g.kit == "sukuna_true" or in_dom
 	var prog:= clampf(t / 0.7, 0.0, 1.0)
@@ -1255,6 +1268,12 @@ func fuga_charge_fx(_g: Gojo, t: float) -> void:
 			b.hud.subtitle("宿傩：灶·「开」", 1.05, Color(1, 0.62, 0.28))
 		Sfx.play("fuga_charge", 0.0)
 func player_fuga(_g: Gojo) -> void:
+	var prev_group:String=b.fx.channel
+	b.fx.channel="fuga"
+	player_fuga_run(_g)
+	b.fx.channel=prev_group
+
+func player_fuga_run(_g: Gojo) -> void:
 	var in_dom: bool = b.domain == "pshrine" and not ps.is_empty()
 	var big:= g.kit == "sukuna_true"
 	var target: Vector3 = b._aim_point(g, 70.0, 0.4)
@@ -1277,6 +1296,12 @@ func _fuga_base_dmg() -> float:
 	var out_base: float = float(g.K.get("out", 1.0))
 	return mhp / (out_base * Battle.DMG_OUT) + 0.01
 func _fuga_burst(pos: Vector3) -> void:
+	var prev_group:String=b.fx.channel
+	b.fx.channel="fuga"
+	_fuga_burst_run(pos)
+	b.fx.channel=prev_group
+
+func _fuga_burst_run(pos: Vector3) -> void:
 	var big:= g.kit == "sukuna_true"
 	var r:= 38.0 if big else 32.0
 	var base_fuga: float = _fuga_base_dmg()
@@ -1292,7 +1317,7 @@ func _fuga_burst(pos: Vector3) -> void:
 		b.arena.damage_at(c_floor, sr, 950.0)
 		b.fx.thermobaric_furnace(c_floor, pos, sr, dust_k)
 		b.hud.announce("伏魔御厨子 · 竈「开」", Color(1.0, 0.70, 0.28), 64, 1.5)
-		b.hud.screen_flash(Color(1.0, 0.92, 0.72, 0.56), 0.34)
+		if not b.fx.muted.get("fuga",false):b.hud.screen_flash(Color(1.0, 0.92, 0.72, 0.56), 0.34)
 		Sfx.play("fuga_boom", 5.0, 0.88)
 		b.shake = maxf(b.shake, 1.35)
 		Settings.buzz(75)
@@ -1332,6 +1357,12 @@ func _dot(e: Fighter, dmg: float, cat: String, tag:= "", phenomenon:= "") -> voi
 	if sk != null:
 		sk._light_hits = lh
 func _tick_fires(dt: float) -> void:
+	var prev_group:String=b.fx.channel
+	b.fx.channel="fuga"
+	_tick_fires_run(dt)
+	b.fx.channel=prev_group
+
+func _tick_fires_run(dt: float) -> void:
 	var keep: Array[Dictionary] = []
 	for f in fires:
 		f["t"] = float(f["t"]) + dt
@@ -1814,6 +1845,9 @@ func bend_sky(src: Fighter, hit: Dictionary) -> bool:
 func sendai_cast(slot: String) -> void:
 	if g.burnout>0:
 		return
+	if g.kit=="miwa":
+		_miwa_cast(slot)
+		return
 	var sure:= _sendai_domain()
 	var origin:= g.center()
 	var dir: Vector3 = b._aim(g)
@@ -1929,3 +1963,89 @@ func sendai_cast(slot: String) -> void:
 				elif deal(e,103,slot,knock*4,0.44)>0 and e.alive:
 					eggs[e] = 0.88
 					b.fx.slash(pos,g.forward().cross(Vector3.UP),tint,3.4,0.14,0.24)
+
+# New Shadow Style. The entry trigger is edge-based: a stationary dummy is
+# struck once, and can be struck again after leaving and entering the circle.
+const MIWA_RADIUS:=2.21
+var miwa_origin:=Vector3.ZERO
+var miwa_time:=0.0
+var miwa_inside:={}
+var miwa_parry:=0.0
+
+func end_miwa() -> void:
+	miwa_time=0
+	miwa_inside.clear()
+	miwa_parry=0
+	if g.sd>0:
+		g.sd=0
+		b.on_simple_domain(false)
+
+func _miwa_cut(e:Fighter,damage:float,label:String,col:Color) -> void:
+	var dir:=g.flat_dir_to(e.position)
+	b.fx.slash(e.center(),dir,col,3.3,0.077,0.16,0.38)
+	if deal(e,damage,"melee",dir*4,0.49,-1,Vector3.INF,label)>0:
+		b.fx.sparks(e.center(),col,1.0)
+
+func _miwa_guard(dt:float) -> void:
+	if miwa_time<=0:return
+	miwa_time-=dt
+	miwa_parry=maxf(0,miwa_parry-dt)
+	if miwa_time<=0 or g.sd<=0 or g.burnout>0 or not g.alive or g.position.distance_to(miwa_origin)>0.30:
+		end_miwa()
+		return
+	for e:Fighter in b.enemies:
+		var id:=e.get_instance_id()
+		if not e.alive or e.position.distance_to(miwa_origin)>MIWA_RADIUS:
+			miwa_inside.erase(id)
+		elif not miwa_inside.has(id):
+			miwa_inside[id]=true
+			miwa_parry=0.21
+			_miwa_cut(e,102,"简易领域 · 自动迎击",Color("a1eaff"))
+			g._hold_pose("iai_slash",0.22)
+			Sfx.play("katana",0)
+			b.stats.miwa_counter=int(b.stats.get("miwa_counter",0))+1
+
+func miwa_block(src:Fighter,hit:Dictionary) -> bool:
+	if miwa_time<=0 or g.sd<=0 or g.burnout>0 or g.position.distance_to(miwa_origin)>0.30:return false
+	if hit.get("kind","") not in ["melee","dismantle","counter","cleave","throw"] or hit.get("raw",false):return false
+	if hit.kind not in ["dismantle","throw"] and (not src or src.position.distance_to(miwa_origin)>MIWA_RADIUS):return false
+	if miwa_parry<=0 and src and src.position.distance_to(miwa_origin)<=MIWA_RADIUS:
+		_miwa_cut(src,66,"新阴流 · 反击",Color("bbecff"))
+	g._hold_pose("iai_slash",0.21)
+	b.fx.ring(g.center(),Color("bbecff"),0.3,MIWA_RADIUS,0.15)
+	b.sd_wear(34.0)
+	return true
+
+func _miwa_cast(slot:String) -> void:
+	if g.debug_weapon=="empty":return
+	var key:="miwa_"+slot
+	b.stats[key]=int(b.stats.get(key,0))+1
+	if slot=="red":
+		end_miwa()
+		miwa_origin=g.position
+		miwa_time=5.0
+		g.sd=100.0
+		b.on_simple_domain(true)
+		_miwa_guard(0)
+		return
+	var full:=slot=="purple"
+	var start:=g.position
+	var dir:=g.forward()
+	var tint:=Color("ffdea3" if full else "9decff")
+	var tip:=start+dir*(9.2 if full else 4.4)
+	if full:
+		end_miwa()
+		b.hud.announce("新阴流 · 一闪",tint,46,0.9)
+		g.position=tip
+		g.invuln=maxf(g.invuln,0.23)
+		b.fx.slash(start+dir*4.6+Vector3.UP,dir,tint,10.0,0.16,0.24)
+	else:
+		b.fx.slash(g.center()+dir*1.7,dir,tint,4.2,0.08,0.19,-0.25)
+	g._hold_pose("iai_slash",0.24)
+	Sfx.play("katana",1)
+	for e:Fighter in b.enemies:
+		if not e.alive or absf(e.position.y-start.y)>2.1:continue
+		var offset:=e.position-start
+		var hit:=Geometry3D.get_closest_point_to_segment(e.position,start,tip).distance_to(e.position)<1.7+e.radius
+		if not full:hit=offset.length()<=4.4+e.radius and offset.normalized().dot(dir)>0.35
+		if hit:_miwa_cut(e,248.0 if full else 87.0,"一闪" if full else "拔刀",tint)

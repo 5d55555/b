@@ -48,6 +48,7 @@ var sword_on:= false
 var style:= "fist"
 const ARMS:= {
 	"choso":[Color("eeeae3"),Color("cfcbd0"),Color("eddaca"),0.98],
+	"miwa":[Color("24273f"),Color("fff5ee"),Color("ffdfcb"),0.91],
 	"uro":[Color("a4edff"),Color("302430"),Color("ffe3d7"),0.91],
 	"ryu":[Color("24242c"),Color("fffdf8"),Color("ecc2a1"),1.13],
 	"kurourushi":[Color("1c181b"),Color("43242a"),Color("342023"),1.01],
@@ -141,14 +142,14 @@ func build(per_vertex: bool, kit_name:= "gojo") -> void:
 				lower_l = lm
 			else:
 				lower_r = lm
-	if kit in ["yuta", "maki", "kashimo", "higuruma", "toji", "kurourushi"]:
+	if kit in ["mahoraga", "miwa", "yuta", "maki", "kashimo", "higuruma", "toji", "kurourushi"]:
 		var wk:= "vm_w_" + kit
 		var wm:= MeshKit.baked(wk)
 		weapon = MeshInstance3D.new()
 		weapon.mesh = wm if wm != null else MeshKit.bake(wk, _weapon_mesh())
 		weapon.material_override = mat
 		weapon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		weapon.position = PALM
+		weapon.position = Vector3.ZERO if kit=="mahoraga" else PALM
 		arm_r.add_child(weapon)
 	if kit == "higuruma":
 		var sm2:= MeshKit.baked("vm_w_sword")
@@ -186,9 +187,15 @@ func _weapon_mesh() -> ArrayMesh:
 	var right_b:= d.cross(Vector3.UP).normalized()
 	var up_b:= right_b.cross(d).normalized()
 	match kit:
+		"mahoraga":
+			var ridge:= Vector3(0.048,0.054,-0.245)
+			var tip:= Vector3(0.052,0.092,-0.93)
+			Rig._seg(k,ridge,tip,0.047,0.001,4,Color("dae4cc"),true,Color("fffce9"),0.37)
+			Rig._seg(k,ridge+Vector3.UP*0.017,tip,0.009,0.0005,5,Color("a1bfae"))
+			Rig._seg(k,ridge+Vector3.LEFT*0.065,ridge+Vector3.RIGHT*0.065,0.012,0.012,8,Color("ba9348"))
 		"kurourushi":
 			Rig.fester_blade(k,Vector3.ZERO,d)
-		"yuta", "maki":
+		"miwa", "yuta", "maki":
 			var blade:= Color("ecf0f8")
 			var grip_c:= Color("1c1c26") if kit == "yuta" else Color("4a2e2e")
 			var tsuba_c:= Color("8a7640") if kit == "yuta" else Color("2b2b2b")
@@ -273,7 +280,35 @@ func _glow(sm: Mesh, m: Material, parent: Node3D) -> MeshInstance3D:
 	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(g)
 	return g
-func _arm_mesh(side: float, shape: String) -> ArrayMesh:
+func dress(arms:Dictionary) -> void:
+	if arms.is_empty():return
+	_meshes=arms
+	_mi_l.mesh=arms["L:"+_shape_l]
+	_mi_r.mesh=arms["R:"+_shape_r]
+	if lower_l: lower_l.mesh=arms["L:relax"]
+	if lower_r: lower_r.mesh=arms["R:relax"]
+
+func equip(key:String,armed:bool,attack:String) -> void:
+	style=attack
+	if weapon:
+		weapon.free()
+		weapon=null
+	if armed:
+		weapon=MeshInstance3D.new()
+		weapon.mesh=MeshKit.baked("vm_w_"+key)
+		weapon.material_override=mat
+		weapon.position=Vector3.ZERO if key=="mahoraga" else PALM
+		arm_r.add_child(weapon)
+	if sword: sword.visible=sword_on and key=="higuruma"
+
+func bare_arms() -> Dictionary:
+	var pieces:={}
+	for s:String in SHAPES:
+		pieces["L:"+s]=_arm_mesh(1.0,s,true)
+		pieces["R:"+s]=_arm_mesh(-1.0,s,true)
+	return pieces
+
+func _arm_mesh(side: float, shape: String, plain:=false) -> ArrayMesh:
 	var aspec: Array = ARMS[kit]
 	var navy: Color = aspec[0]; var cuff: Color = aspec[1]
 	var sk: Color = aspec[2]
@@ -281,16 +316,16 @@ func _arm_mesh(side: float, shape: String) -> ArrayMesh:
 	if kit == "gojo":
 		skin2 = Color(0.86, 0.71, 0.62, 0.6)
 	var aw: float = aspec[3]
-	if kit == "todo" and side > 0.0:
+	if not plain and kit == "todo" and side > 0.0:
 		return _vibraslap_arm(navy)
 	var spec: Array = SHAPES[shape]
 	var curl: Array = spec[0]
 	var fan: float = spec[1]
 	var special: String = spec[2]
 	var k:= MeshKit.character()
-	var detail:=UroForm.Detail.new() if kit=="uro" else null
+	var detail:=UroForm.Detail.new() if kit in ["uro","miwa"] else null
 	var to_fwd:= Basis(Vector3.RIGHT, - PI * 0.5)
-	var bare:= kit in ["uro","mahoraga","yutajo", "todo", "sukuna_true", "sukuna_yuji", "toji"]
+	var bare:= plain or kit in ["uro","mahoraga","yutajo", "todo", "sukuna_true", "sukuna_yuji", "toji"]
 	if bare:
 		k.cyl(Transform3D(to_fwd,Vector3.ZERO),0.059*aw,0.061*aw,0.098,18,skin)
 		k.cyl(Transform3D(to_fwd,Vector3(0,0,-0.098)),0.061*aw,0.034*aw,0.26,18,skin,false,skin2)
@@ -301,20 +336,17 @@ func _arm_mesh(side: float, shape: String) -> ArrayMesh:
 		for i in 3:
 			var z:= -0.25-i*0.024
 			k.cyl(Transform3D(to_fwd*Basis(Vector3.RIGHT,0.11 if i%2 == 0 else -0.11),Vector3(0,0,z)),0.050*aw,0.053*aw,0.008,16,navy.lightened(0.058),false)
-	if kit=="mahoraga":
+	if not plain and kit=="mahoraga":
 		for i in 7:
 			var off:= -0.193-0.021*i
 			var wide:= 0.064-0.003*i
 			k.cyl(Transform3D(to_fwd*Basis(Vector3.RIGHT,0.13 if i%2==0 else -0.09),Vector3(0,0,off)),wide,wide-0.002,0.025,14,Color("dfd9c3") if i%2 else Color("abae98"),false)
 		for i in 2:
 			k.cyl(Transform3D(to_fwd,Vector3(0,0,-0.17-0.178*i)),0.07-0.025*i,0.069-0.025*i,0.014,16,Color("b98e45"),false)
-		if side<0:
-			var ridge:= Vector3(0.048,0.054,-0.245)
-			var tip:= Vector3(0.052,0.092,-0.93)
-			Rig._seg(k,ridge,tip,0.047,0.001,4,Color("dae4cc"),true,Color("fffce9"),0.37)
-			Rig._seg(k,ridge+Vector3.UP*0.017,tip,0.009,0.0005,5,Color("a1bfae"))
-			Rig._seg(k,ridge+Vector3.LEFT*0.065,ridge+Vector3.RIGHT*0.065,0.012,0.012,8,Color("ba9348"))
-	if kit=="uro":
+
+	if plain:
+		pass
+	elif kit=="uro":
 		k.cyl(Transform3D(to_fwd,Vector3(0,0,-0.312)),0.042,0.042,0.026,14,cuff)
 	elif kit=="ryu":
 		Rig.fur_ring(k,Vector3(0,0,-0.31),to_fwd,0.054,0.052,12)
@@ -324,7 +356,7 @@ func _arm_mesh(side: float, shape: String) -> ArrayMesh:
 		k.cyl(Transform3D(to_fwd, Vector3(0, 0, -0.31)), 0.051 * aw, 0.05 * aw, 0.04, 18, cuff)
 		k.cyl(Transform3D(to_fwd,Vector3(0,0,-0.344)),0.0508*aw,0.0508*aw,0.0035,18,cuff.lightened(0.18),false)
 	k.cyl(Transform3D(to_fwd, Vector3(0, 0, -0.35)), 0.027, 0.03, 0.04, 10, Color("8c1a24") if kit == "yuji" else skin2)
-	if kit == "yuji":
+	if not plain and kit == "yuji":
 		# Shinjuku Awakened Yuji crimson Death-Painting / Cursed-Tool forearm gauntlets & dorsal fin ridge
 		var g_red:= Color("9c1d28"); var g_dark:= Color("4c0d14")
 		k.cyl(Transform3D(to_fwd, Vector3(0, 0, -0.21)), 0.054 * aw, 0.038 * aw, 0.16, 16, g_red, false, g_dark)
@@ -904,7 +936,7 @@ func update(dt: float, g: Gojo) -> void:
 		lower_r.position = Vector3(0.1, -0.11 + br2, 0.07)
 		lower_r.rotation = Vector3(0.08 + br2 * 2.0, -0.22, -0.20 - br2 * 1.5)
 	_set_shape(true, sl)
-	_set_shape(false, sr)
+	_set_shape(false, "fist" if weapon and not (kit=="mahoraga" and g.debug_weapon=="default") else sr)
 	glow_l.position = gl_at
 	glow_r.position = gr_at
 	var heal_col:= Color(0.55, 1.0, 0.78)
@@ -929,7 +961,12 @@ func update(dt: float, g: Gojo) -> void:
 	glow_r.scale = Vector3.ONE * gs
 	glow_l.visible = gl > 0.01 or act == "heal"
 	glow_r.visible = gr > 0.01 or act == "heal"
-	var show_fuga:= act == "sfuga" and t < 0.70 and not g._action_flags.has("fired")
+	var mute:Dictionary=g.battle.fx.muted if g.battle and g.battle.fx else {}
+	var channel:=g.effect_channel(act)
+	if mute.get(channel,false):
+		glow_l.visible=false
+		glow_r.visible=false
+	var show_fuga:bool= not mute.get("fuga",false) and act == "sfuga" and t < 0.70 and not g._action_flags.has("fired")
 	if _fuga_arrow != null:
 		_fuga_arrow.visible = show_fuga
 		if show_fuga:
@@ -974,7 +1011,7 @@ func _swing(i: int, e: float) -> Array:
 			return [Vector3(0.3 - 0.55 * e, -0.1, -0.42), Vector3(0.3, 1.0 - 1.9 * e, -1.5)]
 	return [Vector3(0.08, 0.22 - 0.42 * e, -0.3 - 0.2 * e), Vector3(2.0 - 1.9 * e, 0.0, -0.2)]
 func _kit_glow(act: String, g: Gojo) -> Array:
-	if kit in Kits.SENDAI:
+	if kit in Kits.CASTS:
 		return [Kits.BTN[kit].blue[1],Kits.BTN[kit].red[1]]
 	if act=="sfuga":
 		return [Color("ffab32"),Color("ff511f")]

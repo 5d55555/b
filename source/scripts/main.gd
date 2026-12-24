@@ -38,7 +38,9 @@ func _ready() -> void:
 	_build_menus()
 	apply_quality()
 	print("TIMING startup_build_ms=%.1f" % ((Time.get_ticks_usec() - t0) / 1000.0))
-	if _args.has("sendaitest"):
+	if _args.has("labtest"):
+		_run_lab_tests.call_deferred()
+	elif _args.has("sendaitest"):
 		_run_sendai_tests.call_deferred()
 	elif _args.has("motion202"):
 		_test_motion202.call_deferred()
@@ -243,7 +245,8 @@ func _build_menus() -> void:
 	panels["settings"] = _panel("设置", [])
 	panels["lens"] = _panel("镜头设置", [])
 	panels["help"] = _panel("操作说明", [])
-	panels["pause"] = _panel("暂停", [["继续", _resume], ["设置", func (): _open_settings("pause")], ["操作说明", func (): _show_panel("help")], ["重新开始", _restart], ["返回标题", _quit_to_title]])
+	panels["lab"] = _panel("训练场  /  调试", [])
+	panels["pause"] = _panel("暂停", [["继续", _resume], ["训练调试", _open_lab], ["设置", func (): _open_settings("pause")], ["操作说明", func (): _show_panel("help")], ["重新开始", _restart], ["返回标题", _quit_to_title]])
 	panels["result"] = _panel("", [["战斗回放", start_replay], ["再战一场", _restart], ["返回标题", _quit_to_title]])
 	_loading_bg = TextureRect.new()
 	_loading_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -322,7 +325,7 @@ func _build_title() -> void:
 	v.add_child(_button("设置", func (): _open_settings("title")))
 	v.add_child(_button("操作说明", func (): _show_panel("help")))
 	var note:= Label.new()
-	note.text = "v20.9   /   新宿 × 仙台    ·    %d 名角色可选    ·    非官方同人作品" % Kits.ORDER.size()
+	note.text = "v21.0   /   新宿 × 仙台    ·    %d 名角色可选    ·    非官方同人作品" % Kits.ORDER.size()
 	note.add_theme_font_size_override("font_size", 18)
 	note.add_theme_color_override("font_color", Color(0.85, 0.85, 0.9))
 	note.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
@@ -344,7 +347,7 @@ func _build_select() -> void:
 	row.add_child(list)
 	for k: String in Kits.ORDER:
 		var b:= _button(str(Kits.DEF[k]["name"]), func (): _select_kit(k))
-		b.custom_minimum_size = Vector2(186, 56)
+		b.custom_minimum_size = Vector2(186, 48)
 		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.add_theme_font_size_override("font_size", 17 if b.text.length()>7 else 20)
 		list.add_child(b)
@@ -414,7 +417,7 @@ func _build_select() -> void:
 	back.add_theme_font_size_override("font_size",22)
 	btns.add_child(back)
 func _inspect_uro() -> void:
-	if _sel_kit not in ["uro","choso"] or is_instance_valid(_uro_view):
+	if _sel_kit not in ["uro","choso","miwa"] or is_instance_valid(_uro_view):
 		return
 	_uro_view=UroPreview.new()
 	_uro_view.kit=_sel_kit
@@ -439,7 +442,7 @@ func _select_kit(k: String) -> void:
 		var b: Button = _sel_btns[kk]
 		b.modulate = Color(1, 0.92, 0.55) if kk == _sel_kit else Color(1, 1, 1, 0.85)
 	var d: Dictionary = Kits.DEF[_sel_kit]
-	_uro_button.visible=_sel_kit in ["uro","choso"]
+	_uro_button.visible=_sel_kit in ["uro","choso","miwa"]
 	_sel_name.add_theme_font_size_override("font_size",21 if _uro_button.visible else 26)
 	_sel_name.text = "%s · %s" % [str(d["name"]), str(d["title"])]
 	var extra:= []
@@ -508,6 +511,9 @@ func _panel(title: String, items: Array) -> PanelContainer:
 	return p
 var _loading_bg: TextureRect
 func _show_panel(name: String) -> void:
+	if name=="pause":
+		var button:Button=panels.pause.get_node("VBoxContainer").get_child(3)
+		button.visible=is_instance_valid(battle) and battle.training and not replay
 	if _loading_bg:
 		_loading_bg.visible = name == "loading"
 		_loading_bg.texture = load("res://assets/tex/key_art.png") if name == "loading" else null
@@ -520,8 +526,9 @@ func _show_panel(name: String) -> void:
 		p.reset_size()
 		p.position = (menu_root.size - p.size) * 0.5
 const HELP_PAGES:= [
-	["训练与视角", "在选角页点「训练场」，宿傩固定在原地，血量耗尽后回满。开场可直接使用领域。\n点发言下方的人称键，依次切换第一、第三和第二人称。第二人称从宿傩眼中看自己。点右侧切换锁定或滑动，电脑按 V 和 B。设置里的「镜头设置」可选开局人称、调视野和跟随距离。\n乌鹭在领域内可隔空扭曲目标周围的天空，石流龙在领域内咒力放出必中。术式熔断时，乌鹭的天空消失，飞行和偏转停止。"],
-	["仙台 · v20.9", "选角时可切换新宿与仙台。仙台站西口有两侧楼梯，可登上步行平台。向车站反方向走可到达定禅寺通的中央绿道。\n胀相 · 穿血命中后凝聚血珠。赤鳞跃动强化近身战，超新星消耗血珠。\n乌鹭亨子 · 扭空偏转正面攻击，反弹飞来的斩击，趁势打出宇守罗弹。\n石流龙 · 近战和花岗岩爆射命中积累输出，极射贯穿建筑。\n黑沐死 · 虫群持续啃噬，烂生刀延迟孵化。每场可再生一次。"],
+	["训练与视角", "在选角页点「训练场」，暂停后进入「训练调试」，宿傩固定在原地，血量耗尽后回满。开场可直接使用领域。\n点发言下方的人称键，依次切换第一、第三和第二人称。第二人称从宿傩眼中看自己。点右侧切换锁定或滑动，电脑按 V 和 B。设置里的「镜头设置」可选开局人称、调视野和跟随距离。\n乌鹭在领域内可隔空扭曲目标周围的天空，石流龙在领域内咒力放出必中。术式熔断时，乌鹭的天空消失，飞行和偏转停止。"],
+	["调试与换装", "训练场暂停后点「训练调试」。可切换熔断、无限咒力、无冷却与特效。服装和武器分别选，两个槽都选空时练习徒手格斗。换武器改变普攻动作与距离，技能跟随角色。"],
+	["仙台 · v21.0", "选角时可切换新宿与仙台。仙台站西口有两侧楼梯，可登上步行平台。向车站反方向走可到达定禅寺通的中央绿道。\n胀相 · 穿血命中后凝聚血珠。赤鳞跃动强化近身战，超新星消耗血珠。\n乌鹭亨子 · 扭空偏转正面攻击，反弹飞来的斩击，趁势打出宇守罗弹。\n石流龙 · 近战和花岗岩爆射命中积累输出，极射贯穿建筑。\n黑沐死 · 虫群持续啃噬，烂生刀延迟孵化。每场可再生一次。"],
 	["新宿决战 · v16", "五条悟与乙骨悟　长按苍蓄力，松手进入维持。向上拖动升高，向左拖动左移。轻点取消，再次原地长按则发动牵引，绕自身一圈后消散。向维持中的苍发射赫可融合成无限制的虚式「茈」。\n点「结印」切换帝释天印。领域槽与咒力足够时直接点领域就能瞬发。结印时移速和拳力下降，对拳处于劣势。宿傩会瞄准结印与咏唱的空隙。\n双方近战命中时差小于 0.1 秒会互相格挡。拳击消耗咒力，咒力不足时威力下降。黑闪让反转术式在 12 秒内增强，冷却缩短。\n无量空处命中宿傩时，使其僵直 1 秒并受到 9 秒脑伤。伏魔御厨子按咒力维持，玩家再次点领域可以收起。"],
 	["束缚 · 语音与对手", "开启语音后，依次念出三段。\n第一段「束缚」。第二段选一个代价「献出体力」「献出咒力」「舍弃领域」「舍弃反转」。第三段选一个收益「强化输出」「提升速度」「恢复咒力」。\n举例「束缚，献出体力，强化输出」。付出 12% 最大体力，换取 15 秒输出提升 24%。宿傩在 12 米内能听到立誓。双方的束缚各自生效。\n选角页点「模型设置」可切换离线、DeepSeek 或本机 Codex CLI。启用后可选择账户模型与思考强度，由宿傩根据文字战报做判断。默认低强度，模型默认对束缚持保守态度。"],
 
@@ -812,7 +819,7 @@ func _on_finished(win: bool, stats: Dictionary) -> void:
 	_review_screen(p,body,battle,summary)
 	_show_panel("result")
 func _kit_result_line(kit: String, st: Dictionary) -> String:
-	if kit in Kits.SENDAI:
+	if kit in Kits.CASTS:
 		var counts:= PackedStringArray()
 		for slot: String in ["blue","red","purple"]:
 			counts.append("%s %d"%[Kits.BTN[kit][slot][0],st.get(kit+"_"+slot,0)])
@@ -866,6 +873,9 @@ func _on_back() -> void:
 	if hud.editing:
 		hud.end_layout_edit(false)
 		return
+	if panels.lab.visible:
+		_show_panel("pause")
+		return
 	if panels.lens.visible:
 		_close_lens()
 		return
@@ -884,6 +894,10 @@ func _on_back() -> void:
 		panels["title"].visible = true
 	elif panels["title"].visible:
 		get_tree().quit()
+func _open_lab() -> void:
+	if is_instance_valid(battle) and battle.lab and not replay:
+		battle.lab.open(self)
+
 func toggle_pause() -> void:
 	if panels.speech.visible:
 		_say_cancel()
@@ -6474,7 +6488,7 @@ func _v15_suite() -> void:
 	var check:= func (title: String, ok: bool):
 		results[0 if ok else 1] += 1
 		print("V15 ","PASS " if ok else "FAIL ",title)
-	check.call("21 playable fighters",Kits.ORDER.size()==21)
+	check.call("22 playable fighters",Kits.ORDER.size()==22)
 	for name_k in ["shoko","inumaki"]:
 		await _v12_fresh(name_k)
 		_v12_face(6.0)
@@ -7272,7 +7286,7 @@ func _v17_suite() -> void:
 	_select_kit("mahoraga")
 	await get_tree().process_frame
 	await get_tree().process_frame
-	ck.call("21 kits and select bounds "+str(panels.select.size),Kits.ORDER.size()==21 and panels.select.size.y<=menu_root.size.y and _sel_kit=="mahoraga")
+	ck.call("22 kits and select bounds "+str(panels.select.size),Kits.ORDER.size()==22 and panels.select.size.y<=menu_root.size.y and _sel_kit=="mahoraga")
 	await _v12_fresh("mahoraga")
 	_say_frame()
 	_say_open()
@@ -8397,6 +8411,7 @@ func _test_motion202() -> void:
 		"mahoraga":[31840, 6863],
 		"choso":[23203, 6636],
 		"uro":[21258, 6396],
+		"miwa":[865000, 6400],
 		"ryu":[28588, 7660],
 		"kurourushi":[19968, 7310],
 	}
@@ -8501,7 +8516,7 @@ func _test_motion202() -> void:
 		ck.call(kit+" joints",ok)
 		r.free()
 	print("LIVE TRIS ",all_tris)
-	ck.call("21 high-detail rigs (>=1M tris)",all_tris>=1000000)
+	ck.call("22 high-detail rigs (>=1M tris)",all_tris>=1000000)
 	# Check the actual player state machine, canonical poses, and first-person rig at 60 Hz.
 	for spec in [
 		["gojo","blue_max",0.22,"pull_blue"],
@@ -8699,4 +8714,8 @@ func _test_motion202() -> void:
 
 func _run_sendai_tests() -> void:
 	var suite = load("res://scripts/sendai_test.gd").new()
+	await suite.run(self)
+
+func _run_lab_tests() -> void:
+	var suite=load("res://scripts/lab_test.gd").new()
 	await suite.run(self)

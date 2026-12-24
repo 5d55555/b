@@ -136,6 +136,11 @@ func _frame() -> void:
 	var close:=Vector3(0,1.35 if kit=="uro" else 1.614,0)
 	var span:=1.05
 	var tilt:=0.0
+	if kit=="miwa":
+		height=1.88
+		focus.y=0.81
+		close.y=1.33
+		span=0.70
 	match inspect_mode:
 		Inspect.HAND:
 			# Track the moving wrist during the breathing animation.

@@ -26,6 +26,18 @@ var _part_i:= 0
 var _dust_i:= 0
 var _rng:= RandomNumberGenerator.new()
 var recorder: Recorder
+# Hide renderers, retaining the live pool objects that projectiles refer to.
+var channel:="other"
+var muted:={}
+func filter_effects(settings:Dictionary) -> void:
+	muted=settings.duplicate()
+	channel="other"
+	for it:Dictionary in _add+_mix:
+		if it.active:
+			it.mi.visible=not muted.get(it.get("channel","other"),false)
+	for p:CPUParticles3D in _parts+_dust:
+		if p.emitting:p.visible=not muted.get(p.get_meta("channel","other"),false)
+
 static func add_material(col: Color, mix:= false) -> StandardMaterial3D:
 	var m:= StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -270,7 +282,8 @@ func spawn(mesh: Mesh, xf: Transform3D, col: Color, life: float, anim: String, s
 	mi.mesh = mesh
 	mi.global_transform = xf
 	mi.scale = s0
-	mi.visible = true
+	it.channel=channel
+	mi.visible = not muted.get(channel,false)
 	it["t"] = 0.0
 	it["life"] = life
 	it["anim"] = anim
@@ -328,7 +341,8 @@ func sparks(pos: Vector3, col: Color, strength:= 1.0) -> void:
 	var want:= maxi(6, int(28 * amount_mult))
 	if p.amount != want:
 		p.amount = want
-	p.visible = true
+	p.set_meta("channel",channel)
+	p.visible=not muted.get(channel,false)
 	p.restart()
 	p.emitting = true
 func dust(pos: Vector3, col:= Color(0.55, 0.53, 0.5, 0.55)) -> void:
@@ -341,7 +355,8 @@ func dust(pos: Vector3, col:= Color(0.55, 0.53, 0.5, 0.55)) -> void:
 	var want:= maxi(4, int(16 * amount_mult))
 	if p.amount != want:
 		p.amount = want
-	p.visible = true
+	p.set_meta("channel",channel)
+	p.visible=not muted.get(channel,false)
 	p.restart()
 	p.emitting = true
 func telegraph_circle(pos: Vector3, radius: float, life: float, col:= Color(1, 0.15, 0.1, 0.45)) -> Dictionary:
@@ -354,6 +369,8 @@ func telegraph_line(from: Vector3, dir: Vector3, length: float, width: float, li
 	var mid:= from + d * length * 0.5 + Vector3(0, 0.06, 0)
 	return spawn(mesh_box, Transform3D(b, mid), col, life, "hold", Vector3(width, 0.02, length), Vector3(width, 0.02, length))
 func clear() -> void:
+	channel="other"
+	muted.clear()
 	for it in _add + _mix:
 		it["active"] = false
 		(it["mi"] as MeshInstance3D).visible = false

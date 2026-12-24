@@ -1333,7 +1333,7 @@ func _draw_editor() -> void:
 		var r: float = _stick_r if _edit_sel == "stick" else float(_btn_r[_edit_sel])
 		stick.draw_arc(c, r * 1.15, 0, TAU, 48, Color(1, 0.85, 0.2, 1.0), 5.0 * _scale)
 func _purple_name(g: Gojo) -> String:
-	if g.kit in Kits.SENDAI or g.kit in ["shoko","inumaki","mahoraga"]:
+	if g.kit in Kits.CASTS or g.kit in ["shoko","inumaki","mahoraga"]:
 		return str(Kits.BTN[g.kit].purple[0])
 	match g.kit:
 		"gojo", "yutajo":

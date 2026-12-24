@@ -45,6 +45,8 @@ var look_pitch:= 0.0
 var move_world:= Vector3.ZERO
 var burnout:= 0.0:
 	set(value):
+		if lab_burn<0: value=0.0
+		if lab_burn>0: value=10.0
 		var changed:= (burnout>0.0)!=(value>0.0)
 		burnout = maxf(0.0,value)
 		if changed and kit=="uro":
@@ -133,7 +135,21 @@ func setup(b: Node, kit_name:= "gojo") -> void:
 				tech = 100.0
 			elif rk == "domain":
 				dom = 100.0
+var debug_weapon:="default"
+var fists_only:=false
+var lab_burn:=0
+var free_ce:=false
+
+func weapon_kit() -> String:
+	if debug_weapon=="default":return kit
+	return "yuji" if debug_weapon=="empty" else debug_weapon
+
+func attack_style() -> String:
+	if debug_weapon=="mahoraga":return "blade"
+	return Kits.STYLE.get(weapon_kit(),"fist")
+
 func melee_hit(i: int) -> Dictionary:
+	if debug_weapon!="default":return Kits.hit(weapon_kit(),i)
 	if kit == "gojo":
 		return MELEE[i]
 	return Kits.hit(kit, i)
@@ -142,7 +158,7 @@ func is_gojo() -> bool:
 func is_sukuna() -> bool:
 	return kit in ["sukuna_yuji", "sukuna_megumi", "sukuna_true"]
 func can_repair() -> bool:
-	return (is_gojo() or is_sukuna()) and pact.get("cost","") not in ["rct","burnout"]
+	return lab_burn<=0 and (is_gojo() or is_sukuna()) and pact.get("cost","") not in ["rct","burnout"]
 func repair_cost() -> float:
 	return (12.0 + minf(12.0, 3.0 * repair_streak)) if is_sukuna() else COST["repair"]
 func base_cost(skill: String) -> float:
@@ -203,6 +219,7 @@ func gain(t_amt: float, d_amt: float) -> void:
 		dk = 0.0 if (K["domain"] as Array).is_empty() else float(K["domain"][3])
 	dom = minf(100.0, dom + d_amt * dk)
 func spend(cost: float) -> void:
+	if free_ce:return
 	if not K["ce"]:
 		return
 	ce = maxf(0.0, ce - cost)
@@ -213,6 +230,8 @@ func rule_factor(key: String) -> float:
 	var change:= float(pact.vm.mods.get(key,0))
 	return clampf(1.0+0.01*change,0.0,10.0 if key=="speed" else 1000.0)
 func ready_for(skill: String) -> bool:
+	if fists_only and skill not in ["jump","blink","atk"]:return false
+	if kit=="miwa" and debug_weapon=="empty" and skill in ["blue","red","purple"]:return false
 	if skill=="domain" and battle and battle.vow_delay>0:
 		return false
 	if bound_spell(skill) and mute_time>0:
@@ -430,7 +449,9 @@ func tick(dt: float, inp: Dictionary) -> void:
 		_flight(dt, inp)
 	else:
 		_jump(dt, inp)
+	battle.fx.channel=effect_channel(action)
 	_control(dt, inp)
+	battle.fx.channel="other"
 	physics(dt)
 	if battle.state == "fight" and alive:
 		_body_pose(dt)
@@ -467,7 +488,7 @@ func _body_pose(dt: float) -> void:
 		return
 	if action.begins_with("sendai_"):
 		var cast: Array = Kits.CASTS[kit][action.trim_prefix("sendai_")]
-		rig.pose("palm_recoil" if _action_flags.has("fired") else cast[1],32)
+		rig.pose(("iai_slash" if kit=="miwa" and action!="sendai_red" else "palm_recoil") if _action_flags.has("fired") else cast[1],32)
 		return
 	if action.begins_with("wheel_"):
 		if action=="wheel_blue":
@@ -499,7 +520,7 @@ func _body_pose(dt: float) -> void:
 	match action:
 		"atk":
 			var hit: float = melee_hit(combo)["hit"]
-			var style: String = Kits.STYLE.get(kit, "fist")
+			var style: String = attack_style()
 			if style == "fist":
 				if t < hit * 0.35:
 					rig.pose(["coil_r", "coil_l", "slip_right", "brace"][combo], 68.0)
@@ -530,13 +551,13 @@ func _body_pose(dt: float) -> void:
 				rig.pose(windup if phase<0.027 else (strike if phase<0.124 else "guard"),82)
 			return
 		"blood":
-			rig.pose("palm_recoil" if _action_flags.has("fired") else "piercing_blood", 36.0)
+			rig.pose(("iai_slash" if kit=="miwa" and action!="sendai_red" else "palm_recoil") if _action_flags.has("fired") else "piercing_blood", 36.0)
 			return
 		"speech":
 			rig.pose("voice_burst" if _action_flags.has("fired") else "voice_focus", 34.0)
 			return
 		"zap", "bolt", "railgun", "beam":
-			var st_k: String = Kits.STYLE.get(kit, "fist")
+			var st_k: String = attack_style()
 			rig.pose("spear_thrust" if (st_k == "staff" and _action_flags.has("fired")) else ("fire" if _action_flags.has("fired") else "charge"), 32.0)
 			return
 		"ydis", "gavel_throw":
@@ -741,7 +762,7 @@ func _control(dt: float, inp: Dictionary) -> void:
 		spend(cost_of("sdomain"))
 		battle.roster.cursed_speech(self, true)
 		battle.vm.gesture("block")
-	if inp.get("sdomain", false) and K["sd"]:
+	if not fists_only and inp.get("sdomain", false) and K["sd"]:
 		if sd > 0.0:
 			sd = 0.0
 			cd["sdomain"] = 0.5
@@ -1050,14 +1071,32 @@ func _kit_choose(inp: Dictionary) -> void:
 		if _combo_gap > 0.6:
 			combo = 0
 		_start_melee(combo, false)
+var cast_action:=""
+var cast_channel:="other"
+
+func effect_channel(act:String) -> String:
+	if act=="sfuga":return "fuga"
+	if is_gojo() and act in ["blue","blue_max","red","red_max","purple"]:
+		return "blue" if act.begins_with("blue") else ("slot_red" if act.begins_with("red") else "slot_purple")
+	if act!="" and act==cast_action:return cast_channel
+	return "other"
+
 func _kit_start(want: String) -> void:
+	var old_channel:String=battle.fx.channel
+	battle.fx.channel="slot_"+want if want in ["blue","red","purple"] else "other"
+	_begin_kit_action(want)
+	cast_channel=battle.fx.channel
+	cast_action=action
+	battle.fx.channel=old_channel
+
+func _begin_kit_action(want: String) -> void:
 	techs_used[want] = int(techs_used.get(want, 0)) + 1
 	var c:= cost_of(want)
 	if want == "domain":
 		start_action("domain")
 		spend(c)
 		return
-	if kit in Kits.SENDAI:
+	if kit in Kits.CASTS:
 		start_action("sendai_"+want)
 		spend(c)
 		if want=="purple":

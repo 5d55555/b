@@ -82,6 +82,8 @@ var _purple_fx:= {}
 var _mash:= 0
 var _combo:= 0
 var _combo_t:= 0.0
+const TrainingLab=preload("res://scripts/training_lab.gd")
+var lab:TrainingLab
 var training:= false
 const TRAINING_ANCHOR:= Vector3(0,0,-3.5)
 enum View { FIRST, THIRD, SECOND }
@@ -97,6 +99,7 @@ func setup(m: Node, seed_value: int, autoplay:= false, kit:= "") -> void:
 	cam = m.cam
 	arena = m.arena
 	fx = m.fx
+	fx.filter_effects({})
 	diff = Settings.difficulty
 	P = DIFF[diff]
 	deco = 0.5 if Settings.effective_quality() == 0 else 1.0
@@ -188,7 +191,9 @@ func _begin_training() -> void:
 	sukuna.rig.snap()
 	hud.letterbox(false)
 	hud.reset_input()
-	hud.announce("训练场",Color("aaeaff"),56,1.1)
+	hud.announce("训练场 · 调试",Color("aaeaff"),56,1.1)
+	lab=TrainingLab.new()
+	lab.bind(self)
 	Sfx.bgm_play()
 
 func _pin_dummy() -> void:
@@ -267,6 +272,7 @@ func step(delta: float) -> void:
 				_fight(dt, inp)
 			"end":
 				_ending(dt)
+		if lab: lab.tick()
 		fx.tick(dt)
 		inp = _held_only(inp)
 	if state == "fight" and gojo.kit!="mahoraga" and Settings.voice_on and not Voice.listening:
@@ -339,6 +345,7 @@ func _fight(dt: float, inp: Dictionary) -> void:
 			hud.announce("魔虚罗击破 · " + maho_finish, Color(1, 0.9, 0.6), 44, 1.8)
 func _tick_fighters(dt: float, inp: Dictionary) -> void:
 	_view_input(inp)
+	if lab: lab.tick()
 	gojo.tick(dt, inp)
 	if training:
 		_pin_dummy()
@@ -918,7 +925,7 @@ func player_melee(g: Gojo, m: Dictionary, bf: bool) -> bool:
 			hp_pos = hpos
 		if bf and e == sukuna:
 			sukuna.bf_taken = g.bf_chain
-		var family:= "黑闪" if bf else str(Roster.MELEE_NAME.get(g.kit, "melee"))
+		var family:= "黑闪" if bf else str(Roster.MELEE_NAME.get(g.weapon_kit(), "melee"))
 		var name_of_hit:= "黑闪" if bf else roster.tech_label("melee", "")
 		if _deal(e, dmg, "melee", knock, 0.95 if bf else float(m["stun"]), Vector3.INF, -1.0, name_of_hit, family) <= 0.0:
 			continue
@@ -1026,6 +1033,8 @@ func _hit_player(src: Fighter, h: Dictionary, push_dir: Vector3) -> void:
 	var hh:= h.duplicate()
 	hh["dmg"] = float(h["dmg"]) * (sukuna.power_ratio if src==sukuna else 1.0) * (1.0 if h.get("raw", false) else float(P["dmg"]) * DMG_IN)
 	var res:= gojo.defend(hh)
+	if res.result=="hit" and gojo.kit=="miwa" and roster.miwa_block(src,hh):
+		res={"result":"blocked","dmg":0.0}
 	if res.result=="hit" and gojo.kit=="uro" and roster.bend_sky(src,hh):
 		res = {"result":"blocked","dmg":0.0}
 	if res["result"] == "hit":
@@ -1397,7 +1406,7 @@ func on_simple_domain(on: bool) -> void:
 	if on:
 		hud.announce("新阴流 · 简易领域", Color(0.85, 0.92, 1.0), 48, 1.0)
 		Sfx.play("block", 2.0, 0.7)
-		_sd_ring = fx.spawn(fx.mesh_ring, Transform3D(Basis(), gojo.position + Vector3(0, 0.08, 0)), SD_RING_COL, 99.0, "keep", Vector3(2.2, 1, 2.2), Vector3(2.2, 1, 2.2))
+		_sd_ring = fx.spawn(fx.mesh_ring, Transform3D(Basis(), gojo.position + Vector3(0, 0.08, 0)), SD_RING_COL, 99.0, "keep", Vector3(2.21, 1, 2.21), Vector3(2.21, 1, 2.21))
 		stats["sdomain"] = int(stats.get("sdomain", 0)) + 1
 	else:
 		if _fx_mine(_sd_ring, SD_RING_COL):
@@ -1409,7 +1418,7 @@ func _tick_simple_domain(dt: float) -> void:
 			on_simple_domain(false)
 		return
 	if not _fx_mine(_sd_ring, SD_RING_COL):
-		_sd_ring = fx.spawn(fx.mesh_ring, Transform3D(Basis(), gojo.position + Vector3(0, 0.08, 0)), SD_RING_COL, 99.0, "keep", Vector3(2.2, 1, 2.2), Vector3(2.2, 1, 2.2))
+		_sd_ring = fx.spawn(fx.mesh_ring, Transform3D(Basis(), gojo.position + Vector3(0, 0.08, 0)), SD_RING_COL, 99.0, "keep", Vector3(2.21, 1, 2.21), Vector3(2.21, 1, 2.21))
 	_sd_ring["t"] = 0.0
 	(_sd_ring["mi"] as MeshInstance3D).global_position = gojo.position + Vector3(0, 0.08, 0)
 	if domain == "shrine" and in_shrine(gojo.position):
@@ -1694,6 +1703,12 @@ func spawn_fuga(s: Sukuna, point: Vector3) -> void:
 	_proj("fuga", from, dir * spd, 0.6, 210.0, dist / spd + 0.05, 1, vis, {"basis": b, "target": point, "dom_fuga": in_dom})
 	Sfx.play("whoosh", 2.0 if in_dom else 0.0, 0.7)
 func spawn_blue(g: Gojo) -> void:
+	var prev_group:String=fx.channel
+	fx.channel="blue"
+	spawn_blue_run(g)
+	fx.channel=prev_group
+
+func spawn_blue_run(g: Gojo) -> void:
 	if not _fuse_tip:
 		_fuse_tip = true
 		hud.prompt("苍还没消散时朝它发射「赫」= 无限制「茈」", 2.4)
@@ -1707,6 +1722,12 @@ func spawn_blue(g: Gojo) -> void:
 	zones.append({"kind": "blue", "pos": p, "t": 0.0, "life": 3.2, "tick": 0.0, "core": core, "halo": halo, "pow": chant_pow(lv)})
 	Sfx.play("blue", 2.0)
 func max_begin(g: Gojo, key: String) -> void:
+	var prev_group:String=fx.channel
+	fx.channel="blue" if key=="blue" else "slot_red"
+	max_begin_run(g,key)
+	fx.channel=prev_group
+
+func max_begin_run(g: Gojo, key: String) -> void:
 	var lv:= _use_chant(key)
 	var p:= _aim_point(g, 8.0, 1.3) if key == "blue" else g.eye() + _aim(g) * 2.5
 	var col:= Color(0.35, 0.65, 1.0, 0.85) if key == "blue" else Color(1, 0.2, 0.12, 0.95)
@@ -1754,6 +1775,7 @@ func max_release(g: Gojo) -> void:
 func _projectiles(dt: float) -> void:
 	var keep: Array[Dictionary] = []
 	for p in projectiles:
+		fx.channel="slot_"+str(p.kind) if p.kind in ["red","purple"] else "other"
 		p["t"] += dt
 		p["prev"] = p["pos"]
 		p["pos"] += p["vel"] * dt
@@ -1898,6 +1920,7 @@ func _projectiles(dt: float) -> void:
 		else:
 			keep.append(p)
 	projectiles = keep
+	fx.channel="other"
 func _swept_hit(a: Vector3, b: Vector3, f: Fighter, r: float) -> bool:
 	var c:= Vector2(f.position.x, f.position.z)
 	var a2:= Vector2(a.x, a.z)
@@ -2007,6 +2030,7 @@ func _fuga_explode(pos: Vector3) -> void:
 func _zones(dt: float) -> void:
 	var keep: Array[Dictionary] = []
 	for z in zones:
+		fx.channel="blue" if z.kind in ["blue","blue_max"] else ("slot_red" if z.kind=="red_max" else "other")
 		z["t"] += dt
 		var t: float = z["t"]
 		var pos: Vector3 = z["pos"]
@@ -2070,6 +2094,7 @@ func _zones(dt: float) -> void:
 				(z["halo"] as Dictionary)["life"] = 0.0
 			if z.has("shell"):
 				(z["shell"] as Dictionary)["life"] = 0.0
+	fx.channel="other"
 	zones = keep
 func _blue_max(z: Dictionary, dt: float) -> void:
 	blue_motion(z,dt)
@@ -3534,6 +3559,7 @@ func restart_body(as_player: bool) -> bool:
 	who.rig = Rig.build_sukuna_true(lite)
 	who.add_child(who.rig)
 	who.rig.visible = visible_body
+	if as_player and lab:lab.rebind()
 	who.rig.pose("spread",14)
 	who.rig.hit_flash(Color("ffc7a0"),0.95)
 	for i in 3:

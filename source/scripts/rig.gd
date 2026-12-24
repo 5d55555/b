@@ -2,6 +2,9 @@ class_name Rig
 extends Node3D
 const UroForm:= preload("res://scripts/uro_form.gd")
 const UroSky:= preload("res://scripts/uro_sky.gd")
+const Miwa=preload("res://scripts/miwa.gd")
+var garment:={}
+var gear_nodes: Array[Node3D]=[]
 var sky_effect: UroSky
 var _hair_time:=0.0
 const JOINTS:= ["hips", "spine", "head", "sh_l", "el_l", "sh_r", "el_r", "hip_l", "kn_l", "hip_r", "kn_r"]
@@ -217,6 +220,7 @@ func build(parts: Dictionary, s: float, material: Material) -> void:
 			mi.material_override = mat
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			node.add_child(mi)
+			if j!="head": garment[j]=mi
 	hand_r = Node3D.new(); hand_r.position = Vector3(0, -0.3, 0.02); joints["el_r"].add_child(hand_r)
 	hand_l = Node3D.new(); hand_l.position = Vector3(0, -0.3, 0.02); joints["el_l"].add_child(hand_l)
 	head_tip = Node3D.new(); head_tip.position = Vector3(0, 0.36, 0); joints["head"].add_child(head_tip)
@@ -294,7 +298,23 @@ func _set_hand(side: String, shape: String) -> void:
 		return
 	for k: String in hs:
 		(hs[k] as MeshInstance3D).visible = k == shape
+func equip_blade(parts:Dictionary) -> void:
+	for item in gear_nodes:
+		item.free()
+	gear_nodes.clear()
+	for key:String in ["weapon","sheath"]:
+		if not parts.has(key): continue
+		var item:=_mesh_node(parts[key])
+		item.name=key
+		joints["hips" if key=="sheath" else "el_r"].add_child(item)
+		gear_nodes.append(item)
+
 func attach_extras(parts: Dictionary, spec: Dictionary) -> void:
+	if parts.has("weapon"): equip_blade(parts)
+	if parts.has("crown"):
+		var crown:=_mesh_node(parts.crown)
+		crown.name="Crown"
+		joints.head.add_child(crown)
 	for side: String in ["l", "r"]:
 		var hn: Node3D = hand_l if side == "l" else hand_r
 		var d:= {}
@@ -444,6 +464,9 @@ func flinch(world_dir: Vector3, amount: float) -> void:
 	var l:= (global_transform.basis.inverse() * world_dir).normalized()
 	_flinch_v += Vector3(- l.z * 7.5, 0.0, l.x * 6.5) * clampf(amount, 0.0, 1.5)
 func set_quality(per_vertex: bool) -> void:
+	if joints.has("head") and joints.head.has_node("Crown"):
+		mat.next_pass=null if per_vertex else outline_material(0.0022)
+		return
 	if sky_effect:
 		sky_effect.set_quality(per_vertex)
 		mat.next_pass=null if per_vertex else outline_material(0.00255)
@@ -1380,6 +1403,8 @@ static func build_mahoraga(per_vertex: bool) -> Rig:
 			_seg(fr, Vector3(0, by, 0), Vector3(0, by - 0.024, 0), 0.073 - bi * 0.002, 0.071 - bi * 0.002, 12, Color("dfd8c2") if bi % 2 == 0 else dark, false)
 		_seg(fr, Vector3(0, -0.125, 0), Vector3(0, -0.140, 0), 0.076, 0.076, 12, gold, false)
 		_seg(fr, Vector3(0, -0.235, 0), Vector3(0, -0.250, 0), 0.068, 0.068, 12, gold, false)
+		fr=_k()
+		parts.weapon=fr
 		_seg(fr, Vector3(-0.065, -0.09, -0.09), Vector3(-0.065, -0.09, 0.09), 0.016, 0.016, 8, gold)
 		fr.sphere(MeshKit.t(Vector3(-0.065, -0.09, 0.0)), 0.028, 8, 6, gold.lightened(0.15))
 		_seg(fr, Vector3(-0.064, -0.09, 0), Vector3(-0.078, -0.82, 0.0), 0.062, 0.044, 6, steel, false, Color("fffce8"), 0.24)
@@ -1429,6 +1454,28 @@ static func build_mahoraga(per_vertex: bool) -> Rig:
 	rr.extras["wheel"] = wheel
 	return rr
 static func build_player(kit: String, per_vertex: bool) -> Rig:
+	if kit=="miwa":
+		var parts:=_baked_parts(kit)
+		if parts.is_empty(): parts=_bake_parts(kit,Miwa.parts())
+		var r:=_finish_rig(kit,parts,1.62/1.835,Miwa.spec(),"relaxed",210,per_vertex,true)
+		r.joints.head.scale=Vector3.ONE*1.105
+		r.joints.sh_l.position.x=0.18
+		r.joints.sh_r.position.x=-0.18
+		r.joints.hip_l.position.x=0.087
+		r.joints.hip_r.position.x=-0.087
+		r._pose_cache.relaxed={
+			"hips":Vector3(0,-0.12,0.0),"spine":Vector3(0,0.15,0.02),"head":Vector3(-0.02,-0.035,0.015),
+			"sh_r":Vector3(-0.08,0.45,-0.21),"el_r":Vector3(0.035,-0.97,0.055),
+			"sh_l":Vector3(0.035,0.10,0.30),"el_l":Vector3(-0.21,-0.18,-0.36),
+			"hip_r":Vector3(-0.07,-0.11,-0.03),"kn_r":Vector3(0.08,0,-0.016),
+			"hip_l":Vector3(-0.07,0.12,0.07),"kn_l":Vector3(0.10,0,0.012)}
+		r.set_base("relaxed")
+		r.pose("relaxed")
+		r.snap()
+		r.mat=UroForm.material()
+		if not per_vertex: r.mat.next_pass=outline_material(0.0022)
+		r._apply_mat(r.body)
+		return r
 	if kit in Kits.SENDAI:
 		return build_sendai(kit,per_vertex)
 	match kit:
@@ -1659,7 +1706,8 @@ static func build_yuta(per_vertex: bool) -> Rig:
 			var hkl: MeshKit = parts["hand_l_" + hshape]
 			var rpos:= Vector3(-0.007, -0.328, 0.006) if hshape == "open" else Vector3(-0.008, -0.296, 0.032)
 			_seg(hkl, rpos, rpos + Vector3(0, -0.006, 0), 0.0092, 0.0092, 10, Color("dce2ee", 0.0), false)
-		_katana(parts["el_r"], steel, Color("8a7640"), Color("1c1c26"))
+		parts.weapon=_k()
+		_katana(parts.weapon, steel, Color("8a7640"), Color("1c1c26"))
 		_legs(parts, pants, pants, Color("16161c"), 1.0, 1.05, Color("050506"))
 		parts = _bake_parts("yuta", parts)
 	return _finish_rig("yuta", parts, 1.0, SPEC_YUTA, "relaxed", 505, per_vertex, true)
@@ -1701,7 +1749,8 @@ static func build_kashimo(per_vertex: bool) -> Rig:
 		parts["head"] = hd
 		_arms(parts, robe, skin, skin, Color("e8c8b8"), 1.02)
 		# Upgraded Nyoibo thunder staff with bronze-gold ferrules & electric-cyan conductive tip rings
-		var fa: MeshKit = parts["el_r"]
+		parts.weapon=_k()
+		var fa: MeshKit = parts.weapon
 		var h:= Vector3(0, -0.31, 0.03)
 		var d:= Vector3(0, 0.15, 1.0).normalized()
 		_seg(fa, h - d * 0.78, h + d * 0.88, 0.018, 0.018, 10, Color("242834"), true, Color("323848"))
@@ -1753,7 +1802,8 @@ static func build_higuruma(per_vertex: bool) -> Rig:
 		parts["head"] = hd
 		_arms(parts, suit, suit, skin, Color("e2bfaa"), 1.0, shirt)
 		# Upgraded Judge's Gavel with turned handle, pommel, and brass end-bands
-		var fa: MeshKit = parts["el_r"]
+		parts.weapon=_k()
+		var fa: MeshKit = parts.weapon
 		var h:= Vector3(0, -0.31, 0.03)
 		var d:= Vector3(0, -0.2, 1.0).normalized()
 		_seg(fa, h - d * 0.12, h + d * 0.40, 0.017, 0.014, 10, wood, true, wood2)
@@ -1802,7 +1852,8 @@ static func build_maki(per_vertex: bool) -> Rig:
 		parts["head"] = hd
 		_arms(parts, cloth, cloth, skin, Color("e2bfaa"), 0.96, cloth2)
 		# Split Soul Katana with signature white fluffy handguard
-		_katana(parts["el_r"], steel, Color("2b2b2b"), Color("4a2e2e"), 0.94, true)
+		parts.weapon=_k()
+		_katana(parts.weapon, steel, Color("2b2b2b"), Color("4a2e2e"), 0.94, true)
 		_legs(parts, pants, pants, Color("16161c"), 0.96, 1.25, Color("050506"))
 		parts = _bake_parts("maki", parts)
 	return _finish_rig("maki", parts, 0.97, SPEC_MAKI, "relaxed", 808, per_vertex, true)
@@ -2362,7 +2413,8 @@ static func build_toji(per_vertex: bool) -> Rig:
 		parts["head"] = hd
 		_arms(parts, shirt, skin, skin, Color("d9b19a"), 1.20)
 		# Upgraded Playful Cloud: 3 crimson lacquered rods with gold ferrules & linked gold chain rings
-		var fa: MeshKit = parts["el_r"]
+		parts.weapon=_k()
+		var fa: MeshKit = parts.weapon
 		var h:= Vector3(0, -0.31, 0.03)
 		var d:= Vector3(0, -0.15, 1.0).normalized()
 		var p1:= h + d * 0.48
@@ -2948,4 +3000,5 @@ static func _kurourushi(p: Dictionary) -> void:
 	p.hips = k
 	_legs(p,shade,shade,shade,0.7)
 	_arms(p,shell,shade,red,Color("d3a272"),0.81)
-	fester_blade(p.el_r,Vector3(0,-0.33,0.013),Vector3(0,-0.12,0.99).normalized())
+	p.weapon=_k()
+	fester_blade(p.weapon,Vector3(0,-0.33,0.013),Vector3(0,-0.12,0.99).normalized())
