@@ -9,7 +9,7 @@ var zoom:=0.0
 var target:=0.0
 var turn:=0.0
 var profile: Button
-enum Inspect { BODY, HAND, LEGS, FEET }
+enum Inspect { BODY, HAND, LEGS, FEET, EAR }
 var inspect_mode:=Inspect.BODY
 var hand_key: Button
 var detail: Button
@@ -77,6 +77,11 @@ func _ready() -> void:
 	profile.pressed.connect(func():
 		turn = 0.0 if absf(wrapf(turn+PI*0.5,-PI,PI))<0.05 else -PI*0.5
 		_update_profile())
+	if kit in Kits.MIWA:
+		_add_button(buttons,"耳部").pressed.connect(func():
+			turn=1.23 if inspect_mode==Inspect.EAR and turn<0.0 else -1.23
+			_inspect(Inspect.EAR)
+			_update_profile())
 	if kit=="uro":
 		hand_key=_add_button(buttons,"手部")
 		hand_key.pressed.connect(func(): _inspect(Inspect.HAND))
@@ -136,12 +141,16 @@ func _frame() -> void:
 	var close:=Vector3(0,1.35 if kit=="uro" else 1.614,0)
 	var span:=1.05
 	var tilt:=0.0
-	if kit in ["miwa","shoko"]:
-		height=1.9 if kit=="miwa" else 2.0
-		focus.y=0.81 if kit=="miwa" else 0.855
-		close.y=1.46 if kit=="miwa" else 1.545
+	if kit in ["miwa","miwa_grad","shoko"]:
+		height=1.9 if kit in Kits.MIWA else 2.0
+		focus.y=0.81 if kit in Kits.MIWA else 0.855
+		close.y=1.46 if kit in Kits.MIWA else 1.545
 		span=0.44
 	match inspect_mode:
+		Inspect.EAR:
+			var side:=1.0 if sin(turn)<=0 else -1.0
+			close=model.joints.head.to_global(Vector3(side*0.088,0.098,0.009))
+			span=0.151
 		Inspect.HAND:
 			# Track the moving wrist during the breathing animation.
 			close=model.hand_r.to_global(Vector3(0,-0.035 if closed_hand else -0.065,-0.02))

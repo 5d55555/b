@@ -81,6 +81,7 @@ var _fuga_bow: MeshInstance3D
 var _fa_mat: StandardMaterial3D
 var _fb_mat: StandardMaterial3D
 func build(per_vertex: bool, kit_name:= "gojo") -> void:
+	kit_name=Kits.model_of(kit_name)
 	kit = kit_name if ARMS.has(kit_name) else "gojo"
 	style = Kits.STYLE.get(kit, "fist")
 	mat = Rig.make_material(per_vertex, 0.0035)

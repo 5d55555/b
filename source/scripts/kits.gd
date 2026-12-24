@@ -1,8 +1,17 @@
 class_name Kits
 extends RefCounted
+const MIWA_CASTS:={"blue":[0.13,"iai_draw","spear"],"red":[0.14,"cross_block","guard"],"purple":[0.43,"iai_draw","beam"]}
+const MIWA_MELEE:=[[0.27,0.10,19.0,3.1,2.0,0.33],[0.29,0.11,21.0,3.15,2.2,0.34],[0.35,0.14,26.0,3.2,3.1,0.42],[0.44,0.16,42.0,3.4,8.0,0.56]]
+const MIWA_BUTTONS:={"blue":["拔刀",Color("7addff")],"red":["简易领域",Color("b4ceff")],"purple":["一闪",Color("efd59b")],"blink":["踏步",Color("83b9ff")],"jump":["跳跃",Color.WHITE]}
+const MIWA_LINES:=["三轮：新阴流，拔刀！","三轮：这次总算帮上忙了。","三轮：再练一次吧。"]
+const MIWA_RATING:=[3,2,2,4,3]
+const MIWA:=["miwa","miwa_grad"]
+static func model_of(key:String)->String:
+	return "miwa" if key=="miwa_grad" else key
+
 const ORDER:= ["gojo", "yuji", "yuta", "kashimo", "higuruma", "maki", "todo",
 	"sukuna_yuji", "sukuna_megumi", "sukuna_true", "megumi", "angel", "toji", "yutajo", "shoko", "inumaki", "mahoraga",
-	"choso", "uro", "ryu", "kurourushi", "miwa", "mai", "utahime", "naoya", "gojo_school"]
+	"choso", "uro", "ryu", "kurourushi", "miwa", "miwa_grad", "mai", "utahime", "naoya", "gojo_school"]
 const SCHOOL:=["mai","utahime","naoya","gojo_school"]
 const SENDAI:= ["choso","uro","ryu","kurourushi"]
 # Wind-up, full-body pose and first-person gesture share the same action timeline.
@@ -11,7 +20,7 @@ const CASTS:= {
 	"utahime":{"blue":[0.23,"spread","ladder"],"red":[0.22,"palm","red"],"purple":[0.62,"dual_orbit","ladder"]},
 	"naoya":{"blue":[0.08,"slip_left","guard"],"red":[0.1,"palm","red"],"purple":[0.22,"body_hook","guard"]},
 	"gojo_school":{"blue":[0.19,"palm","blue"],"sdomain":[0.055,"cross_block","guard"]},
-	"miwa":{"blue":[0.13,"iai_draw","spear"],"red":[0.14,"cross_block","guard"],"purple":[0.43,"iai_draw","beam"]},
+	"miwa":MIWA_CASTS,"miwa_grad":MIWA_CASTS,
 	"choso":{"blue":[0.22,"piercing_blood","blood"],"red":[0.19,"cross_block","heal"],"purple":[0.42,"spread","ladder"]},
 	"uro":{"blue":[0.09,"cross_block","guard"],"red":[0.16,"palm","red"],"purple":[0.34,"dual_orbit","purple"]},
 	"ryu":{"blue":[0.33,"prime_red","red"],"red":[0.18,"rising_strike","spear"],"purple":[0.65,"converge","beam"]},
@@ -22,7 +31,7 @@ const MELEE:= {
 	"utahime":[[0.28,0.1,17,2.65,1.7,0.22],[0.3,0.12,19,2.8,2,0.23],[0.32,0.14,23,2.9,2.2,0.29],[0.45,0.21,35,3,6,0.49]],
 	"naoya":[[0.17,0.07,16,2.8,1.2,0.16],[0.18,0.075,18,2.85,1.45,0.18],[0.22,0.09,21,2.9,1.7,0.21],[0.33,0.13,40,3.15,7,0.45]],
 	"gojo_school":[[0.24,0.1,23,2.8,2,0.23],[0.26,0.11,27,2.9,2.2,0.27],[0.31,0.13,32,3.0,3,0.34],[0.41,0.17,48,3.28,8,0.5]],
-	"miwa":[[0.27,0.10,19.0,3.1,2.0,0.33],[0.29,0.11,21.0,3.15,2.2,0.34],[0.35,0.14,26.0,3.2,3.1,0.42],[0.44,0.16,42.0,3.4,8.0,0.56]],
+	"miwa":MIWA_MELEE,"miwa_grad":MIWA_MELEE,
 	"choso":[[0.27,0.1,20.0,2.5,2.0,0.3],[0.29,0.1,22.0,2.55,2.0,0.34],[0.36,0.13,28.0,2.7,3.0,0.4],[0.46,0.18,44.0,2.9,10.0,0.6]],
 	"uro":[[0.26,0.1,17.0,2.5,2.0,0.3],[0.28,0.1,19.0,2.6,2.0,0.3],[0.34,0.14,24.0,2.75,3.0,0.4],[0.43,0.17,38.0,2.9,8.0,0.56]],
 	"ryu":[[0.33,0.12,26.0,2.7,2.5,0.36],[0.35,0.14,28.0,2.8,3.0,0.38],[0.39,0.16,34.0,2.9,4.0,0.45],[0.54,0.23,58.0,3.1,13.0,0.68]],
@@ -47,14 +56,14 @@ const MELEE:= {
 }
 const STYLE:= {
 	"mai":"fist","utahime":"fist","naoya":"fist","gojo_school":"fist",
-	"miwa":"blade","choso":"fist","uro":"fist","ryu":"fist","kurourushi":"blade","mahoraga":"fist","shoko":"fist","inumaki":"fist","yutajo": "fist", "gojo": "fist", "yuji": "fist", "yuta": "blade", "kashimo": "staff", "higuruma": "gavel", "maki": "blade", "todo": "fist",
+	"miwa":"blade","miwa_grad":"blade","choso":"fist","uro":"fist","ryu":"fist","kurourushi":"blade","mahoraga":"fist","shoko":"fist","inumaki":"fist","yutajo": "fist", "gojo": "fist", "yuji": "fist", "yuta": "blade", "kashimo": "staff", "higuruma": "gavel", "maki": "blade", "todo": "fist",
 	"sukuna_yuji": "fist", "sukuna_megumi": "fist", "sukuna_true": "fist", "megumi": "fist", "angel": "fist", "toji": "staff"}
 const BTN:= {
 	"mai":{"blue":["射击",Color("83dfff")],"red":["装填",Color("b4bbff")],"purple":["第七弹",Color("ffd089")],"blink":["闪步",Color("87cbff")],"jump":["跳跃",Color("ffffff")]},
 	"utahime":{"blue":["禁区",Color("83dfff")],"red":["击掌",Color("b4bbff")],"purple":["完整仪式",Color("ffd089")],"blink":["闪步",Color("87cbff")],"jump":["跳跃",Color("ffffff")]},
 	"naoya":{"blue":["投射",Color("83dfff")],"red":["触帧",Color("b4bbff")],"purple":["高速连打",Color("ffd089")],"blink":["闪步",Color("87cbff")],"jump":["跳跃",Color("ffffff")]},
 	"gojo_school":{"blue":["苍",Color("74cdff")],"sdomain":["落花之情",Color("ffc9de")],"blink":["闪步",Color("87cbff")],"jump":["跳跃",Color("ffffff")]},
-	"miwa":{"blue":["拔刀",Color("7addff")],"red":["简易领域",Color("b4ceff")],"purple":["一闪",Color("efd59b")],"blink":["踏步",Color("83b9ff")],"jump":["跳跃",Color.WHITE]},
+	"miwa":MIWA_BUTTONS,"miwa_grad":MIWA_BUTTONS,
 	"choso":{"blue":["穿血",Color("ff5771")],"red":["赤鳞",Color("ffab85")],"purple":["超新星",Color("ffc2d9")],"blink":["闪步",Color("82bdea")],"jump":["跳跃",Color.WHITE]},
 	"uro":{"domain":["领域",Color("79ebff")],"blue":["扭空",Color("70e5fa")],"red":["折面",Color("aca3ff")],"purple":["宇守罗弹",Color("ffd8ff")],"blink":["闪步",Color("82bdea")],"jump":["飞行",Color.WHITE]},
 	"ryu":{"domain":["领域",Color("e7b4ff")],"blue":["爆射",Color("85d0ff")],"red":["轰拳",Color("ff7457")],"purple":["极射",Color("bcafff")],"blink":["冲刺",Color("82bdea")],"jump":["跳跃",Color.WHITE]},
@@ -96,14 +105,17 @@ const DEF:= {
 	"utahime":{"name":"庵歌姬","title":"单独禁区","hp":1120,"speed":15.4,"height":1.69,"dmg_in":0.96,"bf":1,"bf_chain":4,"zone":11,"ce":true,"regen":9,"heal":[],"sd":false,"domain":[],"dash":[8.7,0.35,4],"jump":15,"burnout":9,"ready":["purple"],"cost":{"blue":16,"red":8,"purple":24},"cd":{"blue":10,"red":1.8}},
 	"naoya":{"name":"禅院直哉","title":"投射咒法","hp":1270,"speed":19.2,"height":1.8,"dmg_in":0.94,"bf":1,"bf_chain":4,"zone":11,"ce":true,"regen":9,"heal":[],"sd":false,"domain":[],"dash":[8.7,0.35,4],"jump":15,"burnout":9,"ready":["purple"],"cost":{"blue":11,"red":9,"purple":24},"cd":{"blue":2.6,"red":4.2}},
 	"gojo_school":{"name":"五条悟（高专）","title":"高专二年级","hp":1460,"speed":18.1,"height":1.89,"dmg_in":0.87,"bf":1.15,"bf_chain":5,"zone":11,"ce":true,"regen":13,"heal":[],"sd":false,"domain":[],"dash":[8.7,0.35,4],"jump":15,"burnout":9,"ready":[],"cost":{"blue":11,"sdomain":12},"cd":{"blue":1.9,"sdomain":5.6},"x4":true},
-	"miwa":{"name":"三轮霞","title":"新阴流 · 居合","hp":1040.0,"speed":16.3,"height":1.62,"dmg_in":1.0,"bf":1.0,"bf_chain":4,"zone":10.0,
-		"ce":true,"regen":10.0,"heal":[],"sd":false,"domain":[],"dash":[8.5,0.39,4.0],"jump":15.0,"burnout":9.0,
+	"miwa":{"name":"京都校三轮霞","title":"新阴流 · 居合","hp":1040.0,"speed":16.3,"height":1.62,"dmg_in":1.0,"bf":1.0,"bf_chain":4,"zone":10.0,
+		"ce":true,"regen":10.0,"heal":[],"sd":false,"domain":[],"dash":[8.5,0.39,4.0],"jump":10.65,"burnout":9.0,
+		"ready":["purple"],"cost":{"blue":9.0,"red":14.0,"purple":25.0},"cd":{"blue":1.35,"red":6.0}},
+	"miwa_grad":{"name":"毕业三轮霞","age":20,"title":"20 岁 · 新阴流","hp":1040.0,"speed":16.3,"height":1.62,"dmg_in":1.0,"bf":1.0,"bf_chain":4,"zone":10.0,
+		"ce":true,"regen":10.0,"heal":[],"sd":false,"domain":[],"dash":[8.5,0.39,4.0],"jump":10.65,"burnout":9.0,
 		"ready":["purple"],"cost":{"blue":9.0,"red":14.0,"purple":25.0},"cd":{"blue":1.35,"red":6.0}},
 	"choso":{"name":"胀相","title":"咒胎九相图 · 赤血操术","hp":1350.0,"speed":16.0,"height":1.81,"dmg_in":0.88,"bf":1.15,"bf_chain":4,"zone":10.0,
 		"ce":true,"regen":10.0,"heal":[],"sd":false,"domain":[],"dash":[10.0,0.42,4.0],"jump":17.0,"burnout":10.0,
 		"ready":["purple"],"cost":{"blue":10.0,"red":13.0,"purple":28.0},"cd":{"blue":1.65,"red":9.5}},
 	"uro":{"name":"乌鹭亨子","title":"操控天空 · 空中反击","hp":1160.0,"speed":17.2,"height":1.72,"dmg_in":0.96,"bf":1.0,"bf_chain":4,"zone":10.0,
-		"ce":true,"regen":10.0,"heal":[],"sd":false,"domain":["天幕折界",40.0,0.6,1.0],"dash":[11.0,0.4,4.0],"jump":0.0,"fly":true,"burnout":10.0,
+		"ce":true,"regen":10.0,"heal":[],"sd":false,"domain":["天幕折界",40.0,0.6,1.0],"dash":[11.0,0.4,4.0],"jump":14.0,"fly":true,"burnout":10.0,
 		"ready":["purple"],"cost":{"blue":12.0,"red":11.0,"purple":27.0},"cd":{"blue":4.4,"red":1.75}},
 	"ryu":{"name":"石流龙","title":"咒力放出 · 高输出","hp":1510.0,"speed":14.0,"height":1.93,"dmg_in":0.85,"bf":1.05,"bf_chain":4,"zone":10.0,
 		"ce":true,"regen":9.0,"heal":[],"sd":false,"domain":["花岗岩炮阵",40.0,0.6,1.0],"dash":[8.5,0.52,5.0],"jump":16.0,"burnout":10.0,
@@ -169,6 +181,7 @@ const DESC:= {
 	"naoya":["投射按每秒 24 帧沿预定路线疾行。连续发动可累积三段速度。","触帧使近身目标定格 1 秒。高速连打消耗加速层数追加伤害。"],
 	"gojo_school":["苍吸引目标并在中心压缩，拉近距离后接普攻。","落花之情持续 2.4 秒，迎击近身攻击、斩击和领域必中。"],
 	"miwa":["拔刀斩击前方。简易领域持续 5 秒，迎击半径 2.21 米，离开原位解除。","一闪向前突进，斩击沿途对手。简易领域可抵消领域必中。"],
+	"miwa_grad":["简易领域解除定点束缚，随身迎击半径 2.21 米内的目标，持续 5 秒。","踏步、跳跃和一闪均可维持领域，抵消领域必中。"],
 	"choso":["穿血消耗咒力，命中凝聚一枚血珠，最多三枚。","赤鳞跃动持续 5 秒，移速提升 18%，近战提升 25%。","超新星向四周爆发，每枚血珠追加 55 点基础伤害。"],
 	"uro":["长按跳跃飞行。扭空在 1.2 秒内偏转一次正面攻击。","偏转后 5 秒内强化一次折面或宇守罗弹，远程斩击会反弹。","领域「天幕折界」内隔空抓取，扭空、折面和宇守罗弹必中。"],
 	"ryu":["花岗岩爆射可追踪目标。命中或近战连击积蓄输出。","轰拳近身震退并积蓄输出，上限 100%。","极射消耗输出贯穿建筑。领域「花岗岩炮阵」内咒力放出必中。"],
@@ -224,7 +237,7 @@ const LINES:= {
 	"utahime":["歌姬：跟上我的节拍。","歌姬：仪式完成。","歌姬：站好，重新来。"],
 	"naoya":["直哉：眼睛跟得上吗？","直哉：慢了一帧。","直哉：再快一点。"],
 	"gojo_school":["五条：就让我来试试。","五条：搞定。","五条：再来一遍。"],
-	"miwa":["三轮：新阴流，拔刀！","三轮：这次总算帮上忙了。","三轮：再练一次吧。"],
+	"miwa":MIWA_LINES,"miwa_grad":MIWA_LINES,
 	"choso":["胀相：这次换我守在前面。","胀相：可以回去了。","胀相：悠仁……"],
 	"uro":["乌鹭：你看得清天空的边界吗？","乌鹭：轮到我决定自己的去向了。","乌鹭：连这片天也……"],
 	"ryu":["石流：来吧，给我一场痛快的。","石流：这一口，够味。","石流：哈……真够劲。"],
@@ -261,7 +274,7 @@ const RATING:= {
 	"utahime":[3,2,3,4,3],
 	"naoya":[3,5,5,4,4],
 	"gojo_school":[4,4,4,4,2],
-	"miwa":[3,2,2,4,3],
+	"miwa":MIWA_RATING,"miwa_grad":MIWA_RATING,
 	"choso":[4,4,3,4,3],"uro":[2,4,2,5,4],"ryu":[5,3,4,5,3],"kurourushi":[3,3,3,4,3],
 	"mahoraga":[5,3,5,4,3],"shoko":[3,3,2,5,2],"inumaki":[2,4,2,5,3],
 	"yutajo": [3, 4, 3, 5, 4],

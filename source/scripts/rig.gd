@@ -7,6 +7,31 @@ var garment:={}
 var gear_nodes: Array[Node3D]=[]
 var sky_effect: UroSky
 var _hair_time:=0.0
+var _hair_flow:=Vector3.ZERO
+var _hair_origin:=Vector3.INF
+
+# Use actual world displacement, including strafing, knockback and vertical
+# motion. Ignore spawn / replay cuts. Project drag onto each animated parent.
+func _hair_motion(dt:float)->void:
+	if dt<=0 or not is_inside_tree():return
+	_hair_time+=dt
+	var pos:=global_position
+	if _hair_origin==Vector3.INF or dt>0.20 or pos.distance_squared_to(_hair_origin)>16.0:
+		_hair_flow=Vector3.ZERO
+	else:
+		var travel:=((pos-_hair_origin)/dt).limit_length(32.0)
+		_hair_flow=_hair_flow.lerp(travel,1.0-exp(-11.0*dt))
+	_hair_origin=pos
+
+func _drag(local:Vector3,phase:float)->Vector2:
+	var speed:=minf(1.0,local.length()/17.0)
+	var angle:=Vector2(local.z,-local.x)*0.028
+	var flutter:=Vector2(sin(12.1*_hair_time+phase),cos(9.9*_hair_time+phase))
+	# Falling lifts the tips, rising stretches the hair below its roots.
+	angle*=clampf(1.0-local.y*0.018,0.65,1.4)
+	angle.x+=clampf(-local.y*0.014,-0.055,0.31)
+	return angle+flutter*speed*0.047
+
 const JOINTS:= ["hips", "spine", "head", "sh_l", "el_l", "sh_r", "el_r", "hip_l", "kn_l", "hip_r", "kn_r"]
 const POSES:= {
 	"slip_left": {"hips": Vector3(0, 16, -5), "spine": Vector3(18, -30, -13), "head": Vector3(-14, 12, 10), "sh_l": Vector3(-48, -13, 23), "el_l": Vector3(-107, 0, 0), "sh_r": Vector3(-32, 18, -18), "el_r": Vector3(-124, 0, 0), "hip_l": Vector3(-34, 0, 10), "kn_l": Vector3(36, 0, 0), "hip_r": Vector3(5, 0, -8), "kn_r": Vector3(22, 0, 0)},
@@ -406,8 +431,14 @@ func _secondary(dt: float) -> void:
 		var rest: Vector3 = d["rest"]
 		var gx:= atan2(- g.z, - g.y) - rest.x
 		var gz:= atan2(g.x, sqrt(g.y * g.y + g.z * g.z)) - rest.z
-		var tx:= clampf(wrapf(gx, - PI, PI) * hang + al.z * gain, - cap, cap)
-		var tz:= clampf(wrapf(gz, - PI, PI) * hang - al.x * gain, - cap, cap)
+		var drag:=Vector2.ZERO
+		var lock_name:String=d.get("name","")
+		if lock_name.begins_with("hair"):
+			var phase:=float(lock_name.hash()%211)*0.19
+			drag=_drag(pb*_hair_flow,phase)*minf(1.0,cap/0.42)
+			cap*=1.0+0.40*minf(1.0,_hair_flow.length()/16.0)
+		var tx:=clampf(wrapf(gx,-PI,PI)*hang+al.z*gain+drag.x,-cap,cap)
+		var tz:=clampf(wrapf(gz,-PI,PI)*hang-al.x*gain+drag.y,-cap,cap)
 		var rot: Vector2 = d["rot"]
 		var vel: Vector2 = d["vel"]
 		var total:= minf(dt, 0.1)
@@ -490,15 +521,18 @@ func hit_flash(col:= Color.WHITE, amount:= 1.0) -> void:
 	flash = maxf(flash, amount)
 	flash_color = col
 func animate(dt: float) -> void:
+	_hair_motion(dt)
 	if sky_effect:
 		sky_effect.advance(dt,active_pose,run_amt)
-		_hair_time+=dt
 		var t:=_hair_time
 		var sway:=0.024+0.045*sky_effect.strength+0.035*run_amt
 		# Relaxed below the crown in every state. A small trailing rotation
 		# compensates head pitch and lets the ends follow motion and casts.
 		var pitch:=clampf(-joints.head.rotation.x*0.74,-0.12,0.55)
 		var target:=Vector3(pitch+0.14*run_amt+sway*sin(2.4*t),0.036*sin(1.2*t),sway*sin(1.8*t))
+		var flow:=_drag(joints.head.global_basis.orthonormalized().inverse()*_hair_flow,0.2)
+		target.x+=clampf(flow.x,-0.28,0.43)
+		target.z+=clampf(flow.y,-0.36,0.36)
 		var hair: Node3D = extras.uro_hair
 		hair.rotation=hair.rotation.lerp(target,1.0-exp(-10.0*dt))
 	if parry_left>0.0:
@@ -1454,6 +1488,7 @@ static func build_mahoraga(per_vertex: bool) -> Rig:
 	rr.extras["wheel"] = wheel
 	return rr
 static func build_player(kit: String, per_vertex: bool) -> Rig:
+	kit=Kits.model_of(kit)
 	if kit in Kits.SCHOOL or kit=="geto":return _school(kit,per_vertex)
 	if kit in ["miwa","shoko"]:
 		var doc:=kit=="shoko"
@@ -1462,8 +1497,9 @@ static func build_player(kit: String, per_vertex: bool) -> Rig:
 		var spec:Dictionary={"dangles":[["skirt","hips",Vector3.ZERO,Vector3.ZERO,0.43,3.2,0.65,11,0.005]]} if doc else Miwa.spec()
 		var r:=_finish_rig(kit,parts,float(Kits.DEF[kit].height)/1.835,spec,"relaxed",210,per_vertex,not doc)
 		r.joints.head.scale=Vector3.ONE*1.105
-		r.joints.sh_l.position.x=0.18
-		r.joints.sh_r.position.x=-0.18
+		var shoulder:=Vector3(0.18,0.46,0) if doc else Vector3(0.166,0.422,-0.002)
+		r.joints.sh_l.position=shoulder
+		r.joints.sh_r.position=Vector3(-shoulder.x,shoulder.y,shoulder.z)
 		r.joints.hip_l.position.x=0.087
 		r.joints.hip_r.position.x=-0.087
 		r._pose_cache.relaxed={

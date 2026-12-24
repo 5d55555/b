@@ -12,7 +12,7 @@ const INK=Color("231c32",0)
 const MATTE=Color("202038")
 const GOLD=Color("e2be70")
 const FACE=[[4,4,7,68],[16,27,32,46],[40,53,55,34],[67,72,77,18],[94,82,90,8],[124,85,94,4],[158,86,93,1],[195,75,83,0],[226,51,58,0],[237,24,29,0],[240,2,4,0]]
-const COAT=[[-45,159,110,0],[12,154,108,0],[85,140,101,0],[157,133,98,0],[190,134,101,0],[275,151,119,4],[352,172,130,3],[418,179,114,0],[463,202,93,0],[489,184,83,0],[514,102,77,0],[528,63,65,0]]
+const COAT=[[-45,159,110,0],[12,154,108,0],[85,140,101,0],[157,133,98,0],[190,134,101,0],[275,151,119,4],[352,157,121,3],[401,160,104,1],[435,171,91,0],[451,177,86,0],[467,165,82,0],[486,131,78,0],[506,89,71,0],[528,61,62,0]]
 const TAILS=11
 
 static func spec() -> Dictionary:
@@ -91,8 +91,11 @@ static func face(shoko:=false) -> ArrayMesh:
 	loft(g,FACE,SKIN,320,240,"face")
 	var k:=MeshKit.new()
 	for sd:float in [-1.0,1.0]:
-		k.sphere(MeshKit.t(Vector3(sd*0.081,0.082,0.006)),0.018,30,22,SKIN,Vector3(0.63,1.64,0.95))
-		k.sphere(MeshKit.t(Vector3(sd*0.087,0.082,0.013)),0.010,24,18,Color("d79987"),Vector3(0.64,1.84,0.86))
+		if not shoko:
+			auricle(g,sd)
+		else:
+			k.sphere(MeshKit.t(Vector3(sd*0.081,0.082,0.006)),0.018,30,22,SKIN,Vector3(0.63,1.64,0.95))
+			k.sphere(MeshKit.t(Vector3(sd*0.087,0.082,0.013)),0.010,24,18,Color("d79987"),Vector3(0.64,1.84,0.86))
 		# Curved eye patch follows the cheek. Iris, limbal ring and reflected
 		# light are sampled on the patch itself, keeping its side profile thin.
 		var base:=g.pos.size()
@@ -148,7 +151,7 @@ static func crown() -> ArrayMesh:
 			var z:=cos(a)
 			var cut:=smoothstep(0.49,0.65,z)
 			var lip:=lerpf(72.0,143.0+20*x+19*bell((x-0.4)/0.15),cut)
-			if x>0.72: lip+=85*bell((z-0.16)/0.26)
+			if absf(x)>0.72: lip+=62*bell((z-0.072)/0.224)
 			var angle:=lerpf(acos(clampf((lip-142)/116,-1,1)),0.0002,i/181.0)
 			var ridge:=sin(28*a+angle)*1.1+0.47*cos(65*a+angle)
 			var radius:=sin(angle)*(1+0.09*maxf(angle-1.45,0))
@@ -163,7 +166,7 @@ static func crown() -> ArrayMesh:
 		var b:=g.pos.size()
 		var x:=float(j)*17.8
 		var low:=136+0.217*x+2*sin(j*2.1)+26*bell((j-2.1)/0.76)
-		if j==4: low=68.0
+		if j==4: low=72.0
 		if j==-2:low-=5.0
 		if j==1:low-=7.0
 		for i in 100:
@@ -258,7 +261,7 @@ static func uniform(p:Dictionary) -> void:
 	for side:String in ["l","r"]:
 		var sd:=1.0 if side=="l" else -1.0
 		g=Form.Detail.new()
-		loft(g,[[-341,34,33,1],[-313,50,53,0],[-261,54,56,3],[-128,62,66,4],[-40,67,67,0],[5,65,67,0],[32,49,51,0],[48,9,21,0]],NAVY,128,162,"arm",sd)
+		loft(g,[[-341,34,33,1],[-313,47,48,0],[-261,48,51,3],[-128,51,55,4],[-40,55,59,0],[3,54,57,0],[21,46,50,0],[37,24,33,0],[41,6,12,0]],NAVY,128,162,"arm",sd)
 		p["sh_"+side]=g.finish()
 		g=Form.Detail.new()
 		loft(g,[[-246,46,48,0],[-221,47,48,0],[-111,54,55,3],[-75,55,56,6],[-22,50,52,6],[18,44,42,0]],NAVY,128,153,"arm",sd)
@@ -384,3 +387,52 @@ static func student(p:Dictionary) -> void:
 		loft(g,[[-453,61,130,55],[-439,63,131,55],[-431,61,130,56]],Color("201d29"),96,16)
 		loft(g,[[-434,61,132,56],[-410,62,129,57],[-393,55,110,40],[-376,45,61,4],[-366,43,53,0]],Color("533132"),118,81)
 		p["kn_"+side]=g.finish()
+
+# A swept pinna in millimetres. Positive u points towards the back of the
+# head. The fold into the underside shares the outer rim with the front.
+static func auricle(g:Form.Detail,side:float) -> void:
+	const N:=192
+	const STEPS:=132
+	var base:=g.pos.size()
+	for i in STEPS+1:
+		var angle:=lerpf(0.0003,PI*0.5,i/103.0) if i<=103 else lerpf(PI*0.5,PI-0.0003,(i-103.0)/29.0)
+		var r:=sin(angle)
+		for j in N:
+			var a:float=-side*TAU*j/N
+			var v:=r*sin(a)
+			var u:=r*cos(a)
+			var y:=v*30.8
+			var x:=u*(17.5+2.3*v-1.9*bell((v+0.59)/0.21))+4.9*v
+			var outer:=smoothstep(-0.88,-0.42,v)*(1.0-0.67*smoothstep(0.57,0.97,-u))
+			var rim:=bell((r-0.844)/0.127)*outer
+			var groove:=bell((r-0.718)/0.032)*outer
+			var lobe:=bell((v+0.71)/0.29)*bell((u+0.06)/0.5)
+			var bowl:=bell((u+0.14)/0.39)*bell((v+0.15)/0.35)
+			# Antihelix bows around the concha and forks into two crura.
+			var line:float=0.095+0.37*bell((v-0.018)/0.229)-0.088*bell((v+0.48)/0.12)
+			var stem:=bell((u-line)/0.143)*smoothstep(-0.57,-0.39,v)*(1.0-smoothstep(0.13,0.31,v))
+			var fork:=bell((v-0.272+0.31*u+0.16*u*u)/0.10)*smoothstep(-0.53,-0.29,u)*(1.0-smoothstep(0.21,0.45,u))
+			var upper:=bell((u-0.22+1.04*(v-0.23))/0.129)*smoothstep(0.15,0.27,v)*(1-smoothstep(0.5,0.66,v))
+			var ridge:=maxf(stem,maxf(upper,fork))
+			var tragus:=bell((u+0.55)/0.20)*bell((v+0.16)/0.19)
+			var notch:=bell((u+0.30)/0.145)*bell((v+0.21)/0.174)
+			var linework:=bell((u-line+0.158)/0.052)*smoothstep(-0.53,-0.38,v)*(1-smoothstep(0.04,0.19,v))
+			var hook:=bell((v-0.173+0.33*u+0.21*u*u)/0.034)*smoothstep(-0.5,-0.36,u)*(1-smoothstep(0.07,0.3,u))
+			var crus:=bell((v-0.381+0.27*u-0.19*u*u)/0.027)*smoothstep(-0.45,-0.26,u)*(1-smoothstep(0.37,0.52,u))
+			var fold:=bell((v+0.14+0.25*u+2.4*(u+0.25)*(u+0.25))/0.035)*smoothstep(-0.6,-0.46,u)*(1-smoothstep(-0.14,0.05,u))
+			var shade:=Color("ffdcca")
+			var h:=7.1*cos(angle)
+			if i<=103:
+				h+=smoothstep(0,0.18,cos(angle))*(4.4*rim-1.3*groove+3.26*ridge+3.25*tragus-0.56*crus-0.7*fold+2.7*lobe-4.1*bowl-1.2*notch)
+				var occlusion:=clampf(0.48*bowl+0.33*notch+0.18*(1-r)-0.21*ridge-0.20*tragus+0.14*groove,0,1)
+				shade=shade.lerp(Color("b36f63"),occlusion)
+				shade=shade.lerp(Color("623b3a"),clampf(0.66*crus+0.57*fold+0.78*groove+0.92*linework+0.86*hook+0.24*notch+0.48*bell((r-0.963)/0.019)*outer,0,0.85))
+				shade=shade.lerp(Color("fff1e1"),0.44*rim+0.24*ridge)
+			else:
+				h*=1.42
+				shade=shade.darkened(0.10)
+			var pos:=Vector3(side*(88.6+0.48*x+0.877*h),98.2+y,8.5-0.877*x+0.48*h)
+			g.pos.append(pos*0.001)
+			g.tint.append(Color(shade,0.245))
+	g.grid(base,N,true,true)
+

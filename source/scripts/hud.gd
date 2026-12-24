@@ -452,6 +452,8 @@ func apply_kit(kit: String) -> void:
 	var spec: Dictionary = Kits.BTN.get(kit, Kits.BTN["gojo"]).duplicate()
 	if kit in ["gojo","yutajo"]:
 		spec.seal = ["结印", Color("8ff3ff")]
+	if battle and battle.gojo.domain_awakened:
+		spec["domain"]=["领域",Gojo.LATENT_DOMAINS[kit][1]]
 	if battle and battle.gojo.awakened:
 		spec["heal"] = ["反转",Color("85ffbd")]
 	for bb: Array in BTN:
@@ -467,6 +469,8 @@ func apply_kit(kit: String) -> void:
 		(buttons[name] as TouchScreenButton).modulate = Color(col.r, col.g, col.b, Settings.btn_alpha)
 	_layout()
 func btn_col(name: String) -> Color:
+	if name=="domain" and battle and battle.gojo.domain_awakened:
+		return Gojo.LATENT_DOMAINS[battle.gojo.kit][1]
 	var spec: Dictionary = Kits.BTN.get(_kit, Kits.BTN["gojo"])
 	if spec.has(name):
 		return spec[name][1]
@@ -814,6 +818,8 @@ func update_battle(b: Node, dt: float) -> void:
 	if g.is_gojo():
 		(_captions["heal"] as Label).text = "破脑" if g.burnout > 0.0 else "反转"
 		(_captions["jump"] as Label).text = "上升" if g.thrusting and g.position.y > 2.0 else "跳跃"
+	elif g.kit=="uro":
+		(_captions["jump"] as Label).text="跳跃" if g.burnout>0 else "飞行"
 	elif g.kit == "kashimo":
 		(_captions["purple"] as Label).text = "电磁" if g.amber_t > 0.0 else "琥珀"
 	_status.visible = controls and g.burnout > 0.0 and g.alive and g.can_repair()

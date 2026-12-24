@@ -63,7 +63,7 @@ func tick(dt: float) -> void:
 		_said["conf"] = false
 		b.hud.toast("宿傩的术式回来了")
 	rct_block = maxf(0.0, rct_block - dt)
-	if g.kit=="miwa":
+	if g.kit in Kits.MIWA:
 		b.fx.channel="slot_red"
 		_miwa_guard(dt)
 		b.fx.channel="other"
@@ -137,7 +137,7 @@ func _in_reach(e: Fighter, reach: float) -> bool:
 func deal(e: Fighter, dmg: float, cat: String, knock: Vector3, stun: float, soul:= -1.0, at:= Vector3.INF, tag:= "", phenomenon:= "") -> float:
 	var move:= tech_label(cat, tag)
 	return b._deal(e, dmg, cat, knock, stun, at, soul, move, move if phenomenon.is_empty() else phenomenon)
-const MELEE_NAME:= {"mahoraga":"退魔之剑","miwa":"居合","kurourushi":"烂生刀","yuta": "刀", "kashimo": "如意", "higuruma": "木槌", "maki": "释魂刀", "toji": "游云"}
+const MELEE_NAME:= {"mahoraga":"退魔之剑","miwa":"居合","miwa_grad":"居合","kurourushi":"烂生刀","yuta": "刀", "kashimo": "如意", "higuruma": "木槌", "maki": "释魂刀", "toji": "游云"}
 func tech_label(cat: String, tag: String) -> String:
 	if tag != "":
 		return tag
@@ -743,6 +743,7 @@ func flurry_hit(_g: Gojo, i: int) -> void:
 func domain_name() -> String:
 	return "无量空处" if g.is_gojo() else str(g.K["domain"][0])
 func domain_mode() -> String:
+	if g.domain_awakened:return "tdomain"
 	match g.kit:
 		"uro":
 			return "sky_domain"
@@ -809,7 +810,7 @@ func domain_tick(dt: float) -> void:
 	if b.domain != "kdomain":
 		kd = {}
 		return
-	if g.kit in ["uro","ryu"] and g.burnout>0:
+	if (g.domain_awakened or g.kit in ["uro","ryu"]) and g.burnout>0:
 		var left:= g.burnout
 		domain_end()
 		g.burnout = maxf(g.burnout,left)
@@ -828,7 +829,9 @@ func domain_tick(dt: float) -> void:
 	kd["tick"] = float(kd["tick"]) - dt
 	if float(kd["tick"]) <= 0.0 and sk.alive:
 		kd["tick"] = {"yuji": 0.6, "megumi": 0.8}.get(g.kit, 0.9)
-		if g.kit in ["uro","ryu"]:
+		if g.domain_awakened:
+			_awakened_pulse()
+		elif g.kit in ["uro","ryu"]:
 			kd.tick = 1.1
 			for e: Fighter in b.enemies:
 				if not _domain_target(e):
@@ -886,6 +889,31 @@ func _copy_strike(sk: Sukuna) -> void:
 			deal(sk, 260.0, "domain", g.flat_dir_to(sk.position) * 8.0, 0.6)
 			b.fx.slash((g.center() + c) * 0.5, c - g.center(), Color(0.8, 0.85, 1.0, 0.9), g.center().distance_to(c), 1.0, 0.35)
 			Sfx.play("red_boom", 2.0, 1.2)
+func _awakened_pulse()->void:
+	var profile:Array=Gojo.LATENT_DOMAINS[g.kit]
+	var tint:Color=profile[1]
+	b.fx.ring(g.center(),tint,0.45,7.8,0.42)
+	if g.kit=="utahime":g.ce=minf(g.max_ce,g.ce+2.5)
+	for e:Fighter in b.enemies:
+		if not _domain_target(e):continue
+		var c:=e.center()
+		var push:=Vector3.ZERO
+		match g.kit:
+			"angel","kashimo":
+				b.fx.bolt(c+Vector3.UP*11,c,tint,0.32,1.2)
+			"choso","mai","kurourushi":
+				for i in 4:
+					var offset:=Vector3.FORWARD.rotated(Vector3.UP,i*PI/2+float(kd.t))
+					b.fx.bolt(c+offset*3.0+Vector3.UP,c,tint,0.14,0.45)
+			"todo":
+				push=g.flat_dir_to(c)*(-9.0 if g.dist_to(e)>3.0 else 4.0)
+			"naoya":
+				b.fx.slash(c,g.forward(),tint,3.2,0.12,0.2)
+			_:
+				b.fx.ring(c,tint,2.0,0.2,0.30)
+		b.fx.sparks(c,tint,0.65)
+		deal(e,float(profile[2]),"domain",push,float(profile[3]))
+
 func domain_end() -> void:
 	var was: String = b.domain
 	b.domain = ""
@@ -1138,7 +1166,7 @@ func status() -> Array:
 		"uro":
 			if g.burnout>0:
 				return ["天空熔断 · %.1fs"%g.burnout,Color("ff9968")]
-			return ["扭空 %.1fs"%sky_left if sky_left>0 else ("反击 %.1fs"%sky_bonus if sky_bonus>0 else "操控天空 · 长按飞行"),Color("96eaff")]
+			return ["扭空 %.1fs"%sky_left if sky_left>0 else ("反击 %.1fs"%sky_bonus if sky_bonus>0 else ("熔断 · 点按跳跃" if g.burnout>0 else "操控天空 · 长按飞行")),Color("96eaff")]
 		"ryu":
 			return ["咒力输出 %d%%"%int(output),Color("bedfff")]
 		"kurourushi":
@@ -1851,7 +1879,7 @@ func sendai_cast(slot: String) -> void:
 	if g.kit in Kits.SCHOOL:
 		_school_cast(slot)
 		return
-	if g.kit=="miwa":
+	if g.kit in Kits.MIWA:
 		_miwa_cast(slot)
 		return
 	var sure:= _sendai_domain()
@@ -1994,6 +2022,7 @@ func _miwa_cut(e:Fighter,damage:float,label:String,col:Color) -> void:
 
 func _miwa_guard(dt:float) -> void:
 	if miwa_time<=0:return
+	if g.kit=="miwa_grad":miwa_origin=g.position
 	miwa_time-=dt
 	miwa_parry=maxf(0,miwa_parry-dt)
 	if miwa_time<=0 or g.sd<=0 or g.burnout>0 or not g.alive or g.position.distance_to(miwa_origin)>0.30:
@@ -2012,6 +2041,7 @@ func _miwa_guard(dt:float) -> void:
 			b.stats.miwa_counter=int(b.stats.get("miwa_counter",0))+1
 
 func miwa_block(src:Fighter,hit:Dictionary) -> bool:
+	if g.kit=="miwa_grad":miwa_origin=g.position
 	if miwa_time<=0 or g.sd<=0 or g.burnout>0 or g.position.distance_to(miwa_origin)>0.30:return false
 	if hit.get("kind","") not in ["melee","dismantle","counter","cleave","throw"] or hit.get("raw",false):return false
 	if hit.kind not in ["dismantle","throw"] and (not src or src.position.distance_to(miwa_origin)>MIWA_RADIUS):return false
@@ -2024,7 +2054,7 @@ func miwa_block(src:Fighter,hit:Dictionary) -> bool:
 
 func _miwa_cast(slot:String) -> void:
 	if g.debug_weapon=="empty":return
-	var key:="miwa_"+slot
+	var key:=g.kit+"_"+slot
 	b.stats[key]=int(b.stats.get(key,0))+1
 	if slot=="red":
 		end_miwa()
@@ -2040,9 +2070,10 @@ func _miwa_cast(slot:String) -> void:
 	var tint:=Color("ffdea3" if full else "9decff")
 	var tip:=start+dir*(9.2 if full else 4.4)
 	if full:
-		end_miwa()
+		if g.kit=="miwa":end_miwa()
 		b.hud.announce("新阴流 · 一闪",tint,46,0.9)
 		g.position=tip
+		if g.kit=="miwa_grad":miwa_origin=tip
 		g.invuln=maxf(g.invuln,0.23)
 		b.fx.slash(start+dir*4.6+Vector3.UP,dir,tint,10.0,0.16,0.24)
 	else:

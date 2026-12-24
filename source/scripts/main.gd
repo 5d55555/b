@@ -38,7 +38,9 @@ func _ready() -> void:
 	_build_menus()
 	apply_quality()
 	print("TIMING startup_build_ms=%.1f" % ((Time.get_ticks_usec() - t0) / 1000.0))
-	if _args.has("summer_test"):
+	if _args.has("miwa_test"):
+		_run_miwa_tests.call_deferred()
+	elif _args.has("summer_test"):
 		_run_summer_tests.call_deferred()
 	elif _args.has("labtest"):
 		_run_lab_tests.call_deferred()
@@ -343,7 +345,7 @@ func _build_title() -> void:
 	v.add_child(_button("设置", func (): _open_settings("title")))
 	v.add_child(_button("操作说明", func (): _show_panel("help")))
 	var note:= Label.new()
-	note.text = "v21.1   /   新宿 × 仙台    ·    %d 名角色可选    ·    非官方同人作品" % Kits.ORDER.size()
+	note.text = "v21.2   /   新宿 × 仙台    ·    %d 名角色可选    ·    非官方同人作品" % Kits.ORDER.size()
 	note.add_theme_font_size_override("font_size", 18)
 	note.add_theme_color_override("font_color", Color(0.85, 0.85, 0.9))
 	note.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
@@ -438,14 +440,14 @@ func _build_select() -> void:
 	back.add_theme_font_size_override("font_size",22)
 	btns.add_child(back)
 func _inspect_uro() -> void:
-	if _sel_kit not in ["uro","choso","miwa","shoko","mai","utahime","naoya","gojo_school"] or is_instance_valid(_uro_view):
+	if _sel_kit not in ["uro","choso","miwa","miwa_grad","shoko","mai","utahime","naoya","gojo_school"] or is_instance_valid(_uro_view):
 		return
 	_uro_view=UroPreview.new()
 	_uro_view.kit=_sel_kit
 	_uro_view.closed.connect(_close_uro)
 	panels.select.hide()
 	menu_root.add_child(_uro_view)
-	if _sel_kit in ["miwa","shoko"]:
+	if _sel_kit in ["miwa","miwa_grad","shoko"]:
 		_uro_view.show_count(_visible_triangles(_uro_view.model))
 
 func _close_uro() -> void:
@@ -465,7 +467,7 @@ func _select_kit(k: String) -> void:
 		var b: Button = _sel_btns[kk]
 		b.modulate = Color(1, 0.92, 0.55) if kk == _sel_kit else Color(1, 1, 1, 0.85)
 	var d: Dictionary = Kits.DEF[_sel_kit]
-	_uro_button.visible=_sel_kit in ["uro","choso","miwa","shoko","mai","utahime","naoya","gojo_school"]
+	_uro_button.visible=_sel_kit in ["uro","choso","miwa","miwa_grad","shoko","mai","utahime","naoya","gojo_school"]
 	_sel_name.add_theme_font_size_override("font_size",21 if _uro_button.visible else 26)
 	_sel_name.text = "%s · %s" % [str(d["name"]), str(d["title"])]
 	var extra:= []
@@ -551,7 +553,8 @@ func _show_panel(name: String) -> void:
 const HELP_PAGES:= [
 	["训练与视角", "在选角页点「训练场」，暂停后进入「训练调试」，宿傩固定在原地，血量耗尽后回满。开场可直接使用领域。\n点发言下方的人称键，依次切换第一、第三和第二人称。第二人称从宿傩眼中看自己。点右侧切换锁定或滑动，电脑按 V 和 B。设置里的「镜头设置」可选开局人称、调视野和跟随距离。\n乌鹭在领域内可隔空扭曲目标周围的天空，石流龙在领域内咒力放出必中。术式熔断时，乌鹭的天空消失，飞行和偏转停止。"],
 	["调试与换装", "训练场暂停后点「训练调试」。可切换熔断、无限咒力、无冷却与特效。服装和武器分别选，两个槽都选空时练习徒手格斗。换武器改变普攻动作与距离，技能跟随角色。"],
-	["仙台 · v21.1", "选角时可切换新宿与仙台。仙台站西口有两侧楼梯，可登上步行平台。向车站反方向走可到达定禅寺通的中央绿道。\n胀相 · 穿血命中后凝聚血珠。赤鳞跃动强化近身战，超新星消耗血珠。\n乌鹭亨子 · 扭空偏转正面攻击，反弹飞来的斩击，趁势打出宇守罗弹。\n石流龙 · 近战和花岗岩爆射命中积累输出，极射贯穿建筑。\n黑沐死 · 虫群持续啃噬，烂生刀延迟孵化。每场可再生一次。"],
+	["黑闪觉醒 · v21.2","连续黑闪第 2 击起可领悟反转术式。具备咒力和生得术式、符合觉醒条件的角色，从第 4 击起另行判定领域，每击成功率 8%、16%、24%、32%、40%，此后维持 40%。觉醒后本场解锁领域，首次充满领域槽。\n京都校三轮需守住原地，毕业三轮的简易领域可随身移动。乌鹭熔断时改用点按跳跃。"],
+	["仙台 · v21.2", "选角时可切换新宿与仙台。仙台站西口有两侧楼梯，可登上步行平台。向车站反方向走可到达定禅寺通的中央绿道。\n胀相 · 穿血命中后凝聚血珠。赤鳞跃动强化近身战，超新星消耗血珠。\n乌鹭亨子 · 扭空偏转正面攻击，反弹飞来的斩击，趁势打出宇守罗弹。\n石流龙 · 近战和花岗岩爆射命中积累输出，极射贯穿建筑。\n黑沐死 · 虫群持续啃噬，烂生刀延迟孵化。每场可再生一次。"],
 	["新宿决战 · v16", "五条悟与乙骨悟　长按苍蓄力，松手进入维持。向上拖动升高，向左拖动左移。轻点取消，再次原地长按则发动牵引，绕自身一圈后消散。向维持中的苍发射赫可融合成无限制的虚式「茈」。\n点「结印」切换帝释天印。领域槽与咒力足够时直接点领域就能瞬发。结印时移速和拳力下降，对拳处于劣势。宿傩会瞄准结印与咏唱的空隙。\n双方近战命中时差小于 0.1 秒会互相格挡。拳击消耗咒力，咒力不足时威力下降。黑闪让反转术式在 12 秒内增强，冷却缩短。\n无量空处命中宿傩时，使其僵直 1 秒并受到 9 秒脑伤。伏魔御厨子按咒力维持，玩家再次点领域可以收起。"],
 	["束缚 · 语音与对手", "开启语音后，依次念出三段。\n第一段「束缚」。第二段选一个代价「献出体力」「献出咒力」「舍弃领域」「舍弃反转」。第三段选一个收益「强化输出」「提升速度」「恢复咒力」。\n举例「束缚，献出体力，强化输出」。付出 12% 最大体力，换取 15 秒输出提升 24%。宿傩在 12 米内能听到立誓。双方的束缚各自生效。\n选角页点「模型设置」可切换离线、DeepSeek 或本机 Codex CLI。启用后可选择账户模型与思考强度，由宿傩根据文字战报做判断。默认低强度，模型默认对束缚持保守态度。"],
 
@@ -6513,7 +6516,7 @@ func _v15_suite() -> void:
 	var check:= func (title: String, ok: bool):
 		results[0 if ok else 1] += 1
 		print("V15 ","PASS " if ok else "FAIL ",title)
-	check.call("26 playable fighters",Kits.ORDER.size()==26)
+	check.call("27 playable fighters",Kits.ORDER.size()==27)
 	for name_k in ["shoko","inumaki"]:
 		await _v12_fresh(name_k)
 		_v12_face(6.0)
@@ -7311,7 +7314,7 @@ func _v17_suite() -> void:
 	_select_kit("mahoraga")
 	await get_tree().process_frame
 	await get_tree().process_frame
-	ck.call("26 kits and select bounds "+str(panels.select.size),Kits.ORDER.size()==26 and panels.select.size.y<=menu_root.size.y and _sel_kit=="mahoraga")
+	ck.call("27 kits and select bounds "+str(panels.select.size),Kits.ORDER.size()==27 and panels.select.size.y<=menu_root.size.y and _sel_kit=="mahoraga")
 	await _v12_fresh("mahoraga")
 	_say_frame()
 	_say_open()
@@ -8437,7 +8440,8 @@ func _test_motion202() -> void:
 		"mahoraga":[31840, 6863],
 		"choso":[23203, 6636],
 		"uro":[21258, 6396],
-		"miwa":[1490000, 6400],
+		"miwa":[1590000, 6400],
+		"miwa_grad":[1590000, 6400],
 		"mai":[53000,11000],"utahime":[53000,11000],"naoya":[60000,11000],"gojo_school":[61000,11000],
 		"ryu":[28588, 7660],
 		"kurourushi":[19968, 7310],
@@ -8455,8 +8459,8 @@ func _test_motion202() -> void:
 		arms.build(false,kit)
 		var fp:=_visible_triangles(arms)
 		arms.free()
-		var body_key:String="sukuna" if kit=="sukuna_megumi" else kit
-		var cached:=not MeshKit.group("body_"+body_key).is_empty() and not MeshKit.group("arms_"+kit).is_empty()
+		var body_key:String="sukuna" if kit=="sukuna_megumi" else Kits.model_of(kit)
+		var cached:=not MeshKit.group("body_"+body_key).is_empty() and not MeshKit.group("arms_"+Kits.model_of(kit)).is_empty()
 		ck.call("%s body %d arms %d"%[kit,tris,fp], cached and tris>baseline[kit][0] and fp>baseline[kit][1])
 		if kit=="uro":
 			var upper:=r.joints.spine.get_node_or_null("sky_upper") as MeshInstance3D
@@ -8543,7 +8547,7 @@ func _test_motion202() -> void:
 		ck.call(kit+" joints",ok)
 		r.free()
 	print("LIVE TRIS ",all_tris)
-	ck.call("26 high-detail rigs (>=1M tris)",all_tris>=1000000)
+	ck.call("27 high-detail rigs (>=1M tris)",all_tris>=1000000)
 	# Check the actual player state machine, canonical poses, and first-person rig at 60 Hz.
 	for spec in [
 		["gojo","blue_max",0.22,"pull_blue"],
@@ -8766,7 +8770,7 @@ func _run_summer_tests() -> void:
 	await get_tree().process_frame
 	ck.call("mode intro",panels.summer.visible and panels.summer.size.y<=720)
 	_open_select()
-	for key:String in ["shoko","miwa","gojo_school","mai","naoya","utahime"]:
+	for key:String in ["shoko","miwa","miwa_grad","gojo_school","mai","naoya","utahime"]:
 		_select_kit(key)
 		await get_tree().process_frame
 		ck.call(key+" select",_uro_button.visible and panels.select.size.y<=720)
@@ -8774,7 +8778,7 @@ func _run_summer_tests() -> void:
 		await get_tree().process_frame
 		var tri:=_visible_triangles(_uro_view.model)
 		var ok:=tri>25000
-		if key=="miwa":ok=tri>=1500000 and tri<=1515000
+		if key in Kits.MIWA:ok=tri>=1600000 and tri<=1610000
 		if key=="shoko":ok=tri>=1040000 and tri<=1060000
 		ck.call(key+" visible %d"%tri,ok)
 		_close_uro()
@@ -8867,4 +8871,142 @@ func _run_summer_tests() -> void:
 	Sfx.shutdown()
 	await get_tree().create_timer(0.2).timeout
 	print("SUMMER DONE ",score)
+	get_tree().quit(1 if score[1] else 0)
+
+func _jump_peak212()->float:
+	_v12_run({"jump":true,"jump_held":true},1)
+	var apex:=0.0
+	for i in 100:
+		apex=maxf(apex,battle.gojo.position.y)
+		_v12_run({"jump_held":true},1)
+	return apex
+
+func _run_miwa_tests()->void:
+	var score:=[0,0]
+	var ck:=func(title:String,ok:bool):
+		score[0 if ok else 1]+=1
+		print("MIWA ", "PASS " if ok else "FAIL ",title)
+	Settings.ai_on=false
+	Settings.voice_on=false
+	Settings.start_view=Battle.View.THIRD
+	var rig:=Rig.build_player("miwa_grad",false)
+	add_child(rig)
+	rig.pose("relaxed")
+	rig.snap()
+	var angles:=[]
+	for v:Vector3 in [Vector3.ZERO,Vector3.RIGHT*6,Vector3.RIGHT*16,Vector3.LEFT*16,Vector3.BACK*16,Vector3.DOWN*15,Vector3.ZERO]:
+		for i in 60:
+			rig.position+=v/60
+			rig.animate(1.0/60)
+		angles.append(rig.dangles[3].rot)
+	ck.call("wind "+str(angles),angles[2].y<angles[1].y and angles[1].y<-0.04 and angles[3].y>0.12 and angles[4].x>0.23 and angles[5].x>0.06 and angles[6].distance_to(angles[0])<0.08)
+	ck.call("shoulder sockets",rig.joints.sh_l.position.y<0.435 and absf(rig.joints.sh_r.position.x)<0.17)
+	rig.free()
+	for key:String in ["miwa","miwa_grad","uro","toji","gojo_school","shoko","choso","mai","naoya","utahime","angel","kurourushi","inumaki","todo","kashimo"]:
+		await start_battle(451,true,key,true)
+		battle.set_process(false)
+		battle.bot=null
+		_v12_run({"move":Vector2.ZERO},3)
+		_v12_face(5)
+		var g:=battle.gojo
+		var r:=battle.roster
+		g.bf_chain=12
+		if key not in Gojo.LATENT_DOMAINS:
+			ck.call(key+" excluded",not g.try_awaken_domain(0.0) and not g.domain_awakened)
+		g.bf_chain=0
+		if key in Kits.MIWA:
+			var grad:=key=="miwa_grad"
+			ck.call(key+" roster",g.display_name==("毕业三轮霞" if grad else "京都校三轮霞") and (not grad or g.K.age==20))
+			ck.call(key+" shared asset",Kits.model_of(key)=="miwa" and _visible_triangles(g.rig)>1590000)
+			battle.lab.change_weapon("empty")
+			ck.call(key+" unarmed",not g.ready_for("red"))
+			battle.lab.change_weapon("default")
+			var apex:=_jump_peak212()
+			g.K.jump=15.0
+			var original:=_jump_peak212()
+			g.K.jump=Kits.DEF[key].jump
+			ck.call(key+" apex %.4f / %.4f"%[apex,original],absf(apex/original-0.5)<0.01)
+			_summer_button("red",30)
+			ck.call(key+" simple domain",g.sd>0 and r.miwa_time>0)
+			_v12_face(2.05)
+			_v12_run({},3)
+			ck.call(key+" movement",(g.sd>0)==grad and (r.miwa_time>0)==grad and (not grad or battle.stats.get("miwa_counter",0)==1))
+			if grad:
+				_summer_button("jump",15)
+				ck.call("in air",g.position.y>1 and g.sd>0 and g.position.distance_to(r.miwa_origin)<0.25)
+				_v12_run({},46)
+				_summer_button("blink",22)
+				ck.call("step",g.sd>0 and r.miwa_time>0)
+				g.tech=100.0
+				_summer_button("purple",46)
+				ck.call("mobile slash",g.sd>0 and battle.stats.get(key+"_purple",0)==1 and g.position.distance_to(r.miwa_origin)<0.25)
+				_v12_run({},190)
+				ck.call("expires",g.sd==0 and r.miwa_time==0)
+		elif key=="uro":
+			_v12_run({"jump_held":true},12)
+			ck.call("Uro flying",g.thrusting and g.position.y>0)
+			var y:=g.position.y
+			battle.lab.option("burn",true)
+			_v12_run({"jump_held":true},3)
+			hud.update_battle(battle,0.016)
+			ck.call("thrust cut",not g.thrusting and g.position.y<y and not g.rig.sky_effect.enabled and hud._captions.jump.text=="跳跃")
+			_v12_run({},70)
+			var apex:=_jump_peak212()
+			ck.call("burn jump %.4f"%apex,apex>3.8 and apex<4.2 and g.position.y<0.05 and not g.thrusting)
+			battle.lab.option("burn",false)
+			_v12_run({"jump_held":true},8)
+			hud.update_battle(battle,0.016)
+			ck.call("flight restored",g.thrusting and g.rig.sky_effect.enabled and hud._captions.jump.text=="飞行")
+		elif key in Gojo.LATENT_DOMAINS:
+			g.bf_chain=2
+			ck.call(key+" RCT threshold",is_equal_approx(g.awaken_chance(),0.36) or key=="kurourushi")
+			g.bf_chain=3
+			ck.call(key+" streak",not g.try_awaken_domain(0.0))
+			g.bf_chain=4
+			g.max_ce=0
+			ck.call(key+" zero CE",not g.try_awaken_domain(0.0))
+			g.max_ce=100
+			ck.call(key+" chance",is_equal_approx(g.domain_chance(),0.08) and not g.try_awaken_domain(0.08))
+			g.bf_chain=15
+			ck.call(key+" cap",is_equal_approx(g.domain_chance(),0.4))
+			g.bf_chain=4
+			if key=="choso":
+				g.try_awaken(0.01)
+				for i in 70:
+					if g.domain_awakened:break
+					battle._black_flash(g,battle.sukuna,battle.sukuna.center())
+				ck.call("real chain + both slots",g.awakened and g.has_slot("heal") and not hud._hidden.has("heal"))
+			else:g.try_awaken_domain(0.079)
+			ck.call(key+" unlocked",g.domain_awakened and g.has_slot("domain") and not hud._hidden.has("domain") and g.dom>=100 and g.domain_chance()==0.0 and Kits.DEF[key].domain.is_empty())
+			g.ce=100
+			var hp:=battle.sukuna.hp
+			_summer_button("domain",88)
+			ck.call(key+" domain active and damages "+str(hp-battle.sukuna.hp),battle.domain=="kdomain" and battle.sukuna.hp<hp and not g.ready_for("domain"))
+			_v12_run({},380)
+			ck.call(key+" burnout",battle.domain=="" and g.burnout>0)
+	# Exercise a real fourth contact in regular mode, including the boss counter.
+	await start_battle(451,true,"choso",false)
+	battle.set_process(false)
+	battle.bot=null
+	_v12_run({},3)
+	_v12_face(1.8)
+	var attacker:=battle.gojo
+	attacker.bf_chain=3
+	attacker.zone=9
+	battle.sukuna.invuln=0.0
+	var probe:=RandomNumberGenerator.new()
+	for seed_id in 4096:
+		probe.seed=seed_id
+		if probe.randf()<0.08:
+			battle.rule_rng.seed=seed_id
+			break
+	battle.player_melee(attacker,attacker.melee_hit(0),true)
+	ck.call("fourth impact before counter",attacker.domain_awakened and attacker.bf_chain==0 and battle.stats.get("domain_awakened",0)==4)
+	hud.unbind()
+	battle.queue_free()
+	battle=null
+	await get_tree().process_frame
+	Sfx.shutdown()
+	await get_tree().create_timer(0.2).timeout
+	print("MIWA DONE ",score)
 	get_tree().quit(1 if score[1] else 0)

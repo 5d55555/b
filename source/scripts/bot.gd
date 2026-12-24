@@ -214,6 +214,10 @@ func _kit_moves(g: Gojo, s: Sukuna, tgt: Fighter, d: float, inp: Dictionary) -> 
 	if g.kit in ["sukuna_yuji","sukuna_megumi"] and g.hp < 0.27*g.max_hp:
 		return press.call("reform")
 	match g.kit:
+		"miwa","miwa_grad":
+			if g.sd<=0 and (b.domain=="shrine" or d<3.1) and g.ready_for("red"):return press.call("red")
+			if g.ready_for("purple") and d<9.5 and (g.sd<=0 or g.kit=="miwa_grad"):return press.call("purple")
+			if g.ready_for("blue") and d<4.1:return press.call("blue")
 		"gojo_school":
 			if g.ready_for("sdomain") and (b.domain=="shrine" or (d<5 and s.action!="")):return press.call("sdomain")
 			if g.ready_for("blue") and d<=32:return press.call("blue")

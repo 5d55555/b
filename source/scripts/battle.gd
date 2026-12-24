@@ -959,14 +959,19 @@ func _black_flash(g: Gojo, e: Fighter, p: Vector3) -> void:
 	g.last_skill = "黑闪"
 	g.last_skill_at = stats.time
 	g.bf_count += 1
-	g.bf_chain += 1
+	# Sukuna marks the countering blow with -1 in apply_damage. Count
+	# that last impact for awakening before clearing the combo.
+	var countered:=g.bf_chain<0
+	g.bf_chain=int(g.K.bf_chain) if countered else g.bf_chain+1
 	rule_event("flash")
 	g.rct_focus = 12.0
 	g.cd.heal = maxf(0.0,float(g.cd.heal)*0.68)
 	if g.repair_t>=0:
 		g.repair_t += 0.12
-	if g.awaken_chance()>0:
+	if not countered and g.awaken_chance()>0:
 		g.try_awaken(rule_rng.randf())
+	if g.domain_chance()>0.0:
+		g.try_awaken_domain(rule_rng.randf())
 	stats["bf_chain"] = maxi(int(stats.get("bf_chain", 0)), g.bf_chain)
 	g.zone = float(g.K["zone"])
 	g.ce = minf(g.max_ce, g.ce + 30.0)
@@ -991,6 +996,7 @@ func _black_flash(g: Gojo, e: Fighter, p: Vector3) -> void:
 	Sfx.play("blackflash", 2.0 + mini(g.bf_chain, 3))
 	Settings.buzz(45 + 10 * mini(g.bf_chain, 3))
 	shake = maxf(shake, 0.7 + 0.1 * chain_k)
+	if countered:g.bf_chain=0
 func enemy_melee(src: Fighter, h: Dictionary) -> void:
 	if not gojo.alive:
 		return
@@ -1042,7 +1048,7 @@ func _hit_player(src: Fighter, h: Dictionary, push_dir: Vector3) -> void:
 	var res:= gojo.defend(hh)
 	if res.result=="hit" and gojo.kit=="gojo_school" and roster.falling_guard(src,hh):
 		res={"result":"blocked","dmg":0.0}
-	if res.result=="hit" and gojo.kit=="miwa" and roster.miwa_block(src,hh):
+	if res.result=="hit" and gojo.kit in Kits.MIWA and roster.miwa_block(src,hh):
 		res={"result":"blocked","dmg":0.0}
 	if res.result=="hit" and gojo.kit=="uro" and roster.bend_sky(src,hh):
 		res = {"result":"blocked","dmg":0.0}
@@ -4277,7 +4283,7 @@ func force_burn(f,seconds: float) -> void:
 	if f==gojo:
 		if domain in ["void","pshrine"]:
 			_end_domain()
-		elif domain=="kdomain" and gojo.kit in ["uro","ryu"]:
+		elif domain=="kdomain" and (gojo.domain_awakened or gojo.kit in ["uro","ryu"]):
 			roster.domain_end()
 		gojo.break_sign()
 		if gojo.action not in ["","atk","blink","carry"] and not gojo.action.begins_with("wheel_"):

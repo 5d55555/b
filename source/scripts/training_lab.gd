@@ -1,7 +1,7 @@
 extends RefCounted
 ## Session local. A new battle starts with clean switches and original gear.
 const WEAPONS={"default":"原配武器","empty":"空 · 徒手","mai":"真依 · 左轮","miwa":"三轮霞 · 日本刀","kashimo":"鹿紫云 · 电棍","toji":"游云 · 三节棍","yuta":"乙骨 · 刀","maki":"释魂刀","higuruma":"审判木槌","kurourushi":"烂生刀","mahoraga":"退魔之剑"}
-const SUITS=["mai","utahime","naoya","gojo_school","yuji","miwa","kashimo","ryu","choso","gojo","yuta","maki","higuruma","megumi","shoko","inumaki","angel","sukuna_yuji","sukuna_megumi","sukuna_true","yutajo","todo","toji"]
+const SUITS=["mai","utahime","naoya","gojo_school","yuji","miwa","miwa_grad","kashimo","ryu","choso","gojo","yuta","maki","higuruma","megumi","shoko","inumaki","angel","sukuna_yuji","sukuna_megumi","sukuna_true","yutajo","todo","toji"]
 const CHANNELS={"blue":"苍 · 最大输出","fuga":"灶 · 开","sky":"乌鹭 · 动态天空","other":"其他战斗特效"}
 var b:Battle
 var unlimited:=false
@@ -66,7 +66,7 @@ func option(key:String,on:bool) -> void:
 			b.gojo.burnout=10.0 if on else 0.0
 			if on:
 				b.gojo._buf.clear()
-				if b.gojo.kit=="miwa": b.roster.end_miwa()
+				if b.gojo.kit in Kits.MIWA: b.roster.end_miwa()
 		"ce":
 			unlimited=on
 			b.gojo.free_ce=on
@@ -122,7 +122,7 @@ func change_suit(key:String) -> void:
 			for mi in pivot.get_children():
 				if mi is MeshInstance3D: mi.material_override=r.mat
 		donor.free()
-		b.vm.dress(MeshKit.group("arms_"+key))
+		b.vm.dress(MeshKit.group("arms_"+Kits.model_of(key)))
 	refresh()
 
 func mount_mesh(r:Rig,joint:String,mesh:Mesh) -> void:
@@ -139,7 +139,7 @@ func base_parts() -> Dictionary:
 	var plain:=key in ["kashimo","ryu","toji","gojo","higuruma","sukuna_true","choso"]
 	var top:=c if plain else Color("354054")
 	var bottom:=c if plain else Color("242d42")
-	var w:=0.86 if key in ["mai","utahime","miwa","angel","maki","shoko"] else 1.0
+	var w:=0.86 if key in ["mai","utahime","miwa","miwa_grad","angel","maki","shoko"] else 1.0
 	var parts:={}
 	Rig._arms(parts,top,c,c,c,w)
 	Rig._legs(parts,bottom,c,c,w,1.0,c,true)
@@ -156,7 +156,7 @@ func change_weapon(key:String) -> void:
 	if not WEAPONS.has(key) or key==weapon:return
 	var g:=b.gojo
 	var r:=g.rig
-	var donor:=g.kit if key=="default" else key
+	var donor:=Kits.model_of(g.kit) if key=="default" else key
 	var armed:=donor in WEAPONS and donor not in ["empty","default"]
 	var parts:=MeshKit.group("body_"+donor) if armed else {}
 	if armed and not parts.has("weapon"):
@@ -180,7 +180,7 @@ func reset() -> void:
 
 func refresh() -> void:
 	b.gojo.fists_only=weapon=="empty" and outfit=="empty"
-	if b.gojo.kit=="miwa" and weapon=="empty":b.roster.end_miwa()
+	if b.gojo.kit in Kits.MIWA and weapon=="empty":b.roster.end_miwa()
 	for key:String in controls:
 		var active:bool={"ce":unlimited,"cd":instant,"burn":forced or b.gojo.burnout>0}.get(key,not muted.get(key,false))
 		var btn:Button=controls[key]

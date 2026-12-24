@@ -53,6 +53,8 @@ var burnout:= 0.0:
 			if rig and rig.sky_effect:
 				rig.sky_effect.set_enabled(burnout<=0.0)
 			if burnout>0:
+				if _rise_t>0 and vel.y>0:vel.y=0
+				_rise_t=0.0
 				thrusting = false
 				hover = false
 				if battle and battle.roster:
@@ -189,7 +191,7 @@ func cd_max(skill: String) -> float:
 			return COOLDOWN["sdomain"]
 	return float((K["cd"] as Dictionary).get(skill, 1.0))
 func has_slot(slot: String) -> bool:
-	return (slot == "heal" and awakened) or (Kits.BTN.get(kit, {}) as Dictionary).has(slot)
+	return (slot == "domain" and domain_awakened) or (slot == "heal" and awakened) or (Kits.BTN.get(kit, {}) as Dictionary).has(slot)
 func techniques() -> Array:
 	if kit=="gojo_school":return ["blue","sdomain"]
 	if is_gojo():
@@ -236,7 +238,7 @@ func ready_for(skill: String) -> bool:
 		if debug_weapon=="empty":return false
 		if battle and battle.roster and not battle.roster.ammo_ready(skill):return false
 	if fists_only and skill not in ["jump","blink","atk"]:return false
-	if kit=="miwa" and debug_weapon=="empty" and skill in ["blue","red","purple"]:return false
+	if kit in Kits.MIWA and debug_weapon=="empty" and skill in ["blue","red","purple"]:return false
 	if skill=="domain" and battle and battle.vow_delay>0:
 		return false
 	if bound_spell(skill) and mute_time>0:
@@ -453,7 +455,7 @@ func tick(dt: float, inp: Dictionary) -> void:
 	hitstun = 0.0
 	stunned = 0.0
 	_atk_hold = _atk_hold + dt if inp.get("atk_held", false) else 0.0
-	if is_gojo() or K.get("fly", false):
+	if is_gojo() or (K.get("fly", false) and (kit!="uro" or burnout<=0.0)):
 		_flight(dt, inp)
 	else:
 		_jump(dt, inp)
@@ -496,7 +498,7 @@ func _body_pose(dt: float) -> void:
 		return
 	if action.begins_with("sendai_"):
 		var cast: Array = Kits.CASTS[kit][action.trim_prefix("sendai_")]
-		rig.pose(("iai_slash" if kit=="miwa" and action!="sendai_red" else "palm_recoil") if _action_flags.has("fired") else cast[1],32)
+		rig.pose(("iai_slash" if kit in Kits.MIWA and action!="sendai_red" else "palm_recoil") if _action_flags.has("fired") else cast[1],32)
 		return
 	if action.begins_with("wheel_"):
 		if action=="wheel_blue":
@@ -559,7 +561,7 @@ func _body_pose(dt: float) -> void:
 				rig.pose(windup if phase<0.027 else (strike if phase<0.124 else "guard"),82)
 			return
 		"blood":
-			rig.pose(("iai_slash" if kit=="miwa" and action!="sendai_red" else "palm_recoil") if _action_flags.has("fired") else "piercing_blood", 36.0)
+			rig.pose(("iai_slash" if kit in Kits.MIWA and action!="sendai_red" else "palm_recoil") if _action_flags.has("fired") else "piercing_blood", 36.0)
 			return
 		"speech":
 			rig.pose("voice_burst" if _action_flags.has("fired") else "voice_focus", 34.0)
@@ -1063,7 +1065,7 @@ func _kit_choose(inp: Dictionary) -> void:
 		if inp.get(k2, false) and k2 != want and has_slot(k2) and not ready_for(k2) and battle != null:
 			var why:= why_not(k2)
 			if why != "":
-				battle.hud.prompt("%s：%s" % [str(Kits.BTN[kit][k2][0]), why], 1.1)
+				battle.hud.prompt("%s：%s" % [skill_label(k2), why], 1.1)
 			break
 	if want != "":
 		_buf.erase(want)
@@ -1435,6 +1437,45 @@ var still_at:= Vector3.ZERO
 var strain:= 0.0
 var recovery:= 0.0
 var silenced:= 0.0
+# Only innate techniques with a playable, latent expansion. Simple Domain,
+# healing, shikigami and the restricted school preset don't grant eligibility.
+# name, signature colour, damage per pulse, stagger
+const LATENT_DOMAINS:={
+	"mai":["万造弹庭",Color("f7db96"),59.0,0.13],
+	"utahime":["神乐祭坛",Color("ffa7b3"),38.0,0.12],
+	"naoya":["二十四刻",Color("afffff"),42.0,0.39],
+	"choso":["赤血回廊",Color("ff6988"),54.0,0.16],
+	"kurourushi":["万虫蚀界",Color("b6d370"),51.0,0.16],
+	"inumaki":["言灵回响",Color("c0baff"),38.0,0.45],
+	"kashimo":["鸣雷天狱",Color("8ceaff"),58.0,0.12],
+	"todo":["掌中交响",Color("ffd688"),46.0,0.20],
+	"angel":["天光圣所",Color("fff2be"),48.0,0.20]
+}
+var domain_awakened:=false
+func skill_label(slot:String)->String:
+	if slot=="domain" and domain_awakened:return str(K.domain[0])
+	return str(Kits.BTN[kit].get(slot,[slot])[0])
+
+func domain_chance()->float:
+	if domain_awakened or bf_chain<4 or not K.ce or max_ce<=0.0 or not K.domain.is_empty():
+		return 0.0
+	if not LATENT_DOMAINS.has(kit):return 0.0
+	return minf(0.40,0.08*float(bf_chain-3))
+
+func try_awaken_domain(roll:float)->bool:
+	var chance:=domain_chance()
+	if chance<=0.0 or roll<0.0 or roll>=chance:return false
+	var entry:Array=LATENT_DOMAINS[kit]
+	domain_awakened=true
+	K["domain"]=[entry[0],40.0,0.6,1.0]
+	if float(K.burnout)<=0.0:K.burnout=10.0
+	dom=100.0
+	battle.stats["domain_awakened"]=bf_chain
+	battle.hud.apply_kit(kit)
+	battle.hud.subtitle("连续黑闪 × %d · 觉醒领域「%s」"%[bf_chain,entry[0]],3.0,entry[1])
+	battle.fx.ring(center(),entry[1],0.15,4.8,0.68)
+	return true
+
 var awakened:= false
 func awaken_chance() -> float:
 	if kit=="kurourushi" or bf_chain<2 or not K.ce or max_ce<=0 or not K.heal.is_empty():
