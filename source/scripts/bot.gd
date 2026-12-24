@@ -218,6 +218,11 @@ func _kit_moves(g: Gojo, s: Sukuna, tgt: Fighter, d: float, inp: Dictionary) -> 
 			if g.sd<=0 and (b.domain=="shrine" or d<3.1) and g.ready_for("red"):return press.call("red")
 			if g.ready_for("purple") and d<9.5 and (g.sd<=0 or g.kit=="miwa_grad"):return press.call("purple")
 			if g.ready_for("blue") and d<4.1:return press.call("blue")
+		"nanami":
+			if g.ready_for("purple") and d<12:return press.call("purple")
+			if g.ready_for("red") and b.roster.ratio_left>0 and d<7:return press.call("red")
+			if g.ready_for("blue") and d<4.6:return press.call("blue")
+			if g.ready_for("red") and d<7:return press.call("red")
 		"gojo_school":
 			if g.ready_for("sdomain") and (b.domain=="shrine" or (d<5 and s.action!="")):return press.call("sdomain")
 			if g.ready_for("blue") and d<=32:return press.call("blue")

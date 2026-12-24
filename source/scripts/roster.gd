@@ -57,6 +57,7 @@ func court_active() -> bool:
 func hidden() -> bool:
 	return g.hidden_t > 0.0
 func tick(dt: float) -> void:
+	if g.kit=="nanami":_nanami_tick(dt)
 	if g.kit in Kits.SCHOOL:_school_tick(dt)
 	confiscated = maxf(0.0, confiscated - dt)
 	if confiscated <= 0.0 and _said.get("conf", false):
@@ -137,7 +138,7 @@ func _in_reach(e: Fighter, reach: float) -> bool:
 func deal(e: Fighter, dmg: float, cat: String, knock: Vector3, stun: float, soul:= -1.0, at:= Vector3.INF, tag:= "", phenomenon:= "") -> float:
 	var move:= tech_label(cat, tag)
 	return b._deal(e, dmg, cat, knock, stun, at, soul, move, move if phenomenon.is_empty() else phenomenon)
-const MELEE_NAME:= {"mahoraga":"退魔之剑","miwa":"居合","miwa_grad":"居合","kurourushi":"烂生刀","yuta": "刀", "kashimo": "如意", "higuruma": "木槌", "maki": "释魂刀", "toji": "游云"}
+const MELEE_NAME:= {"nanami":"钝刀","mahoraga":"退魔之剑","miwa":"居合","miwa_grad":"居合","kurourushi":"烂生刀","yuta": "刀", "kashimo": "如意", "higuruma": "木槌", "maki": "释魂刀", "toji": "游云"}
 func tech_label(cat: String, tag: String) -> String:
 	if tag != "":
 		return tag
@@ -163,6 +164,7 @@ func soul_frac(cat: String) -> float:
 	return 0.0
 func out_mult(cat: String) -> float:
 	var m:= float(g.K.get("out", 1.0))
+	if overtime>0:m*=1.25
 	if g.kit=="utahime" and in_ward():m*=1.65 if ward_full else 1.3
 	if scale_left>0 and cat=="melee":
 		m *= 1.25
@@ -174,12 +176,14 @@ func out_mult(cat: String) -> float:
 		m *= 1.6
 	return m
 func melee_mult(e: Fighter) -> float:
+	if ratio_left>0 and ratio_target==e:return 2.0
 	if g.kit == "maki" and (g.hidden_t > 0.0 or g.ambush_t > 0.0) and e == b.sukuna:
 		return 2.5
 	if g.kit == "angel" and e == b.mahoraga:
 		return 2.0
 	return 1.0
 func after_melee(any: bool, hits: Array) -> void:
+	if any and ratio_left>0 and ratio_target in hits:_break_ratio(ratio_target)
 	if g.kit=="ryu" and any:
 		output = minf(100,output+12)
 	if g.kit == "maki" and any and (g.hidden_t > 0.0 or g.ambush_t > 0.0):
@@ -1159,6 +1163,11 @@ func _shot_hit(s: Dictionary, e: Fighter, dir: Vector3) -> void:
 			b.fx.burst(p, Color(1, 0.97, 0.8, 0.6), 0.2, 1.4, 0.2)
 	b.fx.sparks(p, Color(1, 0.85, 0.8), 1.0)
 func status() -> Array:
+	if g.kit=="nanami":
+		if g.burnout>0:return ["术式熔断 · %.1fs"%g.burnout,Color("ff9968")]
+		var text:="7∶3 弱点 %.1fs"%ratio_left if ratio_left>0 else ("徒手" if g.debug_weapon=="empty" else "十划咒法")
+		if overtime>0:text+=" · 加班 %.1fs"%overtime
+		return [text,RATIO_COLOR]
 	if g.kit in Kits.SCHOOL:return school_status()
 	match g.kit:
 		"choso":
@@ -1876,6 +1885,9 @@ func bend_sky(src: Fighter, hit: Dictionary) -> bool:
 func sendai_cast(slot: String) -> void:
 	if g.burnout>0:
 		return
+	if g.kit=="nanami":
+		_nanami_cast(slot)
+		return
 	if g.kit in Kits.SCHOOL:
 		_school_cast(slot)
 		return
@@ -2265,3 +2277,71 @@ func _school_tick(dt:float) -> void:
 				deal(e,114,"blue",Vector3.ZERO,0.42,-1,at,"术式顺转 · 苍")
 		if pull.t<=0:pull.clear()
 	b.fx.channel="other"
+
+# One target, one follow-up. A fresh hit moves the mark. Only a successful
+# hit spends it, and the timed bonus lives on this battle's roster.
+const RATIO_COLOR:=Color("ffdb78")
+var ratio_target:Fighter
+var ratio_left:=0.0
+var overtime:=0.0
+
+func _nanami_tick(dt:float)->void:
+	overtime=maxf(0,overtime-dt)
+	ratio_left=maxf(0,ratio_left-dt)
+	if g.burnout>0 or g.fists_only:
+		overtime=0.0
+		ratio_left=0.0
+	if ratio_left<=0 or not is_instance_valid(ratio_target) or not ratio_target.alive or g.debug_weapon=="empty":
+		ratio_target=null
+		ratio_left=0.0
+
+func _break_ratio(e:Fighter)->void:
+	ratio_target=null
+	ratio_left=0.0
+	b.stats["nanami_breaks"]=int(b.stats.get("nanami_breaks",0))+1
+	var weak:=e.position+Vector3.UP*e.height*0.7
+	b.fx.sparks(weak,RATIO_COLOR,1.5)
+	b.fx.flash(weak,Color.WHITE,0.58,0.2)
+	b.hud.announce("七比三 · 弱点击破",RATIO_COLOR,40,0.72)
+
+func _nanami_cast(slot:String)->void:
+	var key:="nanami_"+slot
+	if g.fists_only or (g.debug_weapon=="empty" and slot!="purple"):return
+	b.stats[key]=int(b.stats.get(key,0))+1
+	var dir:=g.forward()
+	match slot:
+		"blue":
+			g._hold_pose("sword_follow",0.2)
+			b.fx.slash(g.center()+dir*1.65,dir,RATIO_COLOR,4.8,0.092,0.23,-0.67)
+			var e:=_target(4.8)
+			if e==null or not _in_reach(e,4.6):return
+			var weak:=e.position+Vector3.UP*e.height*0.7
+			if deal(e,98,"blue",dir*1.6,0.29,-1,weak,"十划咒法")<=0 or not e.alive:return
+			ratio_target=e
+			ratio_left=4.0
+			var across:=dir.cross(Vector3.UP).normalized()
+			b.fx.slash(e.center(),Vector3.UP,RATIO_COLOR,e.height,0.035,0.4)
+			for i in 11:
+				var tick:=e.position+Vector3.UP*e.height*i/10.0-dir*e.radius
+				b.fx.slash(tick,across,Color.WHITE if i==7 else RATIO_COLOR,0.72 if i==7 else 0.25,0.044,0.46)
+			b.fx.ring(weak,RATIO_COLOR,0.45,0.12,0.62,dir)
+		"red":
+			g._hold_pose("slam",0.27)
+			var impact:=g.position+dir*3.0+Vector3.UP*0.13
+			b.fx.dust(impact)
+			b.fx.ring(impact,RATIO_COLOR,0.24,4.8,0.52)
+			for i in 9:
+				var v:=dir.rotated(Vector3.UP,TAU*i/9.0)
+				b.fx.slash(impact+v*2.0,v,RATIO_COLOR,4.0,0.11,0.32)
+			for e:Fighter in b.enemies:
+				if not e.alive or absf(e.position.y-impact.y)>2.1 or e.position.distance_to(impact)>4.8+e.radius:continue
+				var marked:=e==ratio_target and ratio_left>0
+				var launch:=(e.position-impact).normalized()*6+Vector3.UP*4
+				if deal(e,180 if marked else 120,"red",launch,0.51,-1,Vector3.INF,"十划咒法 · 瓦落")>0 and marked:
+					_break_ratio(e)
+		"purple":
+			overtime=12.0
+			b.hud.announce("时间外劳动 · 加班",RATIO_COLOR,43,0.86)
+			b.fx.ring(g.position+Vector3.UP*0.16,RATIO_COLOR,0.2,3.2,0.6)
+			b.fx.sparks(g.center(),RATIO_COLOR,1.1)
+

@@ -233,6 +233,9 @@ func rule_factor(key: String) -> float:
 	var change:= float(pact.vm.mods.get(key,0))
 	return clampf(1.0+0.01*change,0.0,10.0 if key=="speed" else 1000.0)
 func ready_for(skill: String) -> bool:
+	if kit=="nanami":
+		if debug_weapon=="empty" and skill in ["blue","red"]:return false
+		if skill=="purple" and battle and battle.roster and battle.roster.overtime>0:return false
 	if kit=="gojo_school" and skill in ["red","purple","domain","heal","seal"]:return false
 	if kit=="mai" and skill in ["blue","red","purple"]:
 		if debug_weapon=="empty":return false
@@ -498,6 +501,9 @@ func _body_pose(dt: float) -> void:
 		return
 	if action.begins_with("sendai_"):
 		var cast: Array = Kits.CASTS[kit][action.trim_prefix("sendai_")]
+		if kit=="nanami" and _action_flags.has("fired"):
+			rig.pose("sword_follow" if action=="sendai_blue" else ("slam" if action=="sendai_red" else "cross_block"),32)
+			return
 		rig.pose(("iai_slash" if kit in Kits.MIWA and action!="sendai_red" else "palm_recoil") if _action_flags.has("fired") else cast[1],32)
 		return
 	if action.begins_with("wheel_"):
@@ -1441,6 +1447,7 @@ var silenced:= 0.0
 # healing, shikigami and the restricted school preset don't grant eligibility.
 # name, signature colour, damage per pulse, stagger
 const LATENT_DOMAINS:={
+	"nanami":["刻度回廊",Color("ffdb86"),52.0,0.2],
 	"mai":["万造弹庭",Color("f7db96"),59.0,0.13],
 	"utahime":["神乐祭坛",Color("ffa7b3"),38.0,0.12],
 	"naoya":["二十四刻",Color("afffff"),42.0,0.39],

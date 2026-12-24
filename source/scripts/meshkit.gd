@@ -247,6 +247,10 @@ static func group(key: String) -> Dictionary:
 	if bake_mode or force_build:
 		return {}
 	var result:=_read_group(key)
+	if key=="body_uro":
+		var limbs:=_read_group("body_uro_limbs")
+		if not (result.has("spine") and result.has("hips") and limbs.has("sh_l") and limbs.has("kn_r")):return {}
+		result.merge(limbs,true)
 	if key in HD_BODIES:
 		var portrait:=_read_group(key+"_portrait")
 		if result.is_empty() or not portrait.has("head") or not portrait.has("crown"):
@@ -267,6 +271,17 @@ static func _read_group(key:String) -> Dictionary:
 
 static func bake_group(key: String, parts: Dictionary) -> void:
 	if not bake_mode:
+		return
+	if key=="body_uro":
+		# Keep the skinned pelvis with the spine. Limb meshes are independent
+		# and can be cached without touching any skeleton state.
+		var core:={}
+		var limbs:={}
+		for part:String in parts:
+			if part in ["hips","spine","head","hair","lid","mouth"]:core[part]=parts[part]
+			else:limbs[part]=parts[part]
+		_write_group("body_uro_limbs",limbs)
+		_write_group(key,core)
 		return
 	if key in HD_BODIES:
 		var face:={}

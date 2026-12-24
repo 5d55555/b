@@ -38,7 +38,9 @@ func _ready() -> void:
 	_build_menus()
 	apply_quality()
 	print("TIMING startup_build_ms=%.1f" % ((Time.get_ticks_usec() - t0) / 1000.0))
-	if _args.has("miwa_test"):
+	if _args.has("tailor_test"):
+		_test_tailor.call_deferred()
+	elif _args.has("miwa_test"):
 		_run_miwa_tests.call_deferred()
 	elif _args.has("summer_test"):
 		_run_summer_tests.call_deferred()
@@ -345,7 +347,7 @@ func _build_title() -> void:
 	v.add_child(_button("设置", func (): _open_settings("title")))
 	v.add_child(_button("操作说明", func (): _show_panel("help")))
 	var note:= Label.new()
-	note.text = "v21.2   /   新宿 × 仙台    ·    %d 名角色可选    ·    非官方同人作品" % Kits.ORDER.size()
+	note.text = "v21.3   /   新宿 × 仙台    ·    %d 名角色可选    ·    非官方同人作品" % Kits.ORDER.size()
 	note.add_theme_font_size_override("font_size", 18)
 	note.add_theme_color_override("font_color", Color(0.85, 0.85, 0.9))
 	note.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
@@ -366,11 +368,11 @@ func _build_select() -> void:
 	var list:= GridContainer.new()
 	list.columns = 3
 	list.add_theme_constant_override("h_separation", 8)
-	list.add_theme_constant_override("v_separation", 6)
+	list.add_theme_constant_override("v_separation", 4)
 	row.add_child(list)
 	for k: String in Kits.ORDER:
 		var b:= _button(str(Kits.DEF[k]["name"]), func (): _select_kit(k))
-		b.custom_minimum_size = Vector2(186, 44)
+		b.custom_minimum_size = Vector2(186, 39)
 		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.add_theme_font_size_override("font_size", 17 if b.text.length()>7 else 20)
 		list.add_child(b)
@@ -440,7 +442,7 @@ func _build_select() -> void:
 	back.add_theme_font_size_override("font_size",22)
 	btns.add_child(back)
 func _inspect_uro() -> void:
-	if _sel_kit not in ["uro","choso","miwa","miwa_grad","shoko","mai","utahime","naoya","gojo_school"] or is_instance_valid(_uro_view):
+	if _sel_kit not in ["nanami","uro","choso","miwa","miwa_grad","shoko","mai","utahime","naoya","gojo_school"] or is_instance_valid(_uro_view):
 		return
 	_uro_view=UroPreview.new()
 	_uro_view.kit=_sel_kit
@@ -467,7 +469,7 @@ func _select_kit(k: String) -> void:
 		var b: Button = _sel_btns[kk]
 		b.modulate = Color(1, 0.92, 0.55) if kk == _sel_kit else Color(1, 1, 1, 0.85)
 	var d: Dictionary = Kits.DEF[_sel_kit]
-	_uro_button.visible=_sel_kit in ["uro","choso","miwa","miwa_grad","shoko","mai","utahime","naoya","gojo_school"]
+	_uro_button.visible=_sel_kit in ["nanami","uro","choso","miwa","miwa_grad","shoko","mai","utahime","naoya","gojo_school"]
 	_sel_name.add_theme_font_size_override("font_size",21 if _uro_button.visible else 26)
 	_sel_name.text = "%s · %s" % [str(d["name"]), str(d["title"])]
 	var extra:= []
@@ -553,8 +555,8 @@ func _show_panel(name: String) -> void:
 const HELP_PAGES:= [
 	["训练与视角", "在选角页点「训练场」，暂停后进入「训练调试」，宿傩固定在原地，血量耗尽后回满。开场可直接使用领域。\n点发言下方的人称键，依次切换第一、第三和第二人称。第二人称从宿傩眼中看自己。点右侧切换锁定或滑动，电脑按 V 和 B。设置里的「镜头设置」可选开局人称、调视野和跟随距离。\n乌鹭在领域内可隔空扭曲目标周围的天空，石流龙在领域内咒力放出必中。术式熔断时，乌鹭的天空消失，飞行和偏转停止。"],
 	["调试与换装", "训练场暂停后点「训练调试」。可切换熔断、无限咒力、无冷却与特效。服装和武器分别选，两个槽都选空时练习徒手格斗。换武器改变普攻动作与距离，技能跟随角色。"],
-	["黑闪觉醒 · v21.2","连续黑闪第 2 击起可领悟反转术式。具备咒力和生得术式、符合觉醒条件的角色，从第 4 击起另行判定领域，每击成功率 8%、16%、24%、32%、40%，此后维持 40%。觉醒后本场解锁领域，首次充满领域槽。\n京都校三轮需守住原地，毕业三轮的简易领域可随身移动。乌鹭熔断时改用点按跳跃。"],
-	["仙台 · v21.2", "选角时可切换新宿与仙台。仙台站西口有两侧楼梯，可登上步行平台。向车站反方向走可到达定禅寺通的中央绿道。\n胀相 · 穿血命中后凝聚血珠。赤鳞跃动强化近身战，超新星消耗血珠。\n乌鹭亨子 · 扭空偏转正面攻击，反弹飞来的斩击，趁势打出宇守罗弹。\n石流龙 · 近战和花岗岩爆射命中积累输出，极射贯穿建筑。\n黑沐死 · 虫群持续啃噬，烂生刀延迟孵化。每场可再生一次。"],
+	["黑闪觉醒 · v21.3","连续黑闪第 2 击起可领悟反转术式。具备咒力和生得术式、符合觉醒条件的角色，从第 4 击起另行判定领域，每击成功率 8%、16%、24%、32%、40%，此后维持 40%。觉醒后本场解锁领域，首次充满领域槽。\n京都校三轮需守住原地，毕业三轮的简易领域可随身移动。乌鹭熔断时改用点按跳跃。"],
+	["仙台 · v21.3", "选角时可切换新宿与仙台。仙台站西口有两侧楼梯，可登上步行平台。向车站反方向走可到达定禅寺通的中央绿道。\n胀相 · 穿血命中后凝聚血珠。赤鳞跃动强化近身战，超新星消耗血珠。\n乌鹭亨子 · 扭空偏转正面攻击，反弹飞来的斩击，趁势打出宇守罗弹。\n石流龙 · 近战和花岗岩爆射命中积累输出，极射贯穿建筑。\n黑沐死 · 虫群持续啃噬，烂生刀延迟孵化。每场可再生一次。"],
 	["新宿决战 · v16", "五条悟与乙骨悟　长按苍蓄力，松手进入维持。向上拖动升高，向左拖动左移。轻点取消，再次原地长按则发动牵引，绕自身一圈后消散。向维持中的苍发射赫可融合成无限制的虚式「茈」。\n点「结印」切换帝释天印。领域槽与咒力足够时直接点领域就能瞬发。结印时移速和拳力下降，对拳处于劣势。宿傩会瞄准结印与咏唱的空隙。\n双方近战命中时差小于 0.1 秒会互相格挡。拳击消耗咒力，咒力不足时威力下降。黑闪让反转术式在 12 秒内增强，冷却缩短。\n无量空处命中宿傩时，使其僵直 1 秒并受到 9 秒脑伤。伏魔御厨子按咒力维持，玩家再次点领域可以收起。"],
 	["束缚 · 语音与对手", "开启语音后，依次念出三段。\n第一段「束缚」。第二段选一个代价「献出体力」「献出咒力」「舍弃领域」「舍弃反转」。第三段选一个收益「强化输出」「提升速度」「恢复咒力」。\n举例「束缚，献出体力，强化输出」。付出 12% 最大体力，换取 15 秒输出提升 24%。宿傩在 12 米内能听到立誓。双方的束缚各自生效。\n选角页点「模型设置」可切换离线、DeepSeek 或本机 Codex CLI。启用后可选择账户模型与思考强度，由宿傩根据文字战报做判断。默认低强度，模型默认对束缚持保守态度。"],
 
@@ -6516,7 +6518,7 @@ func _v15_suite() -> void:
 	var check:= func (title: String, ok: bool):
 		results[0 if ok else 1] += 1
 		print("V15 ","PASS " if ok else "FAIL ",title)
-	check.call("27 playable fighters",Kits.ORDER.size()==27)
+	check.call("28 playable fighters",Kits.ORDER.size()==28)
 	for name_k in ["shoko","inumaki"]:
 		await _v12_fresh(name_k)
 		_v12_face(6.0)
@@ -7314,7 +7316,7 @@ func _v17_suite() -> void:
 	_select_kit("mahoraga")
 	await get_tree().process_frame
 	await get_tree().process_frame
-	ck.call("27 kits and select bounds "+str(panels.select.size),Kits.ORDER.size()==27 and panels.select.size.y<=menu_root.size.y and _sel_kit=="mahoraga")
+	ck.call("28 kits and select bounds "+str(panels.select.size),Kits.ORDER.size()==28 and panels.select.size.y<=menu_root.size.y and _sel_kit=="mahoraga")
 	await _v12_fresh("mahoraga")
 	_say_frame()
 	_say_open()
@@ -8440,6 +8442,7 @@ func _test_motion202() -> void:
 		"mahoraga":[31840, 6863],
 		"choso":[23203, 6636],
 		"uro":[21258, 6396],
+		"nanami":[500000, 15000],
 		"miwa":[1590000, 6400],
 		"miwa_grad":[1590000, 6400],
 		"mai":[53000,11000],"utahime":[53000,11000],"naoya":[60000,11000],"gojo_school":[61000,11000],
@@ -8460,7 +8463,7 @@ func _test_motion202() -> void:
 		var fp:=_visible_triangles(arms)
 		arms.free()
 		var body_key:String="sukuna" if kit=="sukuna_megumi" else Kits.model_of(kit)
-		var cached:=not MeshKit.group("body_"+body_key).is_empty() and not MeshKit.group("arms_"+Kits.model_of(kit)).is_empty()
+		var cached:=not MeshKit.group("body_"+body_key).is_empty() and not MeshKit.group("arms_"+kit).is_empty()
 		ck.call("%s body %d arms %d"%[kit,tris,fp], cached and tris>baseline[kit][0] and fp>baseline[kit][1])
 		if kit=="uro":
 			var upper:=r.joints.spine.get_node_or_null("sky_upper") as MeshInstance3D
@@ -8473,7 +8476,7 @@ func _test_motion202() -> void:
 			ck.call("Uro first-person gestures %d"%hands.size(),fingers_ok)
 			var curved:=true
 			for side in ["l","r"]:
-				for key in ["hand_"+side+"_open","hand_"+side+"_fist","hip_"+side,"kn_"+side]:
+				for key in ["hand_"+side+"_open","hand_"+side+"_fist","hip_"+side,"kn_"+side,"sh_"+side,"el_"+side]:
 					var part: ArrayMesh=bank[key]
 					curved=curved and part.surface_get_array_index_len(0)>42000
 					var data:=part.surface_get_arrays(0)
@@ -8483,7 +8486,13 @@ func _test_motion202() -> void:
 						if not pts[vi].is_finite() or not ns[vi].is_finite() or ns[vi].length_squared()<0.9:
 							curved=false
 							break
-			ck.call("Uro indexed hands thighs and feet",curved)
+			ck.call("Uro indexed arms hands thighs and feet",curved)
+			var split:=MeshKit._read_group("body_uro_limbs")
+			ck.call("Uro limb cache complete",split.size()==12 and split.has("kn_r") and split.has("sh_l") and split.has("el_r"))
+			var total:=0
+			for part:String in ["hips","spine","hip_l","hip_r","kn_l","kn_r","sh_l","sh_r","el_l","el_r"]:
+				total+=bank[part].surface_get_array_index_len(0)/3
+			ck.call("Uro geometry delta "+str(total-392811),total-392811==650000)
 			r.sky_effect.set_enabled(false)
 			var box: AABB=r.extras.uro_hair.mesh.get_aabb()
 			ck.call("Uro hanging hair",box.position.y+0.18 < -0.40 and box.end.y+0.18 < 0.32)
@@ -8500,11 +8509,11 @@ func _test_motion202() -> void:
 				skin_ok=skin_ok and absf(sum-1.0)<0.0001
 			ck.call("Uro skin and normalized weights",skin_ok)
 			var body_only:=_visible_triangles(r)
-			ck.call("Uro visible body during burnout %d"%body_only,body_only>=500000 and body_only<tris)
+			ck.call("Uro visible body during burnout %d"%body_only,body_only==531204+650000 and tris-body_only==12910)
 			r._set_hand("l","fist")
 			r._set_hand("r","fist")
 			var combat_tris:=_visible_triangles(r)
-			ck.call("Uro burnout closed fists %d"%combat_tris,combat_tris>=500000)
+			ck.call("Uro burnout closed fists %d"%combat_tris,combat_tris==body_only)
 			r._set_hand("l","open")
 			r._set_hand("r","open")
 			r.sky_effect.set_enabled(true)
@@ -8547,7 +8556,7 @@ func _test_motion202() -> void:
 		ck.call(kit+" joints",ok)
 		r.free()
 	print("LIVE TRIS ",all_tris)
-	ck.call("27 high-detail rigs (>=1M tris)",all_tris>=1000000)
+	ck.call("28 high-detail rigs (>=1M tris)",all_tris>=1000000)
 	# Check the actual player state machine, canonical poses, and first-person rig at 60 Hz.
 	for spec in [
 		["gojo","blue_max",0.22,"pull_blue"],
@@ -9010,3 +9019,92 @@ func _run_miwa_tests()->void:
 	await get_tree().create_timer(0.2).timeout
 	print("MIWA DONE ",score)
 	get_tree().quit(1 if score[1] else 0)
+
+
+func _test_tailor()->void:
+	var score:=[0,0]
+	var ck:=func(title:String,ok:bool):
+		score[0 if ok else 1]+=1
+		print("TAILOR ", "PASS " if ok else "FAIL ",title)
+	Settings.ai_on=false
+	Settings.voice_on=false
+	Settings.start_view=Battle.View.THIRD
+	_open_select()
+	_select_kit("nanami")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	ck.call("28 fighters, Nanami preview and list bounds "+str(panels.select.size),_uro_button.visible and Kits.ORDER.size()==28 and panels.select.size.y<=720)
+	for key:String in ["miwa","miwa_grad","nanami"]:
+		await start_battle(451,true,key,true)
+		battle.set_process(false)
+		battle.bot=null
+		_v12_run({"move":Vector2.ZERO},3)
+		var g:=battle.gojo
+		var r:=battle.roster
+		var lab:=battle.lab
+		var native:=_visible_triangles(g.rig)
+		ck.call(key+" baked viewmodel",not MeshKit.group("arms_"+key).is_empty() and not lab.original_arms.is_empty())
+		if key in Kits.MIWA:
+			var width:float=g.rig.garment.sh_r.mesh.get_aabb().size.x
+			ck.call(key+" sleeve width "+str(width),width<0.10 and width>0.075)
+			ck.call(key+" school tie only",lab.native_dangles.size()==(1 if key=="miwa_grad" else 2))
+			var layer:=MeshKit.group("suit_miwa_grad" if key=="miwa_grad" else "body_miwa")
+			ck.call(key+" own suit",g.rig.garment.spine.mesh==layer.spine)
+			lab.change_suit("nanami")
+			lab.change_weapon("nanami")
+			ck.call(key+" loan",lab.attached.size()>=10 and g.weapon_kit()=="nanami" and g.rig.grip_r)
+		lab.change_suit("empty")
+		lab.change_weapon("empty")
+		ck.call(key+" shirt trousers shoes",lab.attached.size()==10 and lab.base_meshes.size()==10 and lab.base_meshes.kn_l==g.rig.garment.kn_l.mesh)
+		ck.call(key+" unarmed",g.fists_only and not g.ready_for("blue") and not g.rig.grip_r)
+		lab.reset()
+		g.rig.pose("relaxed")
+		g.rig.snap()
+		ck.call(key+" reset "+str(_visible_triangles(g.rig)),lab.attached.is_empty() and not g.fists_only and abs(_visible_triangles(g.rig)-native)<5000)
+		if key!="nanami":continue
+		var sk:=battle.sukuna
+		_v12_face(2.0)
+		var hp0:=sk.hp
+		_summer_button("blue",26)
+		ck.call("ratio damage + mark",hp0>sk.hp and r.ratio_target==sk and r.ratio_left>3.3 and r.melee_mult(sk)==2)
+		ck.call("ratio cooldown",g.cd.blue>0 and not g.ready_for("blue"))
+		_v12_face(1.95)
+		battle.player_melee(g,g.melee_hit(0),false)
+		ck.call("one melee consumes",r.ratio_left==0 and r.melee_mult(sk)==1 and battle.stats.get("nanami_breaks")==1)
+		lab.option("ce",true)
+		lab.option("cd",true)
+		_v12_run({},20)
+		_v12_face(2.4)
+		_summer_button("blue",30)
+		_v12_face(2.4)
+		hp0=sk.hp
+		_summer_button("red",45)
+		ck.call("collapse hit + break",sk.hp<hp0 and r.ratio_left==0 and battle.stats.get("nanami_breaks")==2)
+		var base:=r.out_mult("melee")
+		_summer_button("purple",44)
+		ck.call("overtime",r.overtime>11 and is_equal_approx(r.out_mult("melee"),base*1.25) and not g.ready_for("purple"))
+		_v12_run({},715)
+		ck.call("overtime expiry",r.overtime==0 and is_equal_approx(r.out_mult("melee"),base))
+		_v12_face(11.0)
+		_summer_button("blue",28)
+		ck.call("out of range",r.ratio_target==null)
+		_v12_face(2.0)
+		_summer_button("blue",29)
+		_v12_run({},240)
+		ck.call("mark expiry",r.ratio_target==null and r.ratio_left==0)
+		_summer_button("purple",42)
+		lab.option("burn",true)
+		_v12_run({},4)
+		ck.call("burnout",r.overtime==0 and not g.ready_for("blue") and not g.ready_for("red"))
+		lab.reset()
+		g.bf_chain=4
+		ck.call("latent domain",g.try_awaken_domain(0.0) and g.K.domain[0]=="刻度回廊")
+	hud.unbind()
+	battle.queue_free()
+	battle=null
+	await get_tree().process_frame
+	Sfx.shutdown()
+	await get_tree().create_timer(0.2).timeout
+	print("TAILOR DONE ",score)
+	get_tree().quit(1 if score[1] else 0)
+

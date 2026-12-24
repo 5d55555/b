@@ -52,7 +52,9 @@ const ARMS:= {
 	"naoya":[Color("223649"),Color("e7ebe6"),Color("f4ccaf"),1.0],
 	"gojo_school":[Color("292f46"),Color("252e45"),Color("f3d7c7"),1.0],
 	"choso":[Color("eeeae3"),Color("cfcbd0"),Color("eddaca"),0.98],
-	"miwa":[Color("24273f"),Color("fff5ee"),Color("ffdfcb"),0.91],
+	"nanami":[Color("d3c7bd"),Color("2e5676"),Color("f1cead"),1.0],
+	"miwa":[Color("24273f"),Color("fff5ee"),Color("ffdfcb"),0.75],
+	"miwa_grad":[Color("263a48"),Color("f9f1e7"),Color("ffdfcb"),0.75],
 	"uro":[Color("a4edff"),Color("302430"),Color("ffe3d7"),0.91],
 	"ryu":[Color("24242c"),Color("fffdf8"),Color("ecc2a1"),1.13],
 	"kurourushi":[Color("1c181b"),Color("43242a"),Color("342023"),1.01],
@@ -81,7 +83,6 @@ var _fuga_bow: MeshInstance3D
 var _fa_mat: StandardMaterial3D
 var _fb_mat: StandardMaterial3D
 func build(per_vertex: bool, kit_name:= "gojo") -> void:
-	kit_name=Kits.model_of(kit_name)
 	kit = kit_name if ARMS.has(kit_name) else "gojo"
 	style = Kits.STYLE.get(kit, "fist")
 	mat = Rig.make_material(per_vertex, 0.0035)
@@ -147,8 +148,8 @@ func build(per_vertex: bool, kit_name:= "gojo") -> void:
 				lower_l = lm
 			else:
 				lower_r = lm
-	if kit in ["mai","mahoraga", "miwa", "yuta", "maki", "kashimo", "higuruma", "toji", "kurourushi"]:
-		var wk:= "vm_w_" + kit
+	if kit in ["nanami","mai","mahoraga", "miwa","miwa_grad", "yuta", "maki", "kashimo", "higuruma", "toji", "kurourushi"]:
+		var wk:= "vm_w_" + Kits.model_of(kit)
 		var wm:= MeshKit.baked(wk)
 		weapon = MeshInstance3D.new()
 		weapon.mesh = wm if wm != null else MeshKit.bake(wk, _weapon_mesh())
@@ -189,6 +190,7 @@ func _sword_mesh() -> ArrayMesh:
 func _weapon_mesh() -> ArrayMesh:
 	var k:= MeshKit.character()
 	var d:= Vector3(-0.15, 0.3, -0.94).normalized()
+	if kit=="nanami":return Rig.Nanami.cleaver(Vector3.ZERO,d)
 	var right_b:= d.cross(Vector3.UP).normalized()
 	var up_b:= right_b.cross(d).normalized()
 	match kit:
@@ -202,7 +204,7 @@ func _weapon_mesh() -> ArrayMesh:
 			Rig._seg(k,ridge+Vector3.LEFT*0.065,ridge+Vector3.RIGHT*0.065,0.012,0.012,8,Color("ba9348"))
 		"kurourushi":
 			Rig.fester_blade(k,Vector3.ZERO,d)
-		"miwa", "yuta", "maki":
+		"miwa","miwa_grad", "yuta", "maki":
 			var blade:= Color("ecf0f8")
 			var grip_c:= Color("1c1c26") if kit == "yuta" else Color("4a2e2e")
 			var tsuba_c:= Color("8a7640") if kit == "yuta" else Color("2b2b2b")
@@ -330,7 +332,7 @@ func _arm_mesh(side: float, shape: String, plain:=false) -> ArrayMesh:
 	var fan: float = spec[1]
 	var special: String = spec[2]
 	var k:= MeshKit.character()
-	var detail:=UroForm.Detail.new() if kit in ["uro","miwa","shoko"] else null
+	var detail:=UroForm.Detail.new() if kit in ["uro","miwa","miwa_grad","shoko"] else null
 	var to_fwd:= Basis(Vector3.RIGHT, - PI * 0.5)
 	var bare:= plain or kit in ["uro","mahoraga","yutajo", "todo", "sukuna_true", "sukuna_yuji", "toji"]
 	if bare:

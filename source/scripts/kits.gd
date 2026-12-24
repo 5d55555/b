@@ -11,11 +11,12 @@ static func model_of(key:String)->String:
 
 const ORDER:= ["gojo", "yuji", "yuta", "kashimo", "higuruma", "maki", "todo",
 	"sukuna_yuji", "sukuna_megumi", "sukuna_true", "megumi", "angel", "toji", "yutajo", "shoko", "inumaki", "mahoraga",
-	"choso", "uro", "ryu", "kurourushi", "miwa", "miwa_grad", "mai", "utahime", "naoya", "gojo_school"]
+	"choso", "uro", "ryu", "kurourushi", "miwa", "miwa_grad", "mai", "utahime", "naoya", "gojo_school", "nanami"]
 const SCHOOL:=["mai","utahime","naoya","gojo_school"]
 const SENDAI:= ["choso","uro","ryu","kurourushi"]
 # Wind-up, full-body pose and first-person gesture share the same action timeline.
 const CASTS:= {
+	"nanami":{"blue":[0.14,"sword_wind","spear"],"red":[0.33,"slam_wind","beam"],"purple":[0.24,"cross_block","guard"]},
 	"mai":{"blue":[0.1,"palm","spear"],"red":[0.58,"cross_block","guard"],"purple":[0.38,"piercing_blood","spear"]},
 	"utahime":{"blue":[0.23,"spread","ladder"],"red":[0.22,"palm","red"],"purple":[0.62,"dual_orbit","ladder"]},
 	"naoya":{"blue":[0.08,"slip_left","guard"],"red":[0.1,"palm","red"],"purple":[0.22,"body_hook","guard"]},
@@ -27,6 +28,7 @@ const CASTS:= {
 	"kurourushi":{"blue":[0.22,"shadow_bird","lance"],"red":[0.17,"spear_thrust","spear"],"purple":[0.38,"wheel_rise","ladder"]}
 }
 const MELEE:= {
+	"nanami":[[0.25,0.10,23,3.05,1.7,0.26],[0.28,0.12,26,3.1,2.3,0.28],[0.33,0.15,30,3.15,3.3,0.39],[0.45,0.19,48,3.32,8,0.53]],
 	"mai":[[0.24,0.1,15,2.65,1.6,0.18],[0.28,0.12,18,2.65,1.8,0.21],[0.34,0.16,20,2.7,2.6,0.25],[0.46,0.19,33,3.0,7,0.4]],
 	"utahime":[[0.28,0.1,17,2.65,1.7,0.22],[0.3,0.12,19,2.8,2,0.23],[0.32,0.14,23,2.9,2.2,0.29],[0.45,0.21,35,3,6,0.49]],
 	"naoya":[[0.17,0.07,16,2.8,1.2,0.16],[0.18,0.075,18,2.85,1.45,0.18],[0.22,0.09,21,2.9,1.7,0.21],[0.33,0.13,40,3.15,7,0.45]],
@@ -55,10 +57,12 @@ const MELEE:= {
 	"toji": [[0.3, 0.12, 34.0, 3.3, 4.0, 0.4], [0.3, 0.12, 34.0, 3.3, 4.0, 0.4], [0.36, 0.15, 42.0, 3.4, 5.0, 0.46], [0.52, 0.2, 72.0, 3.6, 14.0, 0.75]],
 }
 const STYLE:= {
+	"nanami":"blade",
 	"mai":"fist","utahime":"fist","naoya":"fist","gojo_school":"fist",
 	"miwa":"blade","miwa_grad":"blade","choso":"fist","uro":"fist","ryu":"fist","kurourushi":"blade","mahoraga":"fist","shoko":"fist","inumaki":"fist","yutajo": "fist", "gojo": "fist", "yuji": "fist", "yuta": "blade", "kashimo": "staff", "higuruma": "gavel", "maki": "blade", "todo": "fist",
 	"sukuna_yuji": "fist", "sukuna_megumi": "fist", "sukuna_true": "fist", "megumi": "fist", "angel": "fist", "toji": "staff"}
 const BTN:= {
+	"nanami":{"blue":["十划",Color("ffe189")],"red":["瓦落",Color("f5aa83")],"purple":["加班",Color("f3dfaa")],"blink":["闪步",Color("87cbff")],"jump":["跳跃",Color.WHITE]},
 	"mai":{"blue":["射击",Color("83dfff")],"red":["装填",Color("b4bbff")],"purple":["第七弹",Color("ffd089")],"blink":["闪步",Color("87cbff")],"jump":["跳跃",Color("ffffff")]},
 	"utahime":{"blue":["禁区",Color("83dfff")],"red":["击掌",Color("b4bbff")],"purple":["完整仪式",Color("ffd089")],"blink":["闪步",Color("87cbff")],"jump":["跳跃",Color("ffffff")]},
 	"naoya":{"blue":["投射",Color("83dfff")],"red":["触帧",Color("b4bbff")],"purple":["高速连打",Color("ffd089")],"blink":["闪步",Color("87cbff")],"jump":["跳跃",Color("ffffff")]},
@@ -101,6 +105,7 @@ const BTN:= {
 		"blink": ["冲刺", Color(0.85, 0.9, 1.0)], "jump": ["跳跃", Color(0.85, 0.95, 1.0)]},
 }
 const DEF:= {
+	"nanami":{"name":"七海建人","title":"十划咒法 · 一级咒术师","hp":1400,"speed":16.5,"height":1.84,"dmg_in":0.9,"bf":1.25,"bf_chain":4,"zone":10,"ce":true,"regen":9,"heal":[],"sd":false,"domain":[],"dash":[8.8,0.36,4],"jump":16,"burnout":10,"ready":["purple"],"cost":{"blue":10,"red":18,"purple":22},"cd":{"blue":1.8,"red":5.0}},
 	"mai":{"name":"禅院真依","title":"构筑术式","hp":990,"speed":15.8,"height":1.7,"dmg_in":1,"bf":1,"bf_chain":4,"zone":11,"ce":true,"regen":9,"heal":[],"sd":false,"domain":[],"dash":[8.7,0.35,4],"jump":15,"burnout":9,"ready":["purple"],"cost":{"blue":2,"red":0,"purple":27},"cd":{"blue":0.42,"red":1.2}},
 	"utahime":{"name":"庵歌姬","title":"单独禁区","hp":1120,"speed":15.4,"height":1.69,"dmg_in":0.96,"bf":1,"bf_chain":4,"zone":11,"ce":true,"regen":9,"heal":[],"sd":false,"domain":[],"dash":[8.7,0.35,4],"jump":15,"burnout":9,"ready":["purple"],"cost":{"blue":16,"red":8,"purple":24},"cd":{"blue":10,"red":1.8}},
 	"naoya":{"name":"禅院直哉","title":"投射咒法","hp":1270,"speed":19.2,"height":1.8,"dmg_in":0.94,"bf":1,"bf_chain":4,"zone":11,"ce":true,"regen":9,"heal":[],"sd":false,"domain":[],"dash":[8.7,0.35,4],"jump":15,"burnout":9,"ready":["purple"],"cost":{"blue":11,"red":9,"purple":24},"cd":{"blue":2.6,"red":4.2}},
@@ -176,6 +181,7 @@ const DEF:= {
 		"cost": {}, "cd": {"blue": 6.0, "red": 3.0}},
 }
 const DESC:= {
+	"nanami":["十划命中标记 7∶3 弱点，4 秒内下次普攻伤害翻倍。","瓦落震击前方，击破弱点额外增伤 50%。加班持续 12 秒，伤害提高 25%。"],
 	"mai":["左轮装六发，点射锁定前方目标，装填补满弹巢。","打空后可构筑第七弹，命中造成重击。每场一次。"],
 	"utahime":["展开单独禁区，在阵内增幅输出并恢复咒力。击掌推开身前敌人。","完整仪式扩大范围并强化增幅，离开阵地则失去加成。"],
 	"naoya":["投射按每秒 24 帧沿预定路线疾行。连续发动可累积三段速度。","触帧使近身目标定格 1 秒。高速连打消耗加速层数追加伤害。"],
@@ -233,6 +239,7 @@ const DESC:= {
 		"万里锁（远程锁链，把宿傩拽到面前）· 游云全力（开局就能用，8 秒狂攻）· 没有黑闪、没有领域"],
 }
 const LINES:= {
+	"nanami":["七海：就从这个角度切入。","七海：该结束加班了。","七海：下一次，争取准时下班。"],
 	"mai":["真依：你数过我开了几枪吗？","真依：这最后一发，送给你。","真依：再装一轮。"],
 	"utahime":["歌姬：跟上我的节拍。","歌姬：仪式完成。","歌姬：站好，重新来。"],
 	"naoya":["直哉：眼睛跟得上吗？","直哉：慢了一帧。","直哉：再快一点。"],
@@ -270,6 +277,7 @@ static func hit(kit: String, i: int) -> Dictionary:
 	var m: Array = melee(kit)[i]
 	return {"dur": m[0], "hit": m[1], "dmg": m[2], "range": m[3], "knock": m[4], "stun": m[5]}
 const RATING:= {
+	"nanami":[4,4,3,2,3],
 	"mai":[2,3,2,4,2],
 	"utahime":[3,2,3,4,3],
 	"naoya":[3,5,5,4,4],

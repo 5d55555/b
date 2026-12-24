@@ -2,6 +2,7 @@ class_name Rig
 extends Node3D
 const UroForm:= preload("res://scripts/uro_form.gd")
 const UroSky:= preload("res://scripts/uro_sky.gd")
+const Nanami=preload("res://scripts/nanami.gd")
 const Miwa=preload("res://scripts/miwa.gd")
 var garment:={}
 var gear_nodes: Array[Node3D]=[]
@@ -1488,16 +1489,25 @@ static func build_mahoraga(per_vertex: bool) -> Rig:
 	rr.extras["wheel"] = wheel
 	return rr
 static func build_player(kit: String, per_vertex: bool) -> Rig:
+	if kit=="nanami":return Nanami.build(per_vertex)
+	var grad:=kit=="miwa_grad"
 	kit=Kits.model_of(kit)
 	if kit in Kits.SCHOOL or kit=="geto":return _school(kit,per_vertex)
 	if kit in ["miwa","shoko"]:
 		var doc:=kit=="shoko"
 		var parts:=MeshKit.group("body_"+kit)
 		if parts.is_empty(): parts=_bake_parts(kit,Miwa.parts(doc))
+		if grad:
+			var blazer:=MeshKit.group("suit_miwa_grad")
+			if blazer.is_empty():
+				Miwa.tailoring(blazer,true,false)
+				MeshKit.bake_group("suit_miwa_grad",blazer)
+			parts.erase("dg_tie")
+			parts.merge(blazer,true)
 		var spec:Dictionary={"dangles":[["skirt","hips",Vector3.ZERO,Vector3.ZERO,0.43,3.2,0.65,11,0.005]]} if doc else Miwa.spec()
 		var r:=_finish_rig(kit,parts,float(Kits.DEF[kit].height)/1.835,spec,"relaxed",210,per_vertex,not doc)
 		r.joints.head.scale=Vector3.ONE*1.105
-		var shoulder:=Vector3(0.18,0.46,0) if doc else Vector3(0.166,0.422,-0.002)
+		var shoulder:=Vector3(0.18,0.46,0) if doc else Vector3(0.162,0.419,-0.002)
 		r.joints.sh_l.position=shoulder
 		r.joints.sh_r.position=Vector3(-shoulder.x,shoulder.y,shoulder.z)
 		r.joints.hip_l.position.x=0.087

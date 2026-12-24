@@ -141,7 +141,12 @@ func _frame() -> void:
 	var close:=Vector3(0,1.35 if kit=="uro" else 1.614,0)
 	var span:=1.05
 	var tilt:=0.0
-	if kit in ["miwa","miwa_grad","shoko"]:
+	if kit=="nanami":
+		height=2.13
+		focus.y=0.93
+		close.y=1.695
+		span=0.506
+	elif kit in ["miwa","miwa_grad","shoko"]:
 		height=1.9 if kit in Kits.MIWA else 2.0
 		focus.y=0.81 if kit in Kits.MIWA else 0.855
 		close.y=1.46 if kit in Kits.MIWA else 1.545

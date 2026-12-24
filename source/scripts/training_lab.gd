@@ -1,7 +1,7 @@
 extends RefCounted
 ## Session local. A new battle starts with clean switches and original gear.
-const WEAPONS={"default":"原配武器","empty":"空 · 徒手","mai":"真依 · 左轮","miwa":"三轮霞 · 日本刀","kashimo":"鹿紫云 · 电棍","toji":"游云 · 三节棍","yuta":"乙骨 · 刀","maki":"释魂刀","higuruma":"审判木槌","kurourushi":"烂生刀","mahoraga":"退魔之剑"}
-const SUITS=["mai","utahime","naoya","gojo_school","yuji","miwa","miwa_grad","kashimo","ryu","choso","gojo","yuta","maki","higuruma","megumi","shoko","inumaki","angel","sukuna_yuji","sukuna_megumi","sukuna_true","yutajo","todo","toji"]
+const WEAPONS={"default":"原配武器","empty":"空 · 徒手","nanami":"七海 · 斑纹钝刀","mai":"真依 · 左轮","miwa":"三轮霞 · 日本刀","kashimo":"鹿紫云 · 电棍","toji":"游云 · 三节棍","yuta":"乙骨 · 刀","maki":"释魂刀","higuruma":"审判木槌","kurourushi":"烂生刀","mahoraga":"退魔之剑"}
+const SUITS=["nanami","mai","utahime","naoya","gojo_school","yuji","miwa","miwa_grad","kashimo","ryu","choso","gojo","yuta","maki","higuruma","megumi","shoko","inumaki","angel","sukuna_yuji","sukuna_megumi","sukuna_true","yutajo","todo","toji"]
 const CHANNELS={"blue":"苍 · 最大输出","fuga":"灶 · 开","sky":"乌鹭 · 动态天空","other":"其他战斗特效"}
 var b:Battle
 var unlimited:=false
@@ -122,7 +122,7 @@ func change_suit(key:String) -> void:
 			for mi in pivot.get_children():
 				if mi is MeshInstance3D: mi.material_override=r.mat
 		donor.free()
-		b.vm.dress(MeshKit.group("arms_"+Kits.model_of(key)))
+		b.vm.dress(MeshKit.group("arms_"+key))
 	refresh()
 
 func mount_mesh(r:Rig,joint:String,mesh:Mesh) -> void:
@@ -135,6 +135,13 @@ func base_parts() -> Dictionary:
 	# A plain unit mesh for adults. School-age fighters keep an opaque
 	# practice base layer, including when both optional slots are empty.
 	var key:=b.gojo.kit
+	if key=="nanami":return Rig.Nanami.shirt(b.gojo.rig)
+	if key in Kits.MIWA:
+		var shirt:={}
+		Rig.Miwa.tailoring(shirt,key=="miwa_grad",true)
+		for bone:String in ["hip_l","hip_r","kn_l","kn_r"]:
+			shirt[bone]=b.gojo.rig.garment[bone].mesh
+		return shirt
 	var c:Color=Viewmodel.ARMS[key][2]
 	var plain:=key in ["kashimo","ryu","toji","gojo","higuruma","sukuna_true","choso"]
 	var top:=c if plain else Color("354054")
@@ -226,7 +233,7 @@ func open(m:Node) -> void:
 	for child in body.get_children():child.free()
 	controls.clear()
 	var text:=Label.new()
-	text.text=Kits.name_of(b.gojo.kit)+"    /    无冷却补满大招与领域槽    ·    服装和武器均为空时仅能徒手格斗"
+	text.text=Kits.name_of(b.gojo.kit)+"    /    无冷却补满大招与领域槽    ·    卸下外装与武器时仅可徒手格斗"
 	text.add_theme_font_size_override("font_size",19)
 	body.add_child(text)
 	switches(m,body,{"burn":"术式熔断","ce":"无限咒力","cd":"无冷却"})
@@ -245,7 +252,8 @@ func open(m:Node) -> void:
 	var row:=HBoxContainer.new()
 	row.add_theme_constant_override("separation",12)
 	body.add_child(row)
-	var skins:={"default":"原配服装","empty":"空 · 基础模型"}
+	var base_name:="卸外套 · 便装衬衫" if b.gojo.kit in ["miwa_grad","nanami"] else ("卸外套 · 校服衬衫" if b.gojo.kit=="miwa" else "空 · 基础模型")
+	var skins:={"default":"原配服装","empty":base_name}
 	for k:String in SUITS:skins[k]=Kits.name_of(k)
 	picker(m,row,skins,true)
 	picker(m,row,WEAPONS,false)
