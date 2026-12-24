@@ -136,11 +136,11 @@ func _frame() -> void:
 	var close:=Vector3(0,1.35 if kit=="uro" else 1.614,0)
 	var span:=1.05
 	var tilt:=0.0
-	if kit=="miwa":
-		height=1.88
-		focus.y=0.81
-		close.y=1.33
-		span=0.70
+	if kit in ["miwa","shoko"]:
+		height=1.9 if kit=="miwa" else 2.0
+		focus.y=0.81 if kit=="miwa" else 0.855
+		close.y=1.46 if kit=="miwa" else 1.545
+		span=0.44
 	match inspect_mode:
 		Inspect.HAND:
 			# Track the moving wrist during the breathing animation.
@@ -162,3 +162,13 @@ func _process(dt: float) -> void:
 	zoom=lerpf(zoom,target,1.0-exp(-12.0*dt))
 	model.animate(minf(0.08,dt))
 	_frame()
+
+func show_count(count:int) -> void:
+	var total:=Label.new()
+	total.name="MeshCount"
+	total.position=Vector2(44,124)
+	total.text="三角面   %d"%count
+	total.add_theme_font_size_override("font_size",19)
+	total.add_theme_color_override("font_color",Color("213457"))
+	total.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	add_child(total)

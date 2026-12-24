@@ -57,6 +57,7 @@ func court_active() -> bool:
 func hidden() -> bool:
 	return g.hidden_t > 0.0
 func tick(dt: float) -> void:
+	if g.kit in Kits.SCHOOL:_school_tick(dt)
 	confiscated = maxf(0.0, confiscated - dt)
 	if confiscated <= 0.0 and _said.get("conf", false):
 		_said["conf"] = false
@@ -162,6 +163,7 @@ func soul_frac(cat: String) -> float:
 	return 0.0
 func out_mult(cat: String) -> float:
 	var m:= float(g.K.get("out", 1.0))
+	if g.kit=="utahime" and in_ward():m*=1.65 if ward_full else 1.3
 	if scale_left>0 and cat=="melee":
 		m *= 1.25
 	if g.zone > 0.0:
@@ -1129,6 +1131,7 @@ func _shot_hit(s: Dictionary, e: Fighter, dir: Vector3) -> void:
 			b.fx.burst(p, Color(1, 0.97, 0.8, 0.6), 0.2, 1.4, 0.2)
 	b.fx.sparks(p, Color(1, 0.85, 0.8), 1.0)
 func status() -> Array:
+	if g.kit in Kits.SCHOOL:return school_status()
 	match g.kit:
 		"choso":
 			return ["百敛 %d/3   ·   赤鳞 %.1fs"%[blood_orbs,scale_left],Color("ff879b")]
@@ -1845,6 +1848,9 @@ func bend_sky(src: Fighter, hit: Dictionary) -> bool:
 func sendai_cast(slot: String) -> void:
 	if g.burnout>0:
 		return
+	if g.kit in Kits.SCHOOL:
+		_school_cast(slot)
+		return
 	if g.kit=="miwa":
 		_miwa_cast(slot)
 		return
@@ -2049,3 +2055,182 @@ func _miwa_cast(slot:String) -> void:
 		var hit:=Geometry3D.get_closest_point_to_segment(e.position,start,tip).distance_to(e.position)<1.7+e.radius
 		if not full:hit=offset.length()<=4.4+e.radius and offset.normalized().dot(dir)>0.35
 		if hit:_miwa_cut(e,248.0 if full else 87.0,"一闪" if full else "拔刀",tint)
+
+# State belongs to a battle, including one-shot construction and projected frames.
+var rounds:=6
+var constructed:=false
+var ward_time:=0.0
+var ward_pos:=Vector3.ZERO
+var ward_radius:=0.0
+var ward_full:=false
+var projected:=0
+var chain_t:=0.0
+var projection:={}
+var pull:={}
+var petals:=0.0
+var petal_cd:=0.0
+
+func ammo_ready(slot:String) -> bool:
+	match slot:
+		"blue":return rounds>0
+		"red":return rounds<6
+		"purple":return rounds==0 and (not constructed or (b.lab and b.lab.instant))
+	return true
+func ammo_hint(slot:String) -> String:
+	match slot:
+		"blue":return "弹巢已空，装填或构筑"
+		"red":return "弹巢已满"
+	return "本场已构筑" if constructed and not (b.lab and b.lab.instant) else "先打空六发"
+func in_ward() -> bool:
+	return ward_time>0 and g.burnout<=0 and g.position.distance_to(ward_pos)<=ward_radius
+func school_status() -> Array:
+	if g.burnout>0:return ["熔断 %.1fs"%g.burnout,Color("ffa36b")]
+	match g.kit:
+		"mai":return ["弹巢 %d/6 · %s"%[rounds,"已构筑" if constructed and not (b.lab and b.lab.instant) else "构筑就绪"],Color("ffda93")]
+		"naoya":return ["投射 %d/3  %.1fs"%[projected,chain_t],Color("ffda93")]
+		"utahime":return [("增幅 " if in_ward() else "阵外 ")+("%.1fs"%ward_time) if ward_time>0 else "单独禁区",Color("ffb0b5")]
+	return ["落花 %.1fs"%petals if petals>0 else "术式顺转 · 苍",Color("a1eaff")]
+
+func falling_guard(src:Fighter,h:Dictionary) -> bool:
+	if petals<=0 or g.burnout>0 or h.kind not in ["melee","shrine","cleave","dismantle","counter","throw","spear"]:return false
+	if g.ce<1.5:
+		petals=0
+		return false
+	g.spend(1.5)
+	if petal_cd<=0:
+		petal_cd=0.26
+		b.fx.channel="slot_sdomain"
+		b.fx.ring(g.center(),Color("ffc3d6"),0.42,1.58,0.25,g.forward())
+		b.fx.sparks(g.center(),Color("ffd7eb"),1.1)
+		if src and src.alive and src.dist_to(g)<3.85:
+			deal(src,42,"melee",g.flat_dir_to(src.position)*5,0.28,-1,src.center(),"落花之情")
+		b.fx.channel="other"
+	b.stats.petal_blocks=int(b.stats.get("petal_blocks",0))+1
+	return true
+
+func _school_cast(slot:String) -> void:
+	var label:=g.kit+"_"+slot
+	b.stats[label]=int(b.stats.get(label,0))+1
+	var tint:Color=Kits.BTN[g.kit][slot][1]
+	var foe:=_target(74)
+	var dir:=g.flat_dir_to(foe.position) if foe else g.forward()
+	var ultimate:=slot=="purple"
+	b.fx.channel="slot_"+slot
+	match g.kit:
+		"mai":
+			if slot=="red":
+				rounds=6
+				b.hud.toast("装填完成 · 6/6")
+				b.fx.ring(g.center()+dir*0.45,tint,0.12,0.43,0.23,dir)
+			else:
+				if ultimate:
+					constructed=true
+					b.hud.announce("构筑术式 · 第七弹",tint,43,1.1)
+				else:rounds-=1
+				var p:=g.eye()+dir*0.64-Vector3.UP*0.29
+				var to:Vector3=foe.center() if foe else p+b._aim(g)*70
+				b.fx.flash(p,tint,0.33,0.095)
+				b.fx.bolt(p,to,tint,0.14,1.8 if ultimate else 0.54)
+				b.fx.sparks(to,tint,1.25 if ultimate else 0.47)
+				if foe: deal(foe,235 if ultimate else 56,slot,dir*(8 if ultimate else 1.8),0.65 if ultimate else 0.15,-1,to,"第七弹" if ultimate else "左轮枪击")
+		"utahime":
+			if slot=="red":
+				var reach:=12.0 if in_ward() else 8.0
+				b.fx.ring(g.center(),tint,0.22,reach,0.32)
+				for e:Fighter in b.enemies:
+					if e.alive and g.dist_to(e)<reach:
+						deal(e,85,"red",g.flat_dir_to(e.position)*11,0.43,-1,e.center(),"击掌")
+			else:
+				ward_pos=g.position
+				ward_full=ultimate
+				ward_radius=18.0 if ultimate else 10.0
+				ward_time=11.0 if ultimate else 7.0
+				b.fx.ring(ward_pos+Vector3.UP*0.08,tint,0.1,ward_radius,0.61)
+				b.hud.announce("单独禁区 · 完整仪式" if ultimate else "单独禁区",tint,42,1.1)
+		"naoya":
+			if slot=="red":
+				for e:Fighter in b.enemies:
+					if e.alive and _in_reach(e,3.0):
+						deal(e,46,slot,Vector3.ZERO,0.12,-1,e.center(),"触帧")
+						e.stunned=maxf(e.stunned,1.0)
+						b.fx.ring(e.center(),tint,1.4,0.37,1.0,dir)
+			elif ultimate:
+				for e:Fighter in b.enemies:
+					if e.alive and _in_reach(e,9.0):
+						g.position+=g.flat_dir_to(e.position)*maxf(0,g.dist_to(e)-1.7)
+						for i in 8:b.fx.slash(e.center()+Vector3.UP*(i-3.5)*0.16,dir,tint,2.4,0.08,0.16+i*0.04,(-1 if i%2 else 1)*0.61)
+						deal(e,175+projected*47,slot,dir*13,0.8,-1,e.center(),"高速连打")
+				projected=0
+				chain_t=0.0
+				projection.clear()
+			else:
+				projected=mini(3,projected+1)
+				chain_t=5.2
+				projection={"step":0,"clock":0.0,"dir":dir,"speed":11.0+4.0*projected}
+		"gojo_school":
+			if slot=="blue":
+				var point:=g.center()+dir*12
+				if foe and g.dist_to(foe)<=32:point=foe.center()-dir*minf(g.dist_to(foe)*0.55,5.8)
+				pull={"p":point,"t":0.83}
+				b.fx.bolt(g.eye()+dir*0.53,point,tint,0.24,1.1)
+			else:
+				petals=2.4
+				petal_cd=0.0
+				b.fx.ring(g.center(),tint,0.1,1.53,0.34)
+	b.fx.channel="other"
+
+func _school_tick(dt:float) -> void:
+	if g.burnout>0 or g.fists_only or not g.alive:
+		petals=0.0
+		ward_time=0.0
+		projected=0
+		projection.clear()
+		pull.clear()
+		return
+	chain_t=maxf(0,chain_t-dt)
+	if chain_t==0:projected=0
+	if not projection.is_empty():
+		b.fx.channel="slot_blue"
+		projection.clock+=dt
+		while projection.clock>=1.0/24:
+			projection.clock-=1.0/24
+			projection.step+=1
+			var d:Vector3=projection.dir
+			if int(projection.step)%3==1:b.fx.ring(g.center(),Color("9ae3ff"),0.31,1.0,0.21,d)
+			var e:=_nearest_enemy(g.position,2.65)
+			if e and g.flat_dir_to(e.position).dot(d)>0.25:
+				deal(e,55+projected*12,"blue",d*3.0,0.23,-1,e.center(),"投射咒法")
+				projection.clear()
+				break
+			g.position+=d*float(projection.speed)/24
+			if projection.step>=24:
+				projection.clear()
+				break
+	if ward_time>0:
+		ward_time=maxf(0,ward_time-dt)
+		if in_ward():g.ce=minf(g.max_ce,g.ce+dt*(10 if ward_full else 5))
+		if fmod(ward_time,0.28)<dt:
+			b.fx.channel="slot_purple" if ward_full else "slot_blue"
+			b.fx.ring(ward_pos+Vector3.UP*0.09,Color("ffd59f" if ward_full else "ff9ca9"),ward_radius*0.93,ward_radius,0.51)
+	if petals>0:
+		petals=maxf(0,petals-dt)
+		petal_cd=maxf(0,petal_cd-dt)
+		if fmod(petals,0.16)<dt:
+			b.fx.channel="slot_sdomain"
+			b.fx.ring(g.center(),Color("ffd3e7"),0.73,1.0,0.26,Vector3(sin(8*petals),0.6,cos(8*petals)))
+	if not pull.is_empty():
+		b.fx.channel="slot_blue"
+		pull.t-=dt
+		var at:Vector3=pull.p
+		if fmod(maxf(0,pull.t),0.07)<dt:
+			b.fx.burst(at,Color("3180ff"),1.03,0.37,0.16)
+			b.fx.ring(at,Color("a1f0ff"),3.1,0.12,0.2,g.forward())
+		for e:Fighter in b.enemies:
+			var delta:=at-e.center()
+			if not e.alive or delta.length()>8.2:continue
+			e.position+=delta*(1.0-exp(-dt*7.4))
+			e.vel*=exp(-dt*14)
+			if pull.t<=0:
+				deal(e,114,"blue",Vector3.ZERO,0.42,-1,at,"术式顺转 · 苍")
+		if pull.t<=0:pull.clear()
+	b.fx.channel="other"

@@ -1454,10 +1454,13 @@ static func build_mahoraga(per_vertex: bool) -> Rig:
 	rr.extras["wheel"] = wheel
 	return rr
 static func build_player(kit: String, per_vertex: bool) -> Rig:
-	if kit=="miwa":
-		var parts:=_baked_parts(kit)
-		if parts.is_empty(): parts=_bake_parts(kit,Miwa.parts())
-		var r:=_finish_rig(kit,parts,1.62/1.835,Miwa.spec(),"relaxed",210,per_vertex,true)
+	if kit in Kits.SCHOOL or kit=="geto":return _school(kit,per_vertex)
+	if kit in ["miwa","shoko"]:
+		var doc:=kit=="shoko"
+		var parts:=MeshKit.group("body_"+kit)
+		if parts.is_empty(): parts=_bake_parts(kit,Miwa.parts(doc))
+		var spec:Dictionary={"dangles":[["skirt","hips",Vector3.ZERO,Vector3.ZERO,0.43,3.2,0.65,11,0.005]]} if doc else Miwa.spec()
+		var r:=_finish_rig(kit,parts,float(Kits.DEF[kit].height)/1.835,spec,"relaxed",210,per_vertex,not doc)
 		r.joints.head.scale=Vector3.ONE*1.105
 		r.joints.sh_l.position.x=0.18
 		r.joints.sh_r.position.x=-0.18
@@ -3002,3 +3005,183 @@ static func _kurourushi(p: Dictionary) -> void:
 	_arms(p,shell,shade,red,Color("d3a272"),0.81)
 	p.weapon=_k()
 	fester_blade(p.weapon,Vector3(0,-0.33,0.013),Vector3(0,-0.12,0.99).normalized())
+
+# Kyoto and Tokyo student uniforms share the joint layout used by training gear.
+static func revolver(k:MeshKit, grip:Vector3, d:Vector3) -> void:
+	var up:=d.cross(Vector3.RIGHT).normalized()
+	if up.y<0:up=-up
+	var side:=up.cross(d)
+	var top:=grip+up*0.093
+	var dark:=Color("202437")
+	var steel:=Color("657084")
+	_seg(k,grip-up*0.056-d*0.018,top,0.027,0.022,12,Color("6b3932"),true,dark,0.72)
+	_seg(k,top-d*0.04,top+d*0.095,0.026,0.028,16,dark)
+	_seg(k,top+d*0.069+up*0.016,top+d*0.293+up*0.016,0.018,0.016,16,steel,true,dark)
+	_seg(k,top+d*0.096,top+d*0.264,0.013,0.01,12,dark)
+	_seg(k,top+d*0.017-up*0.004,top+d*0.089-up*0.004,0.037,0.037,24,steel)
+	for i in 6:
+		var pt:=top+up*(0.034*cos(i*PI/3)-0.004)+side*0.034*sin(i*PI/3)
+		_seg(k,pt+d*0.026,pt+d*0.084,0.005,0.005,8,dark)
+	_seg(k,top+d*0.28,top+d*0.28+up*0.046,0.006,0.005,6,dark)
+
+static func spear_of_heaven() -> Dictionary:
+	var k:=_k()
+	var grip:=Vector3(0,-0.31,0.03)
+	var d:=Vector3(0,-0.12,0.993)
+	var u:=Vector3(0,0.993,0.12)
+	_seg(k,grip-d*0.134,grip+d*0.105,0.019,0.018,12,Color("633c3b"))
+	for i in 11:
+		var mid:=grip+d*(i*0.019-0.119)
+		_seg(k,mid,mid+d*0.007,0.0196,0.0196,14,Color("393443"))
+	var h:=grip+d*0.11
+	_seg(k,h-u*0.075,h+u*0.075,0.025,0.021,10,Color("282937"))
+	var edge:=Color("e3edf2")
+	for j in 2:
+		var start:=h+u*(0.026 if j==0 else -0.024)
+		var tip:=start+d*(0.51 if j==0 else 0.33)
+		_seg(k,start,tip-d*0.077,0.029,0.026,6,Color("8b9da9"),true,edge,0.45)
+		_seg(k,tip-d*0.077,tip-u*0.012,0.026,0.001,6,edge,true,edge,0.45)
+		_seg(k,start+u*0.021,tip-d*0.075+u*0.022,0.004,0.003,8,edge)
+	_seg(k,h+d*0.135-u*0.012,h+d*0.09-u*0.102,0.028,0.002,5,edge)
+	return {"weapon":k.commit()}
+
+static func _school_head(p:Dictionary,id:String,skin:Color) -> void:
+	var hair:Color={"mai":Color("183339"),"utahime":Color("231f32"),"gojo_school":Color("f2f4ff"),"geto":Color("171c26"),"naoya":Color("d4c17c")}[id]
+	var iris:Color={"mai":Color("816548"),"utahime":Color("694c47"),"gojo_school":Color("57c8fc"),"geto":Color("474155"),"naoya":Color("89604b")}[id]
+	var hd:=_face(p,skin,skin.darkened(0.12),iris,Color("201924"),hair.darkened(0.4),0.34 if id=="naoya" else 0.16,0.76 if id in ["geto","naoya","mai"] else 0.95)
+	p.head=hd
+	if id=="gojo_school":
+		_hair(hd,hair,Color("bbc2e1"),51,58,0.79,0.136,[[-0.068,0.076,-0.011],[-0.041,0.065,-0.008],[-0.011,0.082,0.016],[0.024,0.069,-0.01],[0.051,0.083,0.017]])
+		var metal:=Color("302936")
+		for s:float in [-1.0,1.0]:
+			var c:=Vector3(s*0.043,0.13,0.114)
+			hd.sphere(MeshKit.t(c),0.033,32,16,metal,Vector3(1,1,0.11))
+			hd.sphere(MeshKit.t(c+Vector3(0,0,0.002)),0.030,32,16,Color("263360",0),Vector3(1,1,0.095))
+			_seg(hd,c+Vector3(-0.02,0.011,0.005),c+Vector3(0.01,0.017,0.005),0.002,0.0005,8,Color("748ccc",0))
+			_seg(hd,c+Vector3(0.031*s,0,0),Vector3(0.108*s,0.145,0.001),0.003,0.0025,9,metal)
+		_seg(hd,Vector3(-0.016,0.132,0.116),Vector3(0.016,0.132,0.116),0.003,0.003,8,metal)
+		return
+	if id=="naoya":
+		_hair(hd,hair,Color("a78d57"),213,43,0.23,0.084,[[-0.071,0.068,0.009],[-0.049,0.074,0.022],[-0.022,0.06,-0.005],[0.006,0.09,0.019],[0.031,0.064,0.013],[0.062,0.075,0.019]])
+		for s:float in [-1.0,1.0]:
+			hd.sphere(MeshKit.t(Vector3(s*0.102,0.157,-0.026)),0.037,18,12,Color("463a32"),Vector3(0.44,1.24,1.9))
+			for i in 3:hd.sphere(MeshKit.t(Vector3(s*0.113,0.116+i*0.008,0.004)),0.0046,12,7,Color("f3d284"))
+		return
+	var tip:=hair.lightened(0.105)
+	hd.sphere(MeshKit.t(Vector3(0,0.211,-0.021)),0.116,40,22,hair,Vector3(1.01,0.8,1.07))
+	hd.sphere(MeshKit.t(Vector3(0,0.155,-0.058)),0.111,36,22,hair,Vector3(1,1.07,0.93))
+	if id=="geto":
+		hd.sphere(MeshKit.t(Vector3(0,0.307,-0.071)),0.063,32,22,hair,Vector3(1,0.94,1.03))
+		for i in 7:
+			var a:=TAU*i/7.0
+			_lock(hd,Vector3(0,0.297,-0.101),Vector3(0.102*cos(a),0.3+sin(a)*0.05,-0.16),0.014,Vector3(0,0.005,-0.023),hair,tip)
+		for i in 3:
+			_lock(hd,Vector3(0.04+i*0.01,0.259,0.09),Vector3(0.062+i*0.01,0.058+i*0.021,0.103),0.017,Vector3(0.019,0,0.029),hair,tip)
+		for s:float in [-1.0,1.0]:
+			hd.sphere(MeshKit.t(Vector3(0.105*s,0.101,0.012)),0.012,18,10,Color("17141e"))
+		return
+	var mai:=id=="mai"
+	for i in 12:
+		var x:float=(i-5.5)*0.014
+		var end_y:=0.158+0.012*absf(sin(2.71*i))
+		_lock(hd,Vector3(x*0.81+(0.037 if mai else 0.0),0.264,0.067),Vector3(x-0.011 if mai else x,end_y,0.105-2.7*x*x),0.019,Vector3(0.009 if mai else 0.0,0.007,0.028),hair,tip)
+	for s:float in [-1.0,1.0]:
+		for i in 9:
+			var a:=i*0.31
+			_lock(hd,Vector3(s*0.09*cos(a),0.23,0.067-0.11*sin(a)),Vector3(s*(0.083+0.025*sin(a)),0.025+0.043*absf(sin(a*1.8)),0.075-0.023*i),0.027,Vector3(s*0.03,0,0.002),hair,tip)
+	if mai:return
+	# Facial scar follows the bridge of the nose and cheek.
+	for i in 15:
+		var x:float=(i-7)*0.011
+		var y:=0.112-0.009*cos(i*0.54)
+		hd.sphere(MeshKit.t(Vector3(x,y,0.105-3.75*x*x)),0.01,14,8,Color("d7a79c",0),Vector3(1.28,0.68,0.28))
+	for s:float in [-1.0,1.0]:
+		hd.sphere(MeshKit.t(Vector3(0.044*s,0.29,-0.073),Vector3(0,0,s*0.38)),0.045,18,10,Color("fff9ee"),Vector3(1.15,0.62,0.35))
+		var tail:=_k()
+		for j in 5:
+			_lock(tail,Vector3(0.019*s*j,0,0),Vector3((0.014+j*0.023)*s,-0.49+j*0.015,-0.018),0.033,Vector3(0.018*s,0.005,-0.046),hair,tip)
+		p["dg_hair_"+("l" if s>0 else "r")]=tail
+
+static func _school(id:String,lite:bool) -> Rig:
+	var p:=_baked_parts(id)
+	var shrine:=id=="utahime"
+	var robe:=shrine or id=="naoya"
+	var girl:=shrine or id=="mai"
+	var scale_w:=0.89 if girl else 1.0
+	var cloth:Color={"mai":Color("272e50"),"utahime":Color("f4f1ec"),"naoya":Color("1f3643"),"gojo_school":Color("2c3349"),"geto":Color("272d43")}[id]
+	var leg:=Color("a13a46") if shrine else (Color("adb9bc") if robe else cloth.darkened(0.11))
+	var skin:=Color("f3d5bf") if girl else Color("efd1bd")
+	var spec:={"dangles":[]}
+	if shrine:
+		spec.dangles.append(["skirt","hips",Vector3.ZERO,Vector3.ZERO,0.32,3.5,0.71,9,0.005])
+		for side:String in ["l","r"]:spec.dangles.append(["hair_"+side,"head",Vector3(0,0.179,-0.097),Vector3.ZERO,0.78,2.4,0.61,23,0.008])
+	if robe:
+		for side:String in ["l","r"]:spec.dangles.append(["sleeve_"+side,"el_"+side,Vector3(0,-0.035,0),Vector3.ZERO,0.82,2.65,0.62,27,0.01])
+		spec.dangles.append(["sash","spine",Vector3(0,0.12,0.135),Vector3.ZERO,0.75,2.85,0.62,25,0.01])
+	if p.is_empty():
+		_school_head(p,id,skin)
+		var body:=_k()
+		var hips:=_k()
+		p.hips=hips
+		p.spine=body
+		hips.loft(Transform3D(),[[-0.145,0.19,0.13,0,leg],[-0.08,0.189,0.137,0,leg],[0.082,0.158,0.12,0,leg]],32)
+		var lower:=leg if robe else cloth
+		body.loft(Transform3D(),[[-0.08,0.178,0.136,0,lower],[-0.03,0.184,0.133,0,lower],[0.133,0.157,0.111,0,cloth.darkened(0.05)],[0.255,0.179,0.122,0.006,cloth],[0.355,0.204,0.127,0.005,cloth],[0.45,0.198,0.106,0,cloth],[0.52,0.072,0.078,0,cloth]],36)
+		_seg(body,Vector3(0,0.45,0),Vector3(0,0.60,0),0.063,0.059,24,skin)
+		_traps(body,cloth,scale_w)
+		_arms(p,cloth,cloth,skin,skin.darkened(0.1),scale_w,Color("dadfdd") if robe else cloth)
+		_legs(p,leg,leg,Color("171823"),scale_w,1.55 if id=="geto" else (1.34 if robe else 1.0),Color("211e22"))
+		if robe:
+			var collar:=Color("dde4de") if not shrine else Color("dfdedb")
+			if shrine:
+				var skirt:=_k()
+				# A single flared pleated overlayer, over both animated trouser legs.
+				for i in 96:
+					var a:=TAU*i/96.0
+					var b:=TAU*(i+1)/96.0
+					var points:=[]
+					for angle in [a,b]:
+						var fold:=0.009*cos(16*angle)
+						for section in [[0.115,0.171,0.115],[-0.08,0.221,0.173],[-0.42,0.259,0.193],[-0.86,0.313,0.218]]:
+							points.append(Vector3((section[1]+fold)*sin(angle),section[0],(section[2]+fold)*cos(angle)))
+					for j in 3:
+						skirt._quad(points[j],points[j+1],points[j+5],points[j+4],Vector3(sin(a),0,cos(a)),leg.darkened(0.047+0.042*cos(16*b)))
+				p.dg_skirt=skirt
+			body.loft(Transform3D(),[[-0.074,0.191,0.148,0,leg],[0.116,0.178,0.126,0,leg.lightened(0.09)],[0.136,0.18,0.127,0,leg]],28)
+			_seg(body,Vector3(0,0.446,0),Vector3(0,0.56,0),0.082,0.076,24,collar)
+			for sign_x:float in [-1.0,1.0]:
+				var start:=Vector3(sign_x*0.08,0.516,0.049)
+				var mid:=Vector3(sign_x*0.047,0.429,0.115)
+				var end:=Vector3(-sign_x*0.093,0.137,0.109) if sign_x>0 else Vector3(0.0,0.331,0.123)
+				_seg(body,start,mid,0.026,0.024,10,collar)
+				_seg(body,mid,end,0.025,0.019,10,cloth.lightened(0.105) if not shrine else collar,true,cloth)
+				body.sphere(MeshKit.t(Vector3(0.039*sign_x,0.105,0.133),Vector3(0,0,0.39*sign_x)),0.043,16,10,leg,Vector3(1.35,0.71,0.53))
+				var sd:="l" if sign_x>0 else "r"
+				var sleeve:=_k()
+				sleeve.loft(Transform3D(),[[-0.306,0.086,0.103,-0.069,cloth.darkened(0.15)],[-0.28,0.1,0.134,-0.057,cloth],[-0.13,0.094,0.117,-0.035,cloth],[0.06,0.063,0.066,0,cloth]],28,false)
+				p["dg_sleeve_"+sd]=sleeve
+				if shrine: continue
+				for j in ["hip_","kn_"]:
+					var seg:MeshKit=p[j+sd]
+					var top:=0.119 if j=="kn_" else 0.092
+					var bottom:=0.126 if j=="kn_" else 0.119
+					seg.loft(Transform3D(),[[-0.423,bottom,0.157,0,leg],[-0.385,bottom,0.154,0,leg],[0.02,top,0.139,0,leg]],30)
+					for i in 6:
+						var a:=0.18+0.56*i
+						_seg(seg,Vector3(top*cos(a),0,0.138*sin(a)),Vector3(bottom*cos(a),-0.42,0.155*sin(a)),0.004,0.002,7,leg.darkened(0.15))
+			p.dg_sash=_panel(0.086,0.18,0.012,leg,leg.darkened(0.2))
+		else:
+			_seg(body,Vector3(0,0.47,0),Vector3(0,0.566,0),0.103 if girl else 0.083,0.113 if girl else 0.081,32,cloth,true,cloth.lightened(0.07))
+			_seg(body,Vector3(-0.07,0.49,0.064),Vector3(0.145,0.39,0.095),0.003,0.004,8,cloth.darkened(0.45))
+			for y:float in ([0.403,0.332] if girl else [0.403]):
+				body.sphere(MeshKit.t(Vector3(0.141,y,0.098)),0.012,18,12,Color("d8b465"))
+		if id=="mai":
+			p.weapon=_k()
+			revolver(p.weapon,Vector3(0,-0.319,0.02),Vector3(0,0.04,0.999))
+		p=_bake_parts(id,p)
+	var height:float=1.87 if id=="geto" else Kits.DEF[id].height
+	var r:=_finish_rig(id,p,height/1.835,spec,"relaxed",211,lite,id=="mai")
+	if girl:
+		r.joints.sh_l.position.x=0.188
+		r.joints.sh_r.position.x=-0.188
+	return r

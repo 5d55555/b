@@ -13,12 +13,12 @@ func run(m:Node) -> void:
 	m._open_select()
 	m._select_kit("miwa")
 	await m.get_tree().process_frame
-	check("22 kits + preview",Kits.ORDER.size()==22 and m._uro_button.visible and m.panels.select.size.y<=720)
+	check("26 kits + preview",Kits.ORDER.size()==26 and m._uro_button.visible and m.panels.select.size.y<=720)
 	m._inspect_uro()
 	await m.get_tree().process_frame
 	var preview:Rig=m._uro_view.model
 	var tri:int=m._visible_triangles(preview)
-	check("miwa visible triangles %d"%tri,tri>=875000 and tri<=925000)
+	check("miwa visible triangles %d"%tri,tri>=1500000 and tri<=1515000)
 	check("hair and cloth pendulums",preview.dangles.size()==14)
 	preview.joints.head.rotation.x=0.47
 	preview.joints.spine.rotation.x=0.38
@@ -72,7 +72,7 @@ func run(m:Node) -> void:
 				check("remove arm blade",r.gear_nodes.is_empty() and b.vm.weapon==null)
 			"sukuna_true":
 				var picker:=m.panels.lab.find_child("Outfit",true,false) as OptionButton
-				picker.item_selected.emit(2)
+				picker.item_selected.emit(2+lab.SUITS.find("yuji"))
 				check("true form + Yuji outfit",lab.outfit=="yuji" and lab.attached.size()>=10 and not r.garment.spine.visible and b.vm.lower_r.mesh==b.vm._meshes["R:relax"])
 				for costume:String in lab.SUITS:
 					lab.change_suit(costume)

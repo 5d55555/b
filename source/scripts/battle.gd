@@ -152,8 +152,8 @@ func setup(m: Node, seed_value: int, autoplay:= false, kit:= "") -> void:
 	arena.reset_destruction()
 	add_child(book)
 	book.b=self
-	book.model_allowed=not autoplay and not training
-	if Settings.ai_on and not autoplay and not training:
+	book.model_allowed=not autoplay and not training and not summer
+	if Settings.ai_on and not autoplay and not training and not summer:
 		if Settings.active("combat") or Settings.active("judge") or Settings.active("reply"):
 			director=_channel("combat")
 		if (Settings.separate("reply") or Settings.separate("combat")) and Settings.active("reply"):
@@ -170,7 +170,9 @@ func setup(m: Node, seed_value: int, autoplay:= false, kit:= "") -> void:
 	Voice.clear_progress()
 	Voice.chant_level.connect(_on_chant)
 	Voice.phrase_heard.connect(_on_phrase)
-	if training:
+	if summer:
+		_begin_summer()
+	elif training:
 		_begin_training()
 	else:
 		_begin_intro()
@@ -275,7 +277,7 @@ func step(delta: float) -> void:
 		if lab: lab.tick()
 		fx.tick(dt)
 		inp = _held_only(inp)
-	if state == "fight" and gojo.kit!="mahoraga" and Settings.voice_on and not Voice.listening:
+	if not summer and state == "fight" and gojo.kit!="mahoraga" and Settings.voice_on and not Voice.listening:
 		Voice.start()
 	elif (state != "fight" or gojo.kit=="mahoraga") and Voice.listening:
 		Voice.stop()
@@ -303,6 +305,8 @@ func _fight(dt: float, inp: Dictionary) -> void:
 			referee.tick(dt)
 		if domain=="" and gojo.burnout<=0 and not gojo.K.domain.is_empty() and vow_delay<=0 and gojo.pact.get("cost","")!="domain":
 			gojo.dom = 100
+	elif summer:
+		flush_hits()
 	else:
 		duel_tick(dt)
 	if not gojo.alive or not sukuna.alive:
@@ -313,7 +317,7 @@ func _fight(dt: float, inp: Dictionary) -> void:
 		counter_window = false
 	_tick_fighters(dt, inp)
 	roster.tick(dt)
-	if not training and _summon_t >= 0.0:
+	if not training and not summer and _summon_t >= 0.0:
 		_summon_t += dt
 		if _summon_t >= 1.4 and domain == "":
 			_summon_t = -1.0
@@ -334,7 +338,7 @@ func _fight(dt: float, inp: Dictionary) -> void:
 		if gojo.immobile:
 			gojo.position = gojo.still_at
 			gojo.vel = Vector3.ZERO
-		if not training:
+		if not training and not summer:
 			_consider_restart(dt)
 			_phases()
 		_check_end()
@@ -347,6 +351,9 @@ func _tick_fighters(dt: float, inp: Dictionary) -> void:
 	_view_input(inp)
 	if lab: lab.tick()
 	gojo.tick(dt, inp)
+	if summer:
+		_summer_ai(dt)
+		return
 	if training:
 		_pin_dummy()
 		return
@@ -1033,6 +1040,8 @@ func _hit_player(src: Fighter, h: Dictionary, push_dir: Vector3) -> void:
 	var hh:= h.duplicate()
 	hh["dmg"] = float(h["dmg"]) * (sukuna.power_ratio if src==sukuna else 1.0) * (1.0 if h.get("raw", false) else float(P["dmg"]) * DMG_IN)
 	var res:= gojo.defend(hh)
+	if res.result=="hit" and gojo.kit=="gojo_school" and roster.falling_guard(src,hh):
+		res={"result":"blocked","dmg":0.0}
 	if res.result=="hit" and gojo.kit=="miwa" and roster.miwa_block(src,hh):
 		res={"result":"blocked","dmg":0.0}
 	if res.result=="hit" and gojo.kit=="uro" and roster.bend_sky(src,hh):
@@ -2496,6 +2505,12 @@ func _check_end() -> void:
 		_finish(true)
 func _finish(win: bool) -> void:
 	state = "end"
+	if summer:
+		spirit.hide()
+		if geto.alive:geto.rig.pose("victory" if win else "guard")
+		if not win:sukuna.rig.pose("victory")
+		geto.rig.run_amt=0
+		sukuna.rig.run_amt=0
 	for ctl in [director,talker,referee]:
 		if ctl:
 			Settings.cancel_model(ctl.http)
@@ -2542,7 +2557,7 @@ func _finish(win: bool) -> void:
 		sukuna.end_action()
 		sukuna.vel=Vector3.ZERO
 		sukuna.rig.run_amt=0.0
-		if sukuna.alive and not training:
+		if sukuna.alive and not training and not summer:
 			book.request("ending")
 		if stats.get("death_cause","")=="life":
 			hud.subtitle("束缚已履行 · 生命耗尽",3.0,Color("ffe3a8"))
@@ -2561,7 +2576,11 @@ func _ending(dt: float) -> void:
 	gojo.tick(dt, {})
 	for e in enemies:
 		if e == sukuna:
-			if training:
+			if summer:
+				if _won:sukuna.rig.lying=move_toward(sukuna.rig.lying,1.0,dt*2)
+				sukuna.rig.animate(dt)
+				geto.rig.animate(dt)
+			elif training:
 				_pin_dummy()
 			elif not _won and sukuna.alive:
 				book.move_actor(dt)
@@ -2592,7 +2611,7 @@ func _ending(dt: float) -> void:
 		hud.slash_mark()
 		Sfx.play("slash", -2.0, 1.0, 0.05)
 	stats["buildings"] = arena.destroyed
-	var emit_at:= 1.5 if training else (10.0 if not _won and sukuna.alive else (4.4 if not _won else 2.6))
+	var emit_at:= 2.6 if summer else 1.5 if training else (10.0 if not _won and sukuna.alive else (4.4 if not _won else 2.6))
 	if _end_t >= emit_at and _end_t - dt < emit_at:
 		stats["win"] = _won
 		stats["hp_left"] = gojo.hp / gojo.max_hp
@@ -2789,6 +2808,10 @@ func _intro_end() -> void:
 	Sfx.bgm_play()
 	cut = {}
 const KIT_TIPS:= {
+	"mai":"六发打空后可构筑第七弹，或装填新弹巢",
+	"utahime":"在禁区内击掌或普攻，完整仪式进一步扩大增幅",
+	"naoya":"投射接近，触帧定格，再用高速连打",
+	"gojo_school":"苍牵引对手 · 落花之情迎击斩击和近身攻击",
 	"choso":"穿血命中凝聚血珠 · 靠近后用超新星，赤鳞强化近战",
 	"uro":"扭空偏转正面攻击 · 长按飞行，近身用宇守罗弹",
 	"ryu":"用爆射和近战积蓄输出，极射可贯穿建筑",
@@ -3225,7 +3248,7 @@ func _death_overlays(t: float) -> void:
 		"cut":
 			hud.fade(Color(0, 0, 0), 0.7 * _ease(2.4, 4.0, t))
 func _on_phrase(label: String) -> void:
-	if gojo.kit=="mahoraga" or get_tree().paused:
+	if summer or gojo.kit=="mahoraga" or get_tree().paused:
 		return
 	if state == "fight" and not gojo.immobile:
 		if gojo.mute_time>0:
@@ -4365,3 +4388,205 @@ func agito_tick(dt: float) -> void:
 		if agito_wait<=0 and sukuna.hp<=sukuna.max_hp*0.59:
 			call_agito(false)
 
+
+# Bitter Summer uses the battle camera and damage pipeline, with local AI for both NPCs.
+var summer:=false
+var geto:Fighter
+var foe_target:Fighter
+var switch_t:=0.0
+var opening_t:=0.8
+var partner_t:=0.6
+var spear_t:=3.0
+var sweep_t:=1.5
+var wind_target:=Vector3.ZERO
+var command_left:=0.0
+var spirit:Node3D
+var spirit_age:=-1.0
+var spirit_from:=Vector3.ZERO
+var spirit_end:=Vector3.ZERO
+
+func _begin_summer() -> void:
+	geto=Fighter.new()
+	geto.setup_common(self,Rig.build_player("geto",Settings.effective_quality()==0))
+	geto.display_name="夏油杰"
+	geto.team=0
+	geto.max_hp=1120.0
+	geto.hp=geto.max_hp
+	geto.position=Vector3(-3.6,0,8)
+	geto.face_now(sukuna.position)
+	add_child(geto)
+	_all.append(geto)
+	_add_shadow(geto)
+	foe_target=gojo
+	stats["partner_damage"]=0.0
+	stats["spirit_hits"]=0
+	stats["summer"]=true
+	sukuna.rig.equip_blade(Rig.spear_of_heaven())
+	sukuna.face_now(gojo.position)
+	gojo.rotation.y=gojo.yaw
+	state="fight"
+	hud.letterbox(false)
+	hud.reset_input()
+	hud.announce("苦夏",Color("f5deaa"),64,1.25)
+	hud.subtitle("夏油杰：悟，我来牵制他。",2.7,Color("afddff"))
+	hud.prompt("苍牵引  ·  落花之情迎击  ·  击败禅院甚尔",4.0)
+	book.record("苦夏","五条悟与夏油杰迎战禅院甚尔")
+	spirit=Node3D.new()
+	add_child(spirit)
+	for i in 10:
+		var m:=MeshInstance3D.new()
+		var k:=MeshKit.character()
+		var size:=0.44-0.033*i
+		k.sphere(MeshKit.t(Vector3.ZERO),size,18,12,Color("413357").lerp(Color("9786d3"),0.06*i),Vector3(1,0.85,1.23))
+		if i==0:
+			for s:float in [-1.0,1.0]:
+				k.sphere(MeshKit.t(Vector3(s*0.207,0.074,0.44)),0.073,12,8,Color("ffbf64",0))
+				Rig._seg(k,Vector3(s*0.19,0.125,0.16),Vector3(s*0.51,0.42,-0.58),0.091,0.004,10,Color("e9d4c9"))
+		m.mesh=k.commit()
+		m.material_override=geto.rig.mat
+		spirit.add_child(m)
+	spirit.hide()
+	Sfx.bgm_play()
+
+func _spirit_tick(dt:float) -> void:
+	if spirit_age<0:return
+	spirit_age+=dt
+	var u:=minf(1.0,spirit_age/0.56)
+	if u<0.74:spirit_end=sukuna.center()
+	var forward:=(spirit_end-spirit_from).normalized()
+	var across:=forward.cross(Vector3.UP)
+	for i in spirit.get_child_count():
+		var m:=spirit.get_child(i) as Node3D
+		var t:=maxf(0,u-0.032*i)
+		m.position=spirit_from.lerp(spirit_end,t)+Vector3.UP*(sin(t*PI)*2.5)+across*sin(t*PI*2.0)*0.9
+		m.rotation.y=atan2(forward.x,forward.z)
+		m.scale=Vector3.ONE*clampf(t*10,0.001,1)
+	if u<1:return
+	spirit_age=-1
+	spirit.hide()
+	fx.burst(spirit_end,Color("ae85ef"),0.25,1.7,0.26)
+	if sukuna.center().distance_to(spirit_end)<2.3:_partner_strike(62,true)
+
+func _partner_strike(amount:float,curse:bool) -> void:
+	if not sukuna.is_vulnerable():return
+	var prev:=sukuna.hp
+	sukuna.apply_damage(amount,geto.flat_dir_to(sukuna.position)*2.2,0.17)
+	stats.partner_damage+=prev-sukuna.hp
+	if curse:stats.spirit_hits+=1
+	hud.damage_number(sukuna.center()+Vector3.UP*0.85,prev-sukuna.hp,Color("a49fff"))
+	fx.sparks(sukuna.center(),Color("b6a2ff"),0.81)
+
+func _summer_ai(dt:float) -> void:
+	var boss:=sukuna
+	if not boss.alive or not gojo.alive:return
+	_spirit_tick(dt)
+	if not boss.alive:return
+	geto.timers(dt)
+	if geto.alive:
+		partner_t-=dt
+		geto.face_toward(boss.position,dt)
+		var gap:=geto.dist_to(boss)
+		var axis:=geto.flat_dir_to(boss.position)
+		var right:=axis.cross(Vector3.UP)
+		if geto.hitstun>0:
+			geto.rig.pose("cross_block")
+		elif geto.action!="":
+			geto.action_t+=dt
+			if geto.action_t>0.45:geto.end_action()
+		elif partner_t<=0 and gap<30:
+			if gap<3.0:
+				geto.start_action("partner_punch")
+				geto.rig.pose("body_hook",21)
+				_partner_strike(35,false)
+				partner_t=1.15
+				geto.vel=-axis*8
+			else:
+				geto.start_action("partner_cast")
+				geto.rig.pose("spread",18)
+				spirit_from=geto.center()+Vector3.UP*0.49
+				spirit_end=boss.center()
+				spirit_age=0.0
+				spirit.show()
+				partner_t=2.45
+				fx.ring(spirit_from,Color("b699ff"),0.1,0.92,0.32,axis)
+		else:
+			var pace:=clampf((gap-7)*2.5,-6,9)
+			geto.vel=axis*pace+right*(2.3*cos(stats.time*0.91))
+			geto.rig.pose("guard")
+		geto.rig.run_amt=clampf(geto.vel.length()/9,0,1)
+		geto.physics(dt)
+	else:
+		geto.rig.lying=move_toward(geto.rig.lying,1.0,dt*2)
+		geto.rig.run_amt=0
+	geto.rig.animate(dt)
+	if not boss.alive:return
+	boss.timers(dt)
+	switch_t-=dt
+	opening_t-=dt
+	spear_t-=dt
+	sweep_t-=dt
+	if not foe_target.alive or (switch_t<=0 and boss.action==""):
+		foe_target=geto if geto.alive and foe_target==gojo and geto.dist_to(boss)<34 else gojo
+		switch_t=3.1+rng.randf_range(0.0,1.8)
+	var axis:=boss.flat_dir_to(foe_target.position)
+	var gap:=boss.dist_to(foe_target)
+	if boss.hitstun>0 or boss.stunned>0:
+		boss.end_action()
+		boss.rig.pose("cross_block",18)
+	elif boss.action!="":
+		boss.action_t+=dt
+		var thrust:=boss.action=="spear"
+		var sweep:=boss.action=="sweep"
+		var wind:=0.54 if thrust else (0.43 if sweep else 0.27)
+		if boss.action_t<wind:
+			if boss.action_t<wind*0.53:
+				boss.face_toward(foe_target.position,dt,25)
+				wind_target=axis
+			boss.rig.pose("sword_wind" if thrust or sweep else "body_hook",19)
+		elif boss.at(wind,"strike"):
+			if thrust:
+				boss.position+=wind_target*minf(6.8,maxf(0,gap-1.3))
+			boss.rig.pose("sword" if thrust or sweep else "palm_recoil",32)
+			fx.slash(boss.center()+wind_target*1.4,wind_target,Color("ffdfa3"),4.3 if sweep else 2.15,0.105,0.22,0.16 if sweep else 1.1)
+			for victim:Fighter in [gojo,geto]:
+				if not victim.alive or not victim.is_vulnerable():continue
+				var reach:=4.6 if sweep else (3.4 if thrust else 2.95)
+				if victim.dist_to(boss)>reach or absf(victim.position.y-boss.position.y)>2.45:continue
+				var toward:=boss.flat_dir_to(victim.position)
+				if not sweep and toward.dot(wind_target)<0.18:continue
+				var dmg:=94.0 if thrust else (68.0 if sweep else 46.0)
+				if victim==gojo:
+					var old:=gojo.hp
+					_hit_player(boss,{"kind":"spear" if thrust else "melee","settled":true,"dmg":dmg,"knock":9.0 if thrust else 4.0,"stun":0.29},toward)
+					if thrust and old>gojo.hp:
+						roster.pull.clear()
+						gojo.mute_time=maxf(gojo.mute_time,1.6)
+						hud.prompt("天逆鉾命中 · 苍中断",1.2)
+				else:
+					geto.apply_damage(dmg*P.dmg,toward*5.0,0.24)
+					if not geto.alive:
+						hud.subtitle("夏油杰倒下了。",1.8,Color("ffbaad"))
+						book.record("苦夏","夏油杰倒下")
+		elif boss.action_t>=wind+0.34:
+			boss.end_action()
+			opening_t=[0.44,0.25,0.14][diff]
+	elif opening_t<=0 and ((gap<9.5 and spear_t<=0) or gap<2.8):
+		wind_target=axis
+		var act:="spear" if spear_t<=0 else ("sweep" if sweep_t<=0 else "combo")
+		boss.start_action(act)
+		boss.vel=Vector3.ZERO
+		if act=="spear":
+			spear_t=5.9
+			hud.prompt("甚尔 · 天逆鉾突刺",0.62)
+			fx.ring(boss.center(),Color("ffa367"),0.12,1.2,0.51,axis)
+		if act=="sweep":sweep_t=3.8
+	else:
+		boss.face_toward(foe_target.position,dt,23)
+		boss.rig.pose("guard")
+		boss.vel=axis*(boss.speed if gap>2.45 else 0.0)
+		if gap>11 and fmod(float(stats.time),3.1)<0.26:
+			boss.vel*=1.84
+			fx.dust(boss.position)
+	boss.rig.run_amt=clampf(boss.vel.length()/12.0,0,1)
+	boss.physics(dt)
+	boss.rig.animate(dt)

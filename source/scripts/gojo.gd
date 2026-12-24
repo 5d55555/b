@@ -191,6 +191,7 @@ func cd_max(skill: String) -> float:
 func has_slot(slot: String) -> bool:
 	return (slot == "heal" and awakened) or (Kits.BTN.get(kit, {}) as Dictionary).has(slot)
 func techniques() -> Array:
+	if kit=="gojo_school":return ["blue","sdomain"]
 	if is_gojo():
 		return TECHNIQUES
 	if K.get("x4", false) and kit != "sukuna_true":
@@ -230,6 +231,10 @@ func rule_factor(key: String) -> float:
 	var change:= float(pact.vm.mods.get(key,0))
 	return clampf(1.0+0.01*change,0.0,10.0 if key=="speed" else 1000.0)
 func ready_for(skill: String) -> bool:
+	if kit=="gojo_school" and skill in ["red","purple","domain","heal","seal"]:return false
+	if kit=="mai" and skill in ["blue","red","purple"]:
+		if debug_weapon=="empty":return false
+		if battle and battle.roster and not battle.roster.ammo_ready(skill):return false
 	if fists_only and skill not in ["jump","blink","atk"]:return false
 	if kit=="miwa" and debug_weapon=="empty" and skill in ["blue","red","purple"]:return false
 	if skill=="domain" and battle and battle.vow_delay>0:
@@ -289,6 +294,9 @@ func _kit_ready(skill: String) -> bool:
 				return false
 	return cd.get(skill, 0.0) <= 0.0 and ce_ok
 func why_not(skill: String) -> String:
+	if kit=="mai" and skill in ["blue","red","purple"]:
+		if debug_weapon=="empty": return "需要装备武器"
+		if not battle.roster.ammo_ready(skill):return battle.roster.ammo_hint(skill)
 	if burnout > 0.0 and skill in techniques() and not (skill == "sdomain" and kit == "sukuna_true"):
 		return "术式熔断中（%.0f 秒）" % burnout
 	match skill:
@@ -1205,7 +1213,7 @@ func _kit_run(dt: float, inp: Dictionary, spd: float) -> float:
 	action_t += dt
 	var fired:= _action_flags.has("fired")
 	match action:
-		"sendai_blue","sendai_red","sendai_purple":
+		"sendai_blue","sendai_red","sendai_purple","sendai_sdomain":
 			var slot:= action.trim_prefix("sendai_")
 			var wind: float = Kits.CASTS[kit][slot][0]
 			spd *= 0.55 if kit=="ryu" else 0.82
@@ -1433,6 +1441,7 @@ func awaken_chance() -> float:
 		return 0.0
 	return minf(0.88,0.36+0.17*(bf_chain-2))
 func try_awaken(roll: float) -> void:
+	if kit=="gojo_school":return
 	if roll >= awaken_chance():
 		return
 	awakened = true

@@ -38,7 +38,9 @@ func _ready() -> void:
 	_build_menus()
 	apply_quality()
 	print("TIMING startup_build_ms=%.1f" % ((Time.get_ticks_usec() - t0) / 1000.0))
-	if _args.has("labtest"):
+	if _args.has("summer_test"):
+		_run_summer_tests.call_deferred()
+	elif _args.has("labtest"):
 		_run_lab_tests.call_deferred()
 	elif _args.has("sendaitest"):
 		_run_sendai_tests.call_deferred()
@@ -314,7 +316,23 @@ func _build_title() -> void:
 	v.add_child(sp)
 	var start:= _button("开始战斗", func (): _open_select())
 	start.custom_minimum_size = Vector2(340, 72)
-	v.add_child(start)
+	var play:=HBoxContainer.new()
+	play.alignment=BoxContainer.ALIGNMENT_CENTER
+	play.add_theme_constant_override("separation",12)
+	v.add_child(play)
+	start.custom_minimum_size=Vector2(213,66)
+	play.add_child(start)
+	var summer_button:=_button("苦夏",_open_summer)
+	summer_button.name="Summer"
+	summer_button.custom_minimum_size=Vector2(150,66)
+	summer_button.modulate=Color("ffe0aa")
+	play.add_child(summer_button)
+	panels["summer"]=_panel("苦夏   /   两人协战",[["五条悟（高专）出战",func():start_battle(-1,false,"gojo_school",false,true)],["返回",func():_show_panel("none");panels.title.show()]])
+	var brief:=Label.new()
+	brief.text="五条悟（你）  +  夏油杰（AI）    对战    禅院甚尔\n\n用苍拉近甚尔，落花之情迎击突刺。\n夏油自动牵制和召唤咒灵。你倒下则挑战结束。"
+	brief.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	brief.add_theme_font_size_override("font_size",22)
+	panels.summer.get_node("VBoxContainer/Body").add_child(brief)
 	var diff:= _button("", Callable())
 	diff.pressed.connect(func ():
 		Settings.difficulty = (Settings.difficulty + 1) % 3
@@ -325,13 +343,16 @@ func _build_title() -> void:
 	v.add_child(_button("设置", func (): _open_settings("title")))
 	v.add_child(_button("操作说明", func (): _show_panel("help")))
 	var note:= Label.new()
-	note.text = "v21.0   /   新宿 × 仙台    ·    %d 名角色可选    ·    非官方同人作品" % Kits.ORDER.size()
+	note.text = "v21.1   /   新宿 × 仙台    ·    %d 名角色可选    ·    非官方同人作品" % Kits.ORDER.size()
 	note.add_theme_font_size_override("font_size", 18)
 	note.add_theme_color_override("font_color", Color(0.85, 0.85, 0.9))
 	note.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	note.add_theme_constant_override("outline_size", 6)
 	v.add_child(note)
 	panels["title"] = root
+func _open_summer() -> void:
+	panels.title.hide()
+	_show_panel("summer")
 func _build_select() -> void:
 	var p:= _panel("选择角色", [])
 	p.get_node("VBoxContainer/Title").add_theme_font_size_override("font_size",34)
@@ -347,7 +368,7 @@ func _build_select() -> void:
 	row.add_child(list)
 	for k: String in Kits.ORDER:
 		var b:= _button(str(Kits.DEF[k]["name"]), func (): _select_kit(k))
-		b.custom_minimum_size = Vector2(186, 48)
+		b.custom_minimum_size = Vector2(186, 44)
 		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.add_theme_font_size_override("font_size", 17 if b.text.length()>7 else 20)
 		list.add_child(b)
@@ -417,13 +438,15 @@ func _build_select() -> void:
 	back.add_theme_font_size_override("font_size",22)
 	btns.add_child(back)
 func _inspect_uro() -> void:
-	if _sel_kit not in ["uro","choso","miwa"] or is_instance_valid(_uro_view):
+	if _sel_kit not in ["uro","choso","miwa","shoko","mai","utahime","naoya","gojo_school"] or is_instance_valid(_uro_view):
 		return
 	_uro_view=UroPreview.new()
 	_uro_view.kit=_sel_kit
 	_uro_view.closed.connect(_close_uro)
 	panels.select.hide()
 	menu_root.add_child(_uro_view)
+	if _sel_kit in ["miwa","shoko"]:
+		_uro_view.show_count(_visible_triangles(_uro_view.model))
 
 func _close_uro() -> void:
 	if is_instance_valid(_uro_view):
@@ -442,7 +465,7 @@ func _select_kit(k: String) -> void:
 		var b: Button = _sel_btns[kk]
 		b.modulate = Color(1, 0.92, 0.55) if kk == _sel_kit else Color(1, 1, 1, 0.85)
 	var d: Dictionary = Kits.DEF[_sel_kit]
-	_uro_button.visible=_sel_kit in ["uro","choso","miwa"]
+	_uro_button.visible=_sel_kit in ["uro","choso","miwa","shoko","mai","utahime","naoya","gojo_school"]
 	_sel_name.add_theme_font_size_override("font_size",21 if _uro_button.visible else 26)
 	_sel_name.text = "%s · %s" % [str(d["name"]), str(d["title"])]
 	var extra:= []
@@ -528,7 +551,7 @@ func _show_panel(name: String) -> void:
 const HELP_PAGES:= [
 	["训练与视角", "在选角页点「训练场」，暂停后进入「训练调试」，宿傩固定在原地，血量耗尽后回满。开场可直接使用领域。\n点发言下方的人称键，依次切换第一、第三和第二人称。第二人称从宿傩眼中看自己。点右侧切换锁定或滑动，电脑按 V 和 B。设置里的「镜头设置」可选开局人称、调视野和跟随距离。\n乌鹭在领域内可隔空扭曲目标周围的天空，石流龙在领域内咒力放出必中。术式熔断时，乌鹭的天空消失，飞行和偏转停止。"],
 	["调试与换装", "训练场暂停后点「训练调试」。可切换熔断、无限咒力、无冷却与特效。服装和武器分别选，两个槽都选空时练习徒手格斗。换武器改变普攻动作与距离，技能跟随角色。"],
-	["仙台 · v21.0", "选角时可切换新宿与仙台。仙台站西口有两侧楼梯，可登上步行平台。向车站反方向走可到达定禅寺通的中央绿道。\n胀相 · 穿血命中后凝聚血珠。赤鳞跃动强化近身战，超新星消耗血珠。\n乌鹭亨子 · 扭空偏转正面攻击，反弹飞来的斩击，趁势打出宇守罗弹。\n石流龙 · 近战和花岗岩爆射命中积累输出，极射贯穿建筑。\n黑沐死 · 虫群持续啃噬，烂生刀延迟孵化。每场可再生一次。"],
+	["仙台 · v21.1", "选角时可切换新宿与仙台。仙台站西口有两侧楼梯，可登上步行平台。向车站反方向走可到达定禅寺通的中央绿道。\n胀相 · 穿血命中后凝聚血珠。赤鳞跃动强化近身战，超新星消耗血珠。\n乌鹭亨子 · 扭空偏转正面攻击，反弹飞来的斩击，趁势打出宇守罗弹。\n石流龙 · 近战和花岗岩爆射命中积累输出，极射贯穿建筑。\n黑沐死 · 虫群持续啃噬，烂生刀延迟孵化。每场可再生一次。"],
 	["新宿决战 · v16", "五条悟与乙骨悟　长按苍蓄力，松手进入维持。向上拖动升高，向左拖动左移。轻点取消，再次原地长按则发动牵引，绕自身一圈后消散。向维持中的苍发射赫可融合成无限制的虚式「茈」。\n点「结印」切换帝释天印。领域槽与咒力足够时直接点领域就能瞬发。结印时移速和拳力下降，对拳处于劣势。宿傩会瞄准结印与咏唱的空隙。\n双方近战命中时差小于 0.1 秒会互相格挡。拳击消耗咒力，咒力不足时威力下降。黑闪让反转术式在 12 秒内增强，冷却缩短。\n无量空处命中宿傩时，使其僵直 1 秒并受到 9 秒脑伤。伏魔御厨子按咒力维持，玩家再次点领域可以收起。"],
 	["束缚 · 语音与对手", "开启语音后，依次念出三段。\n第一段「束缚」。第二段选一个代价「献出体力」「献出咒力」「舍弃领域」「舍弃反转」。第三段选一个收益「强化输出」「提升速度」「恢复咒力」。\n举例「束缚，献出体力，强化输出」。付出 12% 最大体力，换取 15 秒输出提升 24%。宿傩在 12 米内能听到立誓。双方的束缚各自生效。\n选角页点「模型设置」可切换离线、DeepSeek 或本机 Codex CLI。启用后可选择账户模型与思考强度，由宿傩根据文字战报做判断。默认低强度，模型默认对束缚持保守态度。"],
 
@@ -750,7 +773,7 @@ func show_title() -> void:
 		arena.reset_destruction()
 	arena.set_mode("normal")
 	Sfx.bgm_play()
-func start_battle(seed_value:= -1, autoplay:= false, kit:= "", practice:= false) -> void:
+func start_battle(seed_value:= -1, autoplay:= false, kit:= "", practice:= false, summer_mode:=false) -> void:
 	if replay:
 		replay.close()
 	panels["title"].visible = false
@@ -777,7 +800,9 @@ func start_battle(seed_value:= -1, autoplay:= false, kit:= "", practice:= false)
 	fx.clear()
 	var t0:= Time.get_ticks_usec()
 	battle = Battle.new()
-	battle.training = practice
+	battle.summer=summer_mode
+	battle.training = practice and not summer_mode
+	if summer_mode:kit="gojo_school"
 	battle.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(battle)
 	battle.finished.connect(_on_finished)
@@ -821,7 +846,7 @@ func _on_finished(win: bool, stats: Dictionary) -> void:
 func _kit_result_line(kit: String, st: Dictionary) -> String:
 	if kit in Kits.CASTS:
 		var counts:= PackedStringArray()
-		for slot: String in ["blue","red","purple"]:
+		for slot: String in Kits.CASTS[kit]:
 			counts.append("%s %d"%[Kits.BTN[kit][slot][0],st.get(kit+"_"+slot,0)])
 		if kit=="uro":
 			counts.append("偏转成功 %d"%st.get("bends",0))
@@ -914,7 +939,7 @@ func _resume() -> void:
 	_show_panel("none")
 func _restart() -> void:
 	get_tree().paused = false
-	start_battle(-1,false,"",is_instance_valid(battle) and battle.training)
+	start_battle(-1,false,"",is_instance_valid(battle) and battle.training,is_instance_valid(battle) and battle.summer)
 func start_replay() -> void:
 	if replay or battle == null or battle.rec == null or battle.rec.frames.size() < 2:
 		return
@@ -6488,7 +6513,7 @@ func _v15_suite() -> void:
 	var check:= func (title: String, ok: bool):
 		results[0 if ok else 1] += 1
 		print("V15 ","PASS " if ok else "FAIL ",title)
-	check.call("22 playable fighters",Kits.ORDER.size()==22)
+	check.call("26 playable fighters",Kits.ORDER.size()==26)
 	for name_k in ["shoko","inumaki"]:
 		await _v12_fresh(name_k)
 		_v12_face(6.0)
@@ -7242,7 +7267,7 @@ func _say_cancel() -> void:
 func _say_frame() -> void:
 	if not say_entry:
 		return
-	var allow: bool = battle and battle.state=="fight" and not get_tree().paused and not replay and not hud.editing and battle.gojo.kit!="mahoraga"
+	var allow: bool = battle and not battle.summer and battle.state=="fight" and not get_tree().paused and not replay and not hud.editing and battle.gojo.kit!="mahoraga"
 	say_entry.visible = allow
 	agito_entry.visible = allow and battle.gojo.kit=="sukuna_megumi"
 	if agito_entry.visible:
@@ -7286,7 +7311,7 @@ func _v17_suite() -> void:
 	_select_kit("mahoraga")
 	await get_tree().process_frame
 	await get_tree().process_frame
-	ck.call("22 kits and select bounds "+str(panels.select.size),Kits.ORDER.size()==22 and panels.select.size.y<=menu_root.size.y and _sel_kit=="mahoraga")
+	ck.call("26 kits and select bounds "+str(panels.select.size),Kits.ORDER.size()==26 and panels.select.size.y<=menu_root.size.y and _sel_kit=="mahoraga")
 	await _v12_fresh("mahoraga")
 	_say_frame()
 	_say_open()
@@ -7968,6 +7993,7 @@ func _review_screen(p:Control,body:Control,b:Battle,summary:String)->void:
 	var box:=p.get_node("VBoxContainer") as VBoxContainer
 	var title:=box.get_node("Title") as Label
 	title.text=("胜利" if b._won else "败北")+("    /    仙台战报" if b.arena.map_id=="sendai" else "    /    新宿战报")
+	if b.summer:title.text=("胜利" if b._won else "败北")+"    /    苦夏战报"
 	title.add_theme_font_size_override("font_size",32)
 	if not box.has_node("Navigation"):
 		var nav:=HBoxContainer.new()
@@ -7984,7 +8010,7 @@ func _review_screen(p:Control,body:Control,b:Battle,summary:String)->void:
 	_small(col,"01    对局数据",20,"f7c47e")
 	_small(col,summary,20,"e0edf7")
 	col.add_child(HSeparator.new())
-	_small(col,"02    发言与束缚    /    向下滑动查看终评",20,"f7c47e")
+	_small(col,"02    协战记录" if b.summer else "02    发言与束缚    /    向下滑动查看终评",20,"f7c47e")
 	_small(col,b.book.transcript(),20,"a4c8de")
 	col.add_child(HSeparator.new())
 	review_status=_small(col,"",20,"f7c47e")
@@ -8406,12 +8432,13 @@ func _test_motion202() -> void:
 		"angel":[25729, 6508],
 		"toji":[24931, 7068],
 		"yutajo":[25916, 6468],
-		"shoko":[21814, 6508],
+		"shoko":[1040000, 18000],
 		"inumaki":[26966, 6508],
 		"mahoraga":[31840, 6863],
 		"choso":[23203, 6636],
 		"uro":[21258, 6396],
-		"miwa":[865000, 6400],
+		"miwa":[1490000, 6400],
+		"mai":[53000,11000],"utahime":[53000,11000],"naoya":[60000,11000],"gojo_school":[61000,11000],
 		"ryu":[28588, 7660],
 		"kurourushi":[19968, 7310],
 	}
@@ -8516,7 +8543,7 @@ func _test_motion202() -> void:
 		ck.call(kit+" joints",ok)
 		r.free()
 	print("LIVE TRIS ",all_tris)
-	ck.call("22 high-detail rigs (>=1M tris)",all_tris>=1000000)
+	ck.call("26 high-detail rigs (>=1M tris)",all_tris>=1000000)
 	# Check the actual player state machine, canonical poses, and first-person rig at 60 Hz.
 	for spec in [
 		["gojo","blue_max",0.22,"pull_blue"],
@@ -8719,3 +8746,125 @@ func _run_sendai_tests() -> void:
 func _run_lab_tests() -> void:
 	var suite=load("res://scripts/lab_test.gd").new()
 	await suite.run(self)
+
+
+func _summer_button(slot:String,n:=47) -> void:
+	var input:={"move":Vector2.ZERO}
+	input[slot]=true
+	_v12_run(input,1)
+	_v12_run({"move":Vector2.ZERO},n)
+
+func _run_summer_tests() -> void:
+	var score:=[0,0]
+	var ck:=func(title:String,ok:bool):
+		score[0 if ok else 1]+=1
+		print("SUMMER ", "PASS " if ok else "FAIL ",title)
+	Settings.ai_on=false
+	Settings.voice_on=false
+	Settings.start_view=0
+	_open_summer()
+	await get_tree().process_frame
+	ck.call("mode intro",panels.summer.visible and panels.summer.size.y<=720)
+	_open_select()
+	for key:String in ["shoko","miwa","gojo_school","mai","naoya","utahime"]:
+		_select_kit(key)
+		await get_tree().process_frame
+		ck.call(key+" select",_uro_button.visible and panels.select.size.y<=720)
+		_inspect_uro()
+		await get_tree().process_frame
+		var tri:=_visible_triangles(_uro_view.model)
+		var ok:=tri>25000
+		if key=="miwa":ok=tri>=1500000 and tri<=1515000
+		if key=="shoko":ok=tri>=1040000 and tri<=1060000
+		ck.call(key+" visible %d"%tri,ok)
+		_close_uro()
+	for key:String in Kits.SCHOOL:
+		await start_battle(451,true,key,true)
+		battle.set_process(false)
+		battle.bot=null
+		_v12_run({"move":Vector2.ZERO},3)
+		var g:=battle.gojo
+		var r:=battle.roster
+		_v12_face(2.1)
+		var hp:=battle.sukuna.hp
+		g.tech=100.0
+		_summer_button("blue",70)
+		ck.call(key+" blue",battle.stats.get(key+"_blue",0)==1)
+		match key:
+			"mai":
+				ck.call("shot",r.rounds==5 and battle.sukuna.hp<hp)
+				_summer_button("red",62)
+				ck.call("reload",r.rounds==6)
+				for i in 6:_summer_button("blue")
+				ck.call("empty cylinder",r.rounds==0 and not g.ready_for("blue"))
+				g.tech=100.0
+				_summer_button("purple",60)
+				ck.call("seventh round",r.constructed and not r.ammo_ready("purple"))
+			"utahime":
+				ck.call("ward",r.in_ward())
+				_summer_button("red")
+				ck.call("clap",battle.sukuna.hp<hp)
+				g.tech=100.0
+				_summer_button("purple",64)
+				ck.call("full ritual",r.ward_full and r.ward_radius>10)
+				g.position+=Vector3.RIGHT*21
+				ck.call("outside ward",not r.in_ward())
+			"naoya":
+				ck.call("projection",r.projected==1 and battle.sukuna.hp<hp)
+				_summer_button("red",23)
+				ck.call("freeze",battle.stats.get("naoya_red",0)==1)
+				_v12_run({"move":Vector2.ZERO},31)
+				g.tech=100.0
+				_summer_button("purple")
+				ck.call("combo",r.projected==0 and battle.stats.get("naoya_purple",0)==1)
+			"gojo_school":
+				ck.call("compression",battle.sukuna.hp<hp)
+				ck.call("slots",g.techniques()==["blue","sdomain"] and not g.ready_for("domain") and not g.ready_for("red") and not g.ready_for("purple") and not g.ready_for("heal"))
+				_summer_button("sdomain",17)
+				ck.call("falling blossom",r.petals>0 and r.falling_guard(battle.sukuna,{"kind":"shrine"}))
+				g.burnout=3.0
+				_v12_run({"move":Vector2.ZERO},2)
+				ck.call("burnout",r.petals==0 and r.pull.is_empty())
+	var saved_kit:=Settings.kit
+	await start_battle(443,true,"",false,true)
+	battle.bot=null
+	battle.set_process(false)
+	var b:=battle
+	ck.call("summer",b.summer and not b.training and b.state=="fight" and b.gojo.kit=="gojo_school" and b.sukuna.display_name=="禅院甚尔" and b.geto.display_name=="夏油杰")
+	ck.call("team",b.enemies.size()==1 and b.enemies[0]==b.sukuna and b.geto.team==b.gojo.team)
+	var initial:=b.geto.position
+	_v12_run({"move":Vector2.ZERO},540)
+	ck.call("partner movement",b.geto.position.distance_to(initial)>1)
+	ck.call("partner damage %.1f"%b.stats.partner_damage,b.stats.partner_damage>0 and b.sukuna.hp<b.sukuna.max_hp)
+	ck.call("spirit cast",b.stats.spirit_hits>0)
+	ck.call("boss strikes",b.geto.hp<b.geto.max_hp or b.gojo.hp<b.gojo.max_hp)
+	ck.call("no shrine",b.sukuna.dom==0 and b.state=="fight")
+	_v12_face(2.0)
+	b.roster.petals=1.0
+	var old:=b.gojo.hp
+	b._hit_player(b.sukuna,{"kind":"spear","dmg":58.0,"knock":4.0,"stun":0.3},Vector3.BACK)
+	ck.call("real guard",b.gojo.hp==old and b.stats.get("petal_blocks",0)>0)
+	b._deal(b.sukuna,9999,"blue",Vector3.ZERO,0.0)
+	b._check_end()
+	ck.call("victory",b.state=="end" and b._won)
+	_v12_run({"move":Vector2.ZERO},270)
+	ck.call("results",panels.result.visible and b.rec.frames.size()>5)
+	ck.call("partner review","夏油" in b.book.story and "甚尔" in b.book.story and "宿傩" not in b.book.story)
+	start_replay()
+	await get_tree().process_frame
+	if replay:
+		replay.seek(2.0)
+		ck.call("replay",replay._names[1]=="禅院甚尔" and replay._rigs[1]!=null and replay._rigs[3]!=null)
+		replay.close()
+	else:ck.call("replay",false)
+	ck.call("selection unchanged",Settings.kit==saved_kit)
+	await start_battle(451,true,"gojo")
+	ck.call("standard fight",not battle.summer and not battle.training and battle.geto==null and battle.gojo.kit=="gojo")
+	hud.unbind()
+	battle.queue_free()
+	battle=null
+	await get_tree().process_frame
+	Sfx.shutdown()
+	await get_tree().create_timer(0.2).timeout
+	print("SUMMER DONE ",score)
+	get_tree().quit(1 if score[1] else 0)

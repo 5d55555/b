@@ -3,7 +3,7 @@ extends RefCounted
 const RATE:= 20.0
 const MAX_T:= 180.0
 const SLOTS:= 6
-const ALLY_KINDS:= ["rika", "dog", "nue", "maho", "dogb", "agito"]
+const ALLY_KINDS:= ["rika", "dog", "nue", "maho", "dogb", "agito","geto"]
 const COSMETIC:= ["debris", "dustfx", "spark", "sfx", "ann", "sub", "flash", "num", "slash", "fade", "title"]
 var map_id:= "shinjuku"
 var active:= false
@@ -71,9 +71,9 @@ func snap(b: Node, force:= false) -> void:
 	a.append(cam.fov)
 	a.append(float(b.view_mode) if b.state=="fight" else 0.0)
 	_put_vm(a, b.vm)
-	var al: Array = b.roster.allies if b.roster != null else []
+	var al: Array = [b.geto] if b.summer else (b.roster.allies if b.roster != null else [])
 	for i in 2:
-		a.append(float(ALLY_KINDS.find((al[i] as Rika).kind)) if i < al.size() and is_instance_valid(al[i]) else -1.0)
+		a.append(float(ALLY_KINDS.find("geto" if b.summer else (al[i] as Rika).kind)) if i < al.size() and is_instance_valid(al[i]) else -1.0)
 	a.append(float(ALLY_KINDS.find("agito")) if b.agito else -1.0)
 	for f: Fighter in [b.gojo, b.sukuna, b.mahoraga, al[0] if al.size() > 0 else null, al[1] if al.size() > 1 else null,b.agito]:
 		_put_fighter(a, f, b)

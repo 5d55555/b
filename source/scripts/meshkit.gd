@@ -241,11 +241,20 @@ static func baked(key: String) -> ArrayMesh:
 	if ResourceLoader.exists(p):
 		return load(p) as ArrayMesh
 	return null
-# A model is loaded and released as a unit. Store its submeshes in one
-# native resource rather than opening one file per joint and gesture.
+# HD portraits are stored separately. Require the full set for the rig.
+const HD_BODIES:=["body_shoko","body_miwa"]
 static func group(key: String) -> Dictionary:
 	if bake_mode or force_build:
 		return {}
+	var result:=_read_group(key)
+	if key in HD_BODIES:
+		var portrait:=_read_group(key+"_portrait")
+		if result.is_empty() or not portrait.has("head") or not portrait.has("crown"):
+			return {}
+		result.merge(portrait,true)
+	return result
+
+static func _read_group(key:String) -> Dictionary:
 	var path:= BAKE_DIR+key+".res"
 	if ResourceLoader.exists(path):
 		var lib:= load(path) as MeshLibrary
@@ -259,6 +268,18 @@ static func group(key: String) -> Dictionary:
 static func bake_group(key: String, parts: Dictionary) -> void:
 	if not bake_mode:
 		return
+	if key in HD_BODIES:
+		var face:={}
+		var rest:={}
+		for part:String in parts:
+			if part in ["head","crown"] or part.begins_with("dg_hair"):
+				face[part]=parts[part]
+			else:rest[part]=parts[part]
+		_write_group(key+"_portrait",face)
+		_write_group(key,rest)
+	else:_write_group(key,parts)
+
+static func _write_group(key:String,parts:Dictionary) -> void:
 	var lib:= MeshLibrary.new()
 	for part: String in parts:
 		var id:= lib.get_last_unused_item_id()

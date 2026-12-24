@@ -47,13 +47,17 @@ var sword: MeshInstance3D
 var sword_on:= false
 var style:= "fist"
 const ARMS:= {
+	"mai":[Color("272e50"),Color("323855"),Color("f4d5bf"),0.92],
+	"utahime":[Color("edeae7"),Color("f6f3eb"),Color("f7d5bd"),0.93],
+	"naoya":[Color("223649"),Color("e7ebe6"),Color("f4ccaf"),1.0],
+	"gojo_school":[Color("292f46"),Color("252e45"),Color("f3d7c7"),1.0],
 	"choso":[Color("eeeae3"),Color("cfcbd0"),Color("eddaca"),0.98],
 	"miwa":[Color("24273f"),Color("fff5ee"),Color("ffdfcb"),0.91],
 	"uro":[Color("a4edff"),Color("302430"),Color("ffe3d7"),0.91],
 	"ryu":[Color("24242c"),Color("fffdf8"),Color("ecc2a1"),1.13],
 	"kurourushi":[Color("1c181b"),Color("43242a"),Color("342023"),1.01],
 	"mahoraga":[Color("b7cfc3"),Color("73694e"),Color("d5e3dc"),1.16],
-	"shoko":[Color("e4ebf3"),Color("bccad6"),Color("e5f1f5"),0.89],
+	"shoko":[Color("22253f"),Color("25263e"),Color("ffdfcb"),0.91],
 	"inumaki":[Color("23233d"),Color("587688"),Color("f2d4c2"),0.94],
 	"yutajo": [Color("242737"), Color("c9c4bb"), Color(0.93,0.78,0.68),1.0],
 	"gojo": [Color("20283e"), Color("2b3550"), Color(0.92, 0.776, 0.682), 1.0],
@@ -142,7 +146,7 @@ func build(per_vertex: bool, kit_name:= "gojo") -> void:
 				lower_l = lm
 			else:
 				lower_r = lm
-	if kit in ["mahoraga", "miwa", "yuta", "maki", "kashimo", "higuruma", "toji", "kurourushi"]:
+	if kit in ["mai","mahoraga", "miwa", "yuta", "maki", "kashimo", "higuruma", "toji", "kurourushi"]:
 		var wk:= "vm_w_" + kit
 		var wm:= MeshKit.baked(wk)
 		weapon = MeshInstance3D.new()
@@ -187,6 +191,8 @@ func _weapon_mesh() -> ArrayMesh:
 	var right_b:= d.cross(Vector3.UP).normalized()
 	var up_b:= right_b.cross(d).normalized()
 	match kit:
+		"mai":
+			Rig.revolver(k,Vector3.ZERO,d)
 		"mahoraga":
 			var ridge:= Vector3(0.048,0.054,-0.245)
 			var tip:= Vector3(0.052,0.092,-0.93)
@@ -323,7 +329,7 @@ func _arm_mesh(side: float, shape: String, plain:=false) -> ArrayMesh:
 	var fan: float = spec[1]
 	var special: String = spec[2]
 	var k:= MeshKit.character()
-	var detail:=UroForm.Detail.new() if kit in ["uro","miwa"] else null
+	var detail:=UroForm.Detail.new() if kit in ["uro","miwa","shoko"] else null
 	var to_fwd:= Basis(Vector3.RIGHT, - PI * 0.5)
 	var bare:= plain or kit in ["uro","mahoraga","yutajo", "todo", "sukuna_true", "sukuna_yuji", "toji"]
 	if bare:
@@ -1012,7 +1018,7 @@ func _swing(i: int, e: float) -> Array:
 	return [Vector3(0.08, 0.22 - 0.42 * e, -0.3 - 0.2 * e), Vector3(2.0 - 1.9 * e, 0.0, -0.2)]
 func _kit_glow(act: String, g: Gojo) -> Array:
 	if kit in Kits.CASTS:
-		return [Kits.BTN[kit].blue[1],Kits.BTN[kit].red[1]]
+		return [Kits.BTN[kit].blue[1],Kits.BTN[kit]["sdomain" if kit=="gojo_school" else "red"][1]]
 	if act=="sfuga":
 		return [Color("ffab32"),Color("ff511f")]
 	match kit:

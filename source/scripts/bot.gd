@@ -214,6 +214,21 @@ func _kit_moves(g: Gojo, s: Sukuna, tgt: Fighter, d: float, inp: Dictionary) -> 
 	if g.kit in ["sukuna_yuji","sukuna_megumi"] and g.hp < 0.27*g.max_hp:
 		return press.call("reform")
 	match g.kit:
+		"gojo_school":
+			if g.ready_for("sdomain") and (b.domain=="shrine" or (d<5 and s.action!="")):return press.call("sdomain")
+			if g.ready_for("blue") and d<=32:return press.call("blue")
+		"mai":
+			if g.ready_for("purple"):return press.call("purple")
+			if b.roster.rounds==0 and g.ready_for("red"):return press.call("red")
+			if g.ready_for("blue") and d<60:return press.call("blue")
+		"utahime":
+			if not b.roster.in_ward() and g.ready_for("purple") and d<15:return press.call("purple")
+			if not b.roster.in_ward() and g.ready_for("blue") and d<10:return press.call("blue")
+			if d<8 and g.ready_for("red"):return press.call("red")
+		"naoya":
+			if d<3 and g.ready_for("red"):return press.call("red")
+			if d<8 and g.ready_for("purple"):return press.call("purple")
+			if d<23 and g.ready_for("blue"):return press.call("blue")
 		"choso":
 			if d<12 and g.ready_for("purple") and (b.roster.blood_orbs>=2 or d<4):
 				return press.call("purple")

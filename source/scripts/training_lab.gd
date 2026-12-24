@@ -1,7 +1,7 @@
 extends RefCounted
 ## Session local. A new battle starts with clean switches and original gear.
-const WEAPONS={"default":"原配武器","empty":"空 · 徒手","miwa":"三轮霞 · 日本刀","kashimo":"鹿紫云 · 电棍","toji":"游云 · 三节棍","yuta":"乙骨 · 刀","maki":"释魂刀","higuruma":"审判木槌","kurourushi":"烂生刀","mahoraga":"退魔之剑"}
-const SUITS=["yuji","miwa","kashimo","ryu","choso","gojo","yuta","maki","higuruma","megumi","shoko","inumaki","angel","sukuna_yuji","sukuna_megumi","sukuna_true","yutajo","todo","toji"]
+const WEAPONS={"default":"原配武器","empty":"空 · 徒手","mai":"真依 · 左轮","miwa":"三轮霞 · 日本刀","kashimo":"鹿紫云 · 电棍","toji":"游云 · 三节棍","yuta":"乙骨 · 刀","maki":"释魂刀","higuruma":"审判木槌","kurourushi":"烂生刀","mahoraga":"退魔之剑"}
+const SUITS=["mai","utahime","naoya","gojo_school","yuji","miwa","kashimo","ryu","choso","gojo","yuta","maki","higuruma","megumi","shoko","inumaki","angel","sukuna_yuji","sukuna_megumi","sukuna_true","yutajo","todo","toji"]
 const CHANNELS={"blue":"苍 · 最大输出","fuga":"灶 · 开","sky":"乌鹭 · 动态天空","other":"其他战斗特效"}
 var b:Battle
 var unlimited:=false
@@ -139,7 +139,7 @@ func base_parts() -> Dictionary:
 	var plain:=key in ["kashimo","ryu","toji","gojo","higuruma","sukuna_true","choso"]
 	var top:=c if plain else Color("354054")
 	var bottom:=c if plain else Color("242d42")
-	var w:=0.86 if key in ["miwa","angel","maki","shoko"] else 1.0
+	var w:=0.86 if key in ["mai","utahime","miwa","angel","maki","shoko"] else 1.0
 	var parts:={}
 	Rig._arms(parts,top,c,c,c,w)
 	Rig._legs(parts,bottom,c,c,w,1.0,c,true)
@@ -174,7 +174,7 @@ func reset() -> void:
 	for k in ["burn","ce","cd"]:option(k,false)
 	b.gojo.lab_burn=0
 	for k in CHANNELS:option(k,true)
-	for k in ["slot_blue","slot_red","slot_purple"]:option(k,true)
+	for k in ["slot_blue","slot_red","slot_purple","slot_sdomain"]:option(k,true)
 	change_suit("default")
 	change_weapon("default")
 
@@ -236,7 +236,7 @@ func open(m:Node) -> void:
 	body.add_child(fx_title)
 	switches(m,body,CHANNELS)
 	var skills:={}
-	for slot:String in ["blue","red","purple"]:
+	for slot:String in (["blue","sdomain"] if b.gojo.kit=="gojo_school" else ["blue","red","purple"]):
 		if not b.gojo.has_slot(slot): continue
 		if b.gojo.is_gojo() and slot=="blue":continue
 		if b.gojo.kit in ["sukuna_yuji","sukuna_true"] and slot=="purple":continue

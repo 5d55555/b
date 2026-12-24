@@ -782,7 +782,9 @@ func update_battle(b: Node, dt: float) -> void:
 			inf_l.text += "  ·  苍维持"
 	(_captions.heal as Label).modulate = Color("7dffb5") if g.rct_focus>0 else Color.WHITE
 	var pn:= _purple_name(g)
-	if pn == "":
+	if g.kit=="mai" and not b.roster.ammo_ready("purple"):
+		_bar_lbl["tech"].text = "第七弹 · 已用" if b.roster.constructed else "第七弹 · 需空巢"
+	elif pn == "":
 		_bar_lbl["tech"].text = ""
 	elif g.burnout > 0.0:
 		_bar_lbl["tech"].text = pn + " · 熔断中"
@@ -839,6 +841,10 @@ func update_battle(b: Node, dt: float) -> void:
 			_phase_lbl.text = "御厨子 · 咒力 %d · 粉尘 %d%%" % [ceili(sk.ce), roundi(float(b.shrine.get("dust", 0.0)))]
 		else:
 			_phase_lbl.text = "御厨子 · 咒力 %d" % ceili(sk.ce)
+	if b.summer:
+		_names[1].text="禅院甚尔"
+		_phase_lbl.text="苦夏 · 天逆鉾" if sk.action=="spear" else "苦夏 · 术师杀手"
+		_bar_lbl["sdom"].text=("夏油杰  %d / %d"%[b.geto.hp,b.geto.max_hp]) if b.geto.alive else "夏油杰 · 倒下"
 	var strip:= PackedStringArray()
 	if b.director:
 		var ctl=b.referee if b.referee and not b.vow_request.is_empty() else (b.talker if b.talker and b.talker.busy else b.director)
@@ -920,7 +926,7 @@ func _draw_bars() -> void:
 	var arm_pos:=Vector2(sx-52*s,44*s)
 	if arm_pos.x<top_slots.agito.end.x+6*s:
 		arm_pos=Vector2(sx+sw-42*s,68*s)
-	_draw_arms(arm_pos,sk.arm_hp,Sukuna.ARM_MAX)
+	if not battle.summer:_draw_arms(arm_pos,sk.arm_hp,Sukuna.ARM_MAX)
 	_bar(bars, Vector2(sx, 44.0 * s), sw, 20.0 * s, sk.hp / sk.max_hp, Color(0.95, 0.22, 0.25))
 	if sk.soul > 1.0:
 		var sf:= clampf(sk.soul / sk.max_hp, 0.0, 1.0)
@@ -929,9 +935,11 @@ func _draw_bars() -> void:
 		var ch: float = battle.roster.charge_of(sk)
 		if ch > 0.5:
 			bars.draw_rect(Rect2(Vector2(sx, 66.0 * s), Vector2(sw * ch / 100.0, 3.0 * s)), Color(0.6, 0.9, 1.0))
-	for mark in [0.65, 0.3]:
+	for mark in ([] if battle.summer else [0.65, 0.3]):
 		bars.draw_rect(Rect2(Vector2(sx + sw * mark - 1.5 * s, 40.0 * s), Vector2(3.0 * s, 28.0 * s)), Color(1, 1, 1, 0.75))
-	_bar(bars, Vector2(sx, 70.0 * s), sw * 0.5, 6.0 * s, sk.dom / 100.0, Color(0.7, 0.1, 0.15) if sk.burnout <= 0.0 else Color(0.4, 0.35, 0.35))
+	if battle.summer:
+		_bar(bars,Vector2(sx,70*s),sw*0.5,9*s,battle.geto.hp/battle.geto.max_hp,Color("70e1c4"))
+	else:_bar(bars, Vector2(sx, 70.0 * s), sw * 0.5, 6.0 * s, sk.dom / 100.0, Color(0.7, 0.1, 0.15) if sk.burnout <= 0.0 else Color(0.4, 0.35, 0.35))
 	var m: Mahoraga = battle.mahoraga
 	if g.aim_target == sk and m and m.alive:
 		bars.draw_rect(Rect2(Vector2(sx - 4, 40.0 * s), Vector2(sw + 8, 28.0 * s)), Color(1, 1, 1, 0.9), false, 2.0 * s)
@@ -1333,6 +1341,7 @@ func _draw_editor() -> void:
 		var r: float = _stick_r if _edit_sel == "stick" else float(_btn_r[_edit_sel])
 		stick.draw_arc(c, r * 1.15, 0, TAU, 48, Color(1, 0.85, 0.2, 1.0), 5.0 * _scale)
 func _purple_name(g: Gojo) -> String:
+	if not g.has_slot("purple"):return ""
 	if g.kit in Kits.CASTS or g.kit in ["shoko","inumaki","mahoraga"]:
 		return str(Kits.BTN[g.kit].purple[0])
 	match g.kit:

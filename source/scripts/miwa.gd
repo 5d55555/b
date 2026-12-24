@@ -6,8 +6,8 @@ const SKIN=Color("ffdfcb")
 const NAVY=Color("24273f")
 const EDGE=Color("393e5a")
 const WHITE=Color("faf5ef")
-const HAIR=Color("81bfdf")
-const DARK=Color("41638f")
+const HAIR=Color("77b8d9")
+const DARK=Color("3b557d")
 const INK=Color("231c32",0)
 const MATTE=Color("202038")
 const GOLD=Color("e2be70")
@@ -47,8 +47,9 @@ static func loft(g:Form.Detail, rows:Array, col:Color, n:int, m:int, mode:="",si
 			match mode:
 				"face":
 					var nose:=bell(x*r.x/8)*bell((y-75)/12)
-					z+=maxf(f,0)*nose*6.8
-					c=col.lerp(Color("f49b96"),0.17*bell((absf(x)*r.x-50)/19)*bell((y-77)/11)*maxf(f,0))
+					z+=maxf(f,0)*(nose*8.3+2.6*bell(x*r.x/10)*bell((y-91)/19)+1.3*bell((y-45)/7)*bell(x*r.x/16))
+					c=col.lerp(Color("f2a09b"),0.14*bell((absf(x)*r.x-48)/19)*bell((y-79)/13)*maxf(f,0))
+					c=c.lerp(Color("f49b96"),0.17*bell((absf(x)*r.x-50)/19)*bell((y-77)/11)*maxf(f,0))
 				"coat","hem","arm","leg":
 					var fold:=0.0
 					if mode=="arm":
@@ -85,9 +86,9 @@ static func stroke(k:MeshKit,rows:Array,pts:Array,col:Color,r:float,offset:=2.0,
 		prev=q
 		rad=rr
 
-static func face() -> ArrayMesh:
+static func face(shoko:=false) -> ArrayMesh:
 	var g:=Form.Detail.new()
-	loft(g,FACE,SKIN,192,156,"face")
+	loft(g,FACE,SKIN,320,240,"face")
 	var k:=MeshKit.new()
 	for sd:float in [-1.0,1.0]:
 		k.sphere(MeshKit.t(Vector3(sd*0.081,0.082,0.006)),0.018,30,22,SKIN,Vector3(0.63,1.64,0.95))
@@ -95,44 +96,60 @@ static func face() -> ArrayMesh:
 		# Curved eye patch follows the cheek. Iris, limbal ring and reflected
 		# light are sampled on the patch itself, keeping its side profile thin.
 		var base:=g.pos.size()
-		for i in 57:
-			for j in 97:
-				var u:=j/48.0-1.0
-				var x:=sd*33.5+u*20
-				var h:=sqrt(maxf(0.0001,1-u*u))
-				var v:=i/56.0
-				var y:=101.0+u*sd*2.6+h*lerpf(-12.6,15.8,v)
-				var z:=depth(FACE,x,y)+2.4+2*h*sin(v*PI)
-				var iris:=Vector2((x-sd*31)/12.1,(y-103)/14.0)
-				var hue:=Color("fffbfa")
+		for i in 111:
+			for j in 177:
+				var u:=j/88.0-1.0
+				var x:=sd*34.0+u*20.0
+				var edge:=u*sd
+				var h:=pow(maxf(0.0001,1-u*u),0.61)
+				var v:=i/110.0
+				var y:=102.0+edge*(-1.6 if shoko else 1.05)+h*lerpf(-9.5 if shoko else -11.4,11.1 if shoko else 14.0,v)
+				var z:=depth(FACE,x,y)+1.55+2.8*h*sin(v*PI)
+				var iris:=Vector2((x-sd*32.4+0.95)/(10.3 if shoko else 11.8),(y-104)/(11.3 if shoko else 13.95))
+				var hue:=Color("fffcf9").lerp(Color("aba2ae"),0.46*smoothstep(0.57,0.9,v))
 				if iris.length()<1:
-					hue=Color("8ba8ce").lerp(Color("242441"),smoothstep(-0.85,0.31,iris.y))
-					if iris.length()>0.87 or (iris*Vector2(1.9,1.4)).length()<1: hue=Color("201c36")
-					if iris.distance_to(Vector2(-0.38,0.42))<0.18 or iris.distance_to(Vector2(0.46,-0.42))<0.095: hue=Color.WHITE
-				if v>0.87 or v<0.042: hue=Color("302336")
+					var shade:=Color("402323") if shoko else Color("282541")
+					var light:=Color("df9164") if shoko else Color("929dc9")
+					hue=light.lerp(shade,smoothstep(-0.93,0.14,iris.y))
+					hue=hue.lerp(light,0.10*pow(sin(atan2(iris.y,iris.x)*13),2)*maxf(0,-iris.y))
+					if iris.length()>0.88 or (iris*Vector2(2.02,1.34)).length()<1: hue=Color("24191c") if shoko else Color("1b172d")
+					if iris.distance_to(Vector2(-0.43,0.31))<0.18 or iris.distance_to(Vector2(0.39,-0.49))<0.089: hue=Color.WHITE
+				if v>0.89-0.04*edge or (v<0.026 and edge>0.31): hue=Color("2c1f2a")
 				g.pos.append(Vector3(x,y,z)*0.001)
 				g.tint.append(Color(hue,0))
-		g.grid(base,97,false)
-		stroke(k,FACE,[[13,100,0.12],[18,109,0.62],[24,113,0.86],[34,115,0.9],[44,114,1.1],[51,109,1.18],[58,114,0.05]],INK,2.5,4,sd)
-		stroke(k,FACE,[[48,111,1],[54,119,0.07]],INK,1.1,4,sd)
-		stroke(k,FACE,[[12,129,0.16],[23,133,1],[40,137,0.84],[54,135,0.08]],Color("43516a",0),1.9,3,sd)
-	stroke(k,FACE,[[-15,45,0.1],[-8,43.5,0.85],[0,43,1],[8,43.7,0.8],[15,45,0.09]],Color("854e50",0),1.05)
-	stroke(k,FACE,[[-5,72,0.3],[-1,69,1],[3,70,0.08]],Color("bc806b",0),0.92,8)
+		g.grid(base,177,false)
+		var upper:=112.0 if shoko else 115.0
+		stroke(k,FACE,[[13,100,0.08],[17,107,0.51],[24,upper-1.4,0.74],[34,upper,0.88],[43,upper-0.7,1.08],[51,107,1.06],[57,110,0.05]],INK,1.93,3.1,sd)
+		for j in 4:
+			var x:=38+j*4
+			var y:=upper-0.061*(x-38)*(x-38)
+			stroke(k,FACE,[[x,y,0.85],[x+3+j*0.48,y+5,0.03]],INK,1.06,3.9,sd)
+		stroke(k,FACE,[[18,upper+3,0.07],[26,upper+6,0.59],[38,upper+6,0.62],[49,upper+3,0.08]],Color("a3706a",0),0.84,2.3,sd)
+		stroke(k,FACE,[[41,92,0.1],[47,94,0.81],[51,96,0.08]],Color("694647",0),0.82,2,sd)
+		stroke(k,FACE,[[12,129,0.16],[22,132,1],[35,135,0.86],[45,135,0.59],[55,132,0.06]],Color("593331" if shoko else "404462",0),1.94,2,sd)
+	if shoko:
+		k.sphere(MeshKit.t(Vector3(-48,87,depth(FACE,-48,87)+2.6)*0.001),0.0024,8,5,Color("33222a",0))
+		stroke(k,FACE,[[-20,49,0.1],[-10,46,0.8],[0,45,0.92],[12,47,0.79],[20,50,0.06]],Color("753e40",0),1.09)
+	else:
+		stroke(k,FACE,[[-15,46,0.1],[-7,44.5,0.91],[1,44.1,0.93],[9,44.7,0.63],[15,45.7,0.05]],Color("794141",0),0.97)
+	stroke(k,FACE,[[-6,39,0.2],[0,38.6,0.87],[6,39,0.06]],Color("ce8e7a",0),0.73)
+	stroke(k,FACE,[[-5,74,0.1],[-2,70,0.8],[1,69,0.08]],Color("ae6b57",0),0.89,9)
+	stroke(k,FACE,[[4,71,0.12],[6,71.6,0.82],[8,72.1,0.09]],Color("bd8064",0),0.75,7)
 	loft(g,[[-56,47,46,0],[8,43,43,0],[64,46,43,0]],SKIN,54,24)
 	return g.finish(k.commit())
 
 static func crown() -> ArrayMesh:
 	var g:=Form.Detail.new()
 	# Cut the fringe into an ascending line towards the visible ear.
-	for i in 125:
-		for j in 288:
-			var a:=TAU*j/288
+	for i in 182:
+		for j in 432:
+			var a:=TAU*j/432
 			var x:=sin(a)
 			var z:=cos(a)
-			var cut:=smoothstep(0.51,0.62,z)
-			var lip:=lerpf(61.0,147.0+19*x+4*sin(14*a)+6*pow(absf(sin(10*a)),18),cut)
-			if x>0.72: lip+=23*bell((z-0.16)/0.26)
-			var angle:=lerpf(acos(clampf((lip-142)/116,-1,1)),0.006,i/124.0)
+			var cut:=smoothstep(0.49,0.65,z)
+			var lip:=lerpf(72.0,143.0+20*x+19*bell((x-0.4)/0.15),cut)
+			if x>0.72: lip+=85*bell((z-0.16)/0.26)
+			var angle:=lerpf(acos(clampf((lip-142)/116,-1,1)),0.0002,i/181.0)
 			var ridge:=sin(28*a+angle)*1.1+0.47*cos(65*a+angle)
 			var radius:=sin(angle)*(1+0.09*maxf(angle-1.45,0))
 			var pt:=Vector3((98+ridge)*radius*x,142+116*cos(angle),(110+ridge)*radius*z-2)
@@ -140,26 +157,29 @@ static func crown() -> ArrayMesh:
 			var specular:=bell((angle-0.95-0.069*sin(6*a))/0.10)*smoothstep(-0.3,0.4,z)
 			g.pos.append(pt*0.001)
 			g.tint.append(col.lerp(Color("ccf1ff"),specular*0.67))
-	g.grid(0,288)
+	g.grid(0,432)
 	# Separate tapered locks trace the fringe, with a short lock by the ear.
 	for j in range(-4,5):
 		var b:=g.pos.size()
 		var x:=float(j)*17.8
-		var low:=147+0.29*x+4*sin(j*1.7)
-		if j==4: low=84.0
-		for i in 69:
-			var t:=i/68.0
-			var y:=lerpf(low,228,t)
-			var w:=12.3*(0.68+0.32*smoothstep(0,0.08,t))*(1-0.55*t)
-			var cx:=x*(1-0.48*t*t)+14*t
-			for l in 32:
-				var a:=TAU*l/32
+		var low:=136+0.217*x+2*sin(j*2.1)+26*bell((j-2.1)/0.76)
+		if j==4: low=68.0
+		if j==-2:low-=5.0
+		if j==1:low-=7.0
+		for i in 100:
+			var t:=i/99.0
+			var y:=lerpf(low,242,t)
+			var taper:=0.08 if j in [-2,1,4] else 0.51
+			var w:=10.6*lerpf(taper,1.0,smoothstep(0,0.13 if j==4 else 0.066,t))*(1-0.55*t)
+			var cx:=x*(1-0.48*t*t)+12*t+3*sin(PI*t)
+			for l in 44:
+				var a:=TAU*l/44
 				var xx:=cx+w*sin(a)
-				var yy:=y+sin(a)*2.6*(1-t)
-				var zz:=113*sqrt(maxf(0.015,1-pow(xx/103,2)-pow((maxf(135,yy)-141)/121,2)))+cos(a)*4
-				g.pos.append(Vector3(xx,yy,zz)*0.001)
-				g.tint.append(HAIR.lerp(DARK,0.38*pow(absf(sin(a)),12)+0.21*(1-t)).lerp(Color("def8ff"),0.48*bell((yy-211-3*sin(xx*0.22))/7)))
-		g.grid(b,32,true,true)
+				var yy:=y+sin(a)*(5.9 if j in [-1,3,4] else 2.6)*(1-t)
+				var zz:=112*sqrt(maxf(0.015,1-pow(xx/103,2)-pow((maxf(135,yy)-141)/121,2)))+cos(a)*4
+				g.pos.append(Vector3(xx,yy,zz+1-27*smoothstep(0.48,0.94,t)-13*bell((yy-80)/45))*0.001)
+				g.tint.append(HAIR.lerp(DARK,0.43*pow(absf(sin(a)),10)+0.21*(1-t)).lerp(Color("def8ff"),0.48*bell((yy-211-3*sin(xx*0.22))/7)))
+		g.grid(b,44,true,true)
 	return g.finish()
 
 static func lock(i:int) -> ArrayMesh:
@@ -167,12 +187,12 @@ static func lock(i:int) -> ArrayMesh:
 	var side:=i<0
 	var a:=0.223*(i-5) if not side else 0.0
 	var length:=399.0 if side else 615-55*absf(sin(a))+24*cos(2.4*i)
-	for k in 153:
-		var t:=1-k/152.0
+	for k in 195:
+		var t:=1-k/194.0
 		var radius:=1.0-0.96*smoothstep(0.83+0.06*sin(i),1.006,t)
 		var flare:=smoothstep(0,0.53,t)
-		for j in 60:
-			var th:=TAU*j/60
+		for j in 84:
+			var th:=TAU*j/84
 			var u:=sin(th)
 			var v:=cos(th)
 			var w:=(20.0 if side else 16.8)*(1+0.44*flare)*radius
@@ -180,12 +200,12 @@ static func lock(i:int) -> ArrayMesh:
 			var zz:=(9.0+3*flare)*v*radius
 			var p:=Vector3(sin(a)*(36*flare-zz)+xx*cos(a),-length*t,-(91*flare-zz)*cos(a)+xx*sin(a)-63*absf(sin(a))*flare)
 			if side:
-				p=Vector3(-9*flare+xx+25*t*t,-length*t,59*flare+zz+30*t)
+				p=Vector3(-4*flare+xx*(0.62+0.38*flare)+25*t*t,-length*t,49*flare+zz+30*t-25*bell(t/0.15))
 			p.z+=9*sin(t*5+i)*t*t
 			var pigment:=HAIR.lerp(DARK,clampf(0.09+0.27*pow(absf(u),6)+0.13*sin(7*u+i)+0.20*t,0.0,0.8))
 			g.pos.append(p*0.001)
 			g.tint.append(pigment)
-	g.grid(0,60,true,true)
+	g.grid(0,84,true,true)
 	return g.finish()
 
 
@@ -238,25 +258,27 @@ static func uniform(p:Dictionary) -> void:
 	for side:String in ["l","r"]:
 		var sd:=1.0 if side=="l" else -1.0
 		g=Form.Detail.new()
-		loft(g,[[-341,34,33,1],[-313,50,53,0],[-261,54,56,3],[-128,62,66,4],[-40,67,67,0],[5,65,67,0],[32,49,51,0],[48,9,21,0]],NAVY,96,120,"arm",sd)
+		loft(g,[[-341,34,33,1],[-313,50,53,0],[-261,54,56,3],[-128,62,66,4],[-40,67,67,0],[5,65,67,0],[32,49,51,0],[48,9,21,0]],NAVY,128,162,"arm",sd)
 		p["sh_"+side]=g.finish()
 		g=Form.Detail.new()
-		loft(g,[[-246,46,48,0],[-221,47,48,0],[-111,54,55,3],[-75,55,56,6],[-22,50,52,6],[18,44,42,0]],NAVY,96,113,"arm",sd)
+		loft(g,[[-246,46,48,0],[-221,47,48,0],[-111,54,55,3],[-75,55,56,6],[-22,50,52,6],[18,44,42,0]],NAVY,128,153,"arm",sd)
 		loft(g,[[-262,37,37,0],[-253,40,39,0],[-238,39,39,0]],WHITE,56,12)
 		p["el_"+side]=g.finish()
 		g=Form.Detail.new()
-		loft(g,[[-486,42,41,2],[-456,54,60,4],[-396,60,64,4],[-294,71,72,1],[-189,81,87,-4],[-86,90,105,-7],[7,89,107,-4],[64,55,67,0]],Color("1e2036"),122,159,"leg",sd)
+		loft(g,[[-486,42,41,2],[-456,54,60,4],[-396,60,64,4],[-294,71,72,1],[-189,81,87,-4],[-86,90,105,-7],[7,89,107,-4],[64,55,67,0]],Color("1e2036"),156,196,"leg",sd)
 		p["hip_"+side]=g.finish()
 		g=Form.Detail.new()
-		loft(g,[[-407,57,62,1],[-388,60,65,-3],[-361,55,59,0],[-223,54,65,-8],[-142,62,71,-12],[-41,56,59,1],[0,55,60,4],[32,44,42,3]],Color("1e2036"),122,157,"leg",sd)
+		loft(g,[[-407,57,62,1],[-388,60,65,-3],[-361,55,59,0],[-223,54,65,-8],[-142,62,71,-12],[-41,56,59,1],[0,55,60,4],[32,44,42,3]],Color("1e2036"),156,192,"leg",sd)
 		loft(g,[[-453,60,133,60],[-441,64,136,60],[-432,63,135,60]],Color("261d23"),94,16)
 		loft(g,[[-434,62,134,59],[-409,63,131,58],[-397,60,118,49],[-374,52,69,5],[-363,50,59,0]],Color("764237"),124,85)
 		loft(g,[[-413,60,33,115],[-400,61,33,111],[-388,51,24,98],[-381,40,12,90]],Color("9e5940"),70,23)
 		p["kn_"+side]=g.finish()
 
-static func parts() -> Dictionary:
-	var p:={"head":face(),"crown":crown(),"dg_hair_side":lock(-1)}
-	for i in TAILS: p["dg_hair_back%d"%i]=lock(i)
+static func parts(shoko:=false) -> Dictionary:
+	var p:={"head":face(shoko),"crown":bob() if shoko else crown()}
+	if not shoko:
+		p.dg_hair_side=lock(-1)
+		for i in TAILS:p["dg_hair_back%d"%i]=lock(i)
 	for side:String in ["l","r"]:
 		for state:String in ["open","fist"]:
 			var m:=Form._hand(side=="r",state=="fist")
@@ -271,6 +293,9 @@ static func parts() -> Dictionary:
 			var hand:=ArrayMesh.new()
 			hand.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
 			p["hand_%s_%s"%[side,state]]=hand
+	if shoko:
+		student(p)
+		return p
 	uniform(p)
 	var blade:=MeshKit.character()
 	Rig._katana(blade,Color("e0f2ff"),Color("413741"),Color("843237"),0.91)
@@ -283,3 +308,79 @@ static func parts() -> Dictionary:
 		Rig._seg(sheath,point+dir*f,point+dir*(f+0.023),0.024,0.024,16,GOLD if f==0 else Color("392036"))
 	p.sheath=sheath.commit()
 	return p
+
+# Bob with a part over the right eye and underturned tips at the jaw.
+static func bob() -> ArrayMesh:
+	var g:=Form.Detail.new()
+	var auburn:=Color("6e3834")
+	var shadow:=Color("361f24")
+	for i in 217:
+		var t:=float(i)/216
+		for j in 448:
+			var a:=TAU*j/448
+			var u:=sin(a)
+			var f:=cos(a)
+			var cut:=smoothstep(0.51,0.635,f)
+			var low:=lerpf(18+6*pow(sin(10*a),2),155-28*u+35*bell((u+0.31)/0.24),cut)
+			var y:=lerpf(low,257.99,1-pow(1-t,1.65))
+			var r:=sqrt(maxf(0,1-pow(maxf(0,y-153)/105,2)))*(1.0-0.15*bell((y-13)/46))
+			var ridge:=1.4*sin(21*a+3*t)+0.4*sin(a*46+t)
+			var x:=u*(104+ridge)*r
+			var z:=f*(116+ridge)*r-6
+			var c:=auburn.lerp(shadow,0.35*(1-t)+0.36*pow(absf(sin(11*a+1.4*t)),12))
+			c=c.lerp(Color("be7963"),0.44*bell((y-191-9*cos(6*a))/6)*pow(sin(a*7.0),4))
+			g.pos.append(Vector3(x,y,z)*0.001)
+			g.tint.append(c)
+	g.grid(0,448)
+	for i in 8:
+		var start:=g.pos.size()
+		for j in 97:
+			var t:=float(j)/96
+			var x:float=lerpf([18,52,76,86,88,-80,-84,-87][i],-36+3*i,t)+sin(t*PI)*([0.0,9.0,13.0,38.0,49.0,-21.0,-24.0,-22.0][i] as float)
+			var y:float=lerpf([131,126,122,87,22,102,48,20][i],227,t)
+			for n in 48:
+				var a:=TAU*n/48
+				var xx:=x+sin(a)*(10+2*i%3)*smoothstep(-0.06,0.26,t)
+				var z:=119*sqrt(maxf(0.035,1-pow(xx/107,2)-pow(maxf(y-152,0)/115,2)))+cos(a)*3-i*1.05-31*smoothstep(0.52,0.99,t)-15*bell((y-30)/55)
+				var c:=auburn.lerp(shadow,0.24+0.54*pow(sin(a),8))
+				g.pos.append(Vector3(xx,y,z)*0.001)
+				g.tint.append(c.lerp(Color("c18066"),bell((t-0.53)/0.045)*0.38*pow(cos(a),6)))
+		g.grid(start,48,true,true)
+	return g.finish()
+
+static func student(p:Dictionary) -> void:
+	var g:=Form.Detail.new()
+	var k:=MeshKit.new()
+	var cloth:=Color("22253f")
+	loft(g,COAT,cloth,178,151,"coat")
+	loft(g,[[455,102,94,0],[480,100,97,4],[508,107,98,3],[528,103,94,1],[532,101,90,0]],cloth,128,54,"coat")
+	stroke(k,COAT,[[-36,500,0.85],[47,452,1],[110,407,1.0],[110,330,1],[92,196,1],[88,78,0.8]],INK,1.65,3)
+	for y:float in [168,307,406,510]:
+		var x:=89.0 if y<200 else 110.0
+		if y>500:x=73
+		var at:=Vector3(x,y,depth(COAT,x,y)+6 if y<500 else 91.0)*0.001
+		k.sphere(MeshKit.t(at),0.011,28,17,GOLD,Vector3(1,1,0.45))
+		k.sphere(MeshKit.t(at+Vector3(0,0,0.005)),0.0057,24,12,Color("836338"),Vector3(1,1,0.36))
+	p.spine=g.finish(k.commit())
+	g=Form.Detail.new()
+	loft(g,[[-130,177,132,0],[-61,178,141,0],[16,159,124,0],[75,148,103,0]],cloth,90,49)
+	p.hips=g.finish()
+	g=Form.Detail.new()
+	loft(g,[[-295,224,165,0],[-271,219,159,0],[-118,195,153,0],[-46,183,141,0],[0,165,132,0]],cloth,147,75,"coat")
+	p.dg_skirt=g.finish()
+	for side:String in ["l","r"]:
+		var sd:=1.0 if side=="l" else -1.0
+		g=Form.Detail.new()
+		loft(g,[[-340,32,34,0],[-305,54,55,0],[-241,57,54,2],[-110,65,65,1],[-20,65,69,0],[23,54,52,0],[50,5,9,0]],cloth,128,155,"arm",sd)
+		p["sh_"+side]=g.finish()
+		g=Form.Detail.new()
+		loft(g,[[-254,44,43,0],[-215,46,45,0],[-90,54,57,4],[-28,52,49,1],[18,42,40,0]],cloth,128,149,"arm",sd)
+		p["el_"+side]=g.finish()
+		g=Form.Detail.new()
+		loft(g,[[-481,41,40,1],[-445,55,54,4],[-365,60,62,2],[-229,78,84,1],[-118,90,99,-5],[-16,90,105,-6],[56,59,72,0]],Color("2d2936"),133,160)
+		p["hip_"+side]=g.finish()
+		g=Form.Detail.new()
+		loft(g,[[-399,34,37,0],[-355,35,38,-4],[-287,40,48,-8],[-157,54,66,-11],[-93,55,63,-9],[-36,48,54,1],[6,50,53,3],[29,40,39,1]],Color("302c38"),128,152)
+		loft(g,[[-453,61,130,55],[-439,63,131,55],[-431,61,130,56]],Color("201d29"),96,16)
+		loft(g,[[-434,61,132,56],[-410,62,129,57],[-393,55,110,40],[-376,45,61,4],[-366,43,53,0]],Color("533132"),118,81)
+		p["kn_"+side]=g.finish()

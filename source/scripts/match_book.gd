@@ -158,6 +158,10 @@ func finish() -> void:
 	result_sent=true
 	grade=final_grade()
 	b.stats.rank=grade
+	if b.summer:
+		note="苦夏  /  双人协战"
+		story="高专五条悟与夏油杰迎战禅院甚尔。夏油造成 %d 点伤害，咒灵命中 %d 次。你用落花之情挡下 %d 次攻击。"%[b.stats.partner_damage,b.stats.spirit_hits,b.stats.get("petal_blocks",0)]
+		return
 	var st: Dictionary=b.stats
 	var kit:=str(b.gojo.display_name)
 	var text:=PackedStringArray()

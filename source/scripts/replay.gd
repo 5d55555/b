@@ -38,6 +38,7 @@ var _props:= {}
 var _glows: Array[MeshInstance3D] = []
 var _saved:= {}
 var _per_vertex:= false
+var _summer:=false
 var _kit:= "gojo"
 var _forms:= [false,false]
 var _names: Array = FP_NAMES.duplicate()
@@ -93,6 +94,8 @@ func setup(m: Node, b: Node) -> void:
 	vm = b.vm
 	_per_vertex = Settings.effective_quality() == 0
 	_kit = b.initial_kit
+	_summer=b.summer
+	if _summer:_names[1]="禅院甚尔"
 	_names[0] = Kits.name_of(_kit)
 	t_start = rec.times[0]
 	t_end = rec.times[rec.times.size() - 1]
@@ -151,11 +154,15 @@ func _rig(slot: int) -> Rig:
 		var r: Rig
 		match slot:
 			0: r = Rig.build_player("sukuna_true" if _forms[0] else _kit, _per_vertex)
-			1: r = Rig.build_sukuna_true(_per_vertex) if _forms[1] else Rig.build_sukuna(_per_vertex)
+			1:
+				if _summer:
+					r=Rig.build_toji(_per_vertex)
+					r.equip_blade(Rig.spear_of_heaven())
+				else:r = Rig.build_sukuna_true(_per_vertex) if _forms[1] else Rig.build_sukuna(_per_vertex)
 			2: r = Rig.build_mahoraga(_per_vertex)
 			_:
 				var ki: int = clampi(int(_want_ally[slot - 3]), 0, Recorder.ALLY_KINDS.size() - 1)
-				r = Rig.build_ally(Recorder.ALLY_KINDS[ki], _per_vertex)
+				r = Rig.build_player("geto",_per_vertex) if Recorder.ALLY_KINDS[ki]=="geto" else Rig.build_ally(Recorder.ALLY_KINDS[ki], _per_vertex)
 				_ally_built[slot - 3] = ki
 		r.visible = false
 		_root.add_child(r)

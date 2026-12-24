@@ -51,7 +51,7 @@ var _tele3 = null
 var _world_said:= false
 const RUSH_HITS:= [[0.13, "punch_r", 26.0, 1.5], [0.32, "punch_l", 28.0, 1.5], [0.55, "kick", 38.0, 9.0]]
 func setup(b: Node, params: Dictionary, seed_value: int) -> void:
-	setup_common(b, Rig.build_sukuna(Settings.effective_quality() == 0))
+	setup_common(b, Rig.build_toji(Settings.effective_quality()==0) if b.summer else Rig.build_sukuna(Settings.effective_quality() == 0))
 	display_name = "两面宿傩"
 	team = 1
 	P = params
@@ -60,7 +60,17 @@ func setup(b: Node, params: Dictionary, seed_value: int) -> void:
 	speed = [8.1, 9.0, 10.2][battle.diff]
 	dom = [0.0, 12.0, 20.0][battle.diff]
 	rng.seed = seed_value
+	if b.summer:
+		display_name="禅院甚尔"
+		speed=[10.6,12.4,14.6][b.diff]
+		max_hp=[2370.0,3100.0,3940.0][b.diff]
+		hp=max_hp
+		dom=0
+		ce=0
 func apply_damage(dmg: float, knock: Vector3, stun: float) -> bool:
+	if battle.summer:
+		bf_taken=-1
+		return super.apply_damage(dmg,knock*0.7,minf(stun,0.32) if stun>=0.32 else 0.0)
 	if battle.training:
 		hp = maxf(0,hp-dmg)
 		bf_taken = -1
