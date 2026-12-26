@@ -12,7 +12,7 @@ const INK=Color("231c32",0)
 const MATTE=Color("202038")
 const GOLD=Color("e2be70")
 const FACE=[[4,4,7,68],[16,27,32,46],[40,53,55,34],[67,72,77,18],[94,82,90,8],[124,85,94,4],[158,86,93,1],[195,75,83,0],[226,51,58,0],[237,24,29,0],[240,2,4,0]]
-const COAT=[[-45,159,110,0],[12,154,108,0],[85,140,101,0],[157,133,98,0],[190,134,101,0],[275,154,116,4],[352,163,116,3],[401,164,104,1],[435,171,91,0],[451,177,86,0],[467,165,82,0],[486,131,78,0],[506,89,71,0],[528,61,62,0]]
+const COAT=[[-45,159,110,0],[12,154,108,0],[85,140,101,0],[157,133,98,0],[190,134,101,0],[275,154,116,4],[352,163,116,3],[401,164,104,1],[435,171,91,0],[451,177,86,0],[467,165,82,0],[486,131,78,0],[506,89,71,0],[528,47,49,0]]
 const TAILS=11
 
 static func spec() -> Dictionary:
@@ -21,7 +21,7 @@ static func spec() -> Dictionary:
 		var a:float=(i-5)*0.223
 		ds.append(["hair_back%d"%i,"head",Vector3(0.091*sin(a),0.155,-0.087*cos(a)),Vector3.ZERO,0.82,2.0+0.12*cos(i),0.71,26.0,0.009])
 	ds.append(["hair_side","head",Vector3(-0.082,0.155,0.055),Vector3.ZERO,0.48,2.45,0.62,20.0,0.008])
-	ds.append(["tie","spine",Vector3(0,0.461,0.104),Vector3.ZERO,0.58,3.1,0.69,4.5,0.002])
+	ds.append(["tie","spine",Vector3(0,0.479,0.102),Vector3.ZERO,0.58,3.1,0.69,4.5,0.002])
 	ds.append(["hem","spine",Vector3(0,0,0),Vector3.ZERO,0.6,2.6,0.64,16.0,0.007])
 	return {"dangles":ds}
 
@@ -45,14 +45,20 @@ static func loft(g:Form.Detail, rows:Array, col:Color, n:int, m:int, mode:="",si
 			var z:=r.z+f*r.y
 			var c:=col
 			match mode:
-				"face":
+				"face","jaw":
 					var nose:=bell(x*r.x/8)*bell((y-75)/12)
 					z+=maxf(f,0)*(nose*8.3+2.6*bell(x*r.x/10)*bell((y-91)/19)+1.3*bell((y-45)/7)*bell(x*r.x/16))
 					c=col.lerp(Color("f2a09b"),0.14*bell((absf(x)*r.x-48)/19)*bell((y-79)/13)*maxf(f,0))
 					c=c.lerp(Color("f49b96"),0.17*bell((absf(x)*r.x-50)/19)*bell((y-77)/11)*maxf(f,0))
+					if mode=="jaw" and y<49.0:
+						# Soften the chin and taper the underjaw towards the ear.
+						var back:=0.5*(1-f)
+						yy+=3.4*back*bell((y-15)/18)+1.7*bell(y/9.0)
+						z+=2.5*bell((y-16.0)/13.0)*maxf(f,0)-5.0*bell((y-4.0)/6.0)
+						c=c.lerp(Color("cb8978"),0.27*back*bell((y-24.0)/17.0))
 				"coat","hem","arm","leg":
 					var fold:=0.0
-					if mode=="coat":z+=drape(x*r.x,y)*smoothstep(0.0,0.35,f)
+					if mode=="coat":z+=drape(x*r.x,y)*smoothstep(0.0,0.35,f)-hollow(y,f)
 					if mode=="arm":
 						fold=(bell((y+37+17*x)/7)-0.7*bell((y+50+18*x)/8)+bell((y+255+16*f)/10))*3.2
 					if mode=="leg":
@@ -81,7 +87,8 @@ static func loft(g:Form.Detail, rows:Array, col:Color, n:int, m:int, mode:="",si
 
 static func depth(rows:Array,x:float,y:float) -> float:
 	var s:=Form._section(rows,y)
-	return s.z+s.y*sqrt(maxf(0.0,1-pow(x/s.x,2)))+(drape(x,y) if rows==COAT else 0.0)
+	var front:=sqrt(maxf(0.0,1-pow(x/s.x,2)))
+	return s.z+s.y*front+(drape(x,y)-hollow(y,front) if rows==COAT else 0.0)
 
 static func stroke(k:MeshKit,rows:Array,pts:Array,col:Color,r:float,offset:=2.0,sd:=1.0) -> void:
 	var prev:=Vector3.ZERO
@@ -97,7 +104,7 @@ static func stroke(k:MeshKit,rows:Array,pts:Array,col:Color,r:float,offset:=2.0,
 
 static func face(shoko:=false) -> ArrayMesh:
 	var g:=Form.Detail.new()
-	loft(g,FACE,SKIN,320,240,"face")
+	loft(g,FACE,SKIN,320,240,"face" if shoko else "jaw")
 	var k:=MeshKit.new()
 	for sd:float in [-1.0,1.0]:
 		if not shoko:
@@ -154,7 +161,7 @@ static func face(shoko:=false) -> ArrayMesh:
 	stroke(k,FACE,[[-6,39,0.2],[0,38.6,0.87],[6,39,0.06]],Color("ce8e7a",0),0.73)
 	stroke(k,FACE,[[-5,74,0.1],[-2,70,0.8],[1,69,0.08]],Color("ae6b57",0),0.89,9)
 	stroke(k,FACE,[[4,71,0.12],[6,71.6,0.82],[8,72.1,0.09]],Color("bd8064",0),0.75,7)
-	loft(g,[[-56,47,46,0],[8,43,43,0],[64,46,43,0]],SKIN,54,24)
+	if shoko:loft(g,[[-56,47,46,0],[8,43,43,0],[64,46,43,0]],SKIN,54,24)
 	return g.finish(k.commit())
 
 static func crown() -> ArrayMesh:
@@ -251,8 +258,106 @@ static func lock(i:int) -> ArrayMesh:
 	return g.finish()
 
 
-# Fitted tailoring. All layers sample the same section, including placket
-# and lapels, so the shirt follows the volume under the jacket.
+# In the spine's coordinate system. The nape continues up into the skull.
+# The elliptical stations narrow gently below the jaw and flare into the
+# sternocleidomastoid attachments behind the shirt stand.
+const NECK:=[[475,71,74,7],[487,60,72,10],[496,54,65,8],[504,50,57,6],
+	[518,45,49,3],[538,40.5,44,1],[553,39,42,0],[576,40,42,-0.5],
+	[599,44,44,-1],[612,43,41,-2],[632,32,32,-1]]
+
+static func neckline(x:float,y:float)->float:
+	var s:=Form._section(NECK,y)
+	return s.z+s.y*sqrt(maxf(0.0,1-pow(x/s.x,2)))
+
+static func hollow(y:float,front:float)->float:
+	return 42.0*smoothstep(482.0,528.0,y)*pow(maxf(0,front),1.8)
+
+static func neck_skin(x:float,y:float,front:float)->Color:
+	var band:=absf(x)-lerpf(11.0,39.0,smoothstep(490,584,y))
+	var sinew:=bell(band/5.4)*bell((y-525)/34)
+	var shadow:=smoothstep(533.0,580.0,y+0.42*absf(x))
+	var occlusion:=0.12*bell((y-500.0)/13.0)+0.16*sinew+0.56*shadow
+	var tone:=SKIN.lerp(Color("b8665d"),clampf(occlusion*(0.68+0.26*front),0,0.69))
+	return Color(tone,0.55)
+
+static func neck_mesh()->ArrayMesh:
+	var g:=Form.Detail.new()
+	for i in 49:
+		var y:=lerpf(475.0,632.0,i/48.0)
+		var r:=Form._section(NECK,y)
+		for j in 80:
+			var a:=j*TAU/80
+			var x:=r.x*sin(a)
+			var f:=cos(a)
+			var z:=r.z+f*r.y
+			var line:=absf(x)-lerpf(11.0,39.0,smoothstep(490,584,y))
+			z+=1.25*maxf(f,0)*bell(line/7.0)*bell((y-540)/38.0)
+			g.pos.append(Vector3(x,y,z)*0.001)
+			g.tint.append(neck_skin(x,y,f))
+	g.grid(0,80,true,true)
+	return g.finish()
+
+# The shirt curves around the nape and crests at the rear. Both collar tips
+# turn down and out across the chest. The neckline closes under the knot.
+static func collar(g:Form.Detail,cotton:Color,grad:bool,shirt:bool)->void:
+	var base:=g.pos.size()
+	for i in 15:
+		var t:=i/14.0
+		for j in 65:
+			var a:=lerpf(0.54,TAU-0.54,j/64.0)
+			var f:=cos(a)
+			var y:=lerpf(500.0-6*f,541.0-6*f-22.0*smoothstep(0.18,0.8,f),t)
+			var r:=Form._section(NECK,y)
+			var roll:=9.0+11*(1-t)+1.4*bell((t-0.87)/0.10)
+			var pt:=Vector3((r.x+roll)*sin(a),y,r.z+(r.y+roll)*f)
+			g.pos.append(pt*0.001)
+			g.tint.append(Color(cotton.darkened(0.19*(1-t)+0.09*bell((t-0.77)/0.08)),0.54))
+	g.grid(base,65,false)
+	# Triangular opening. The top blends into the same surface as the neck.
+	base=g.pos.size()
+	var bottom:=427.0 if grad else (463.0 if shirt else 482.0)
+	for i in 30:
+		var t:=i/29.0
+		var y:=lerpf(bottom,511,t)
+		var half_width:=lerpf(0.3,42.0 if grad else 34.0,t)
+		for j in 25:
+			var x:=half_width*(j/12.0-1.0)
+			var depth0:=depth(COAT,x,y)+9.0
+			var z:=lerpf(depth0+1.0,neckline(x,y)-0.7,smoothstep(491,511,y))
+			g.pos.append(Vector3(x,y,z)*0.001)
+			g.tint.append(Color(neck_skin(x,y,1.0),0.08))
+	g.grid(base,25,false)
+	for sd:float in [-1,1]:
+		base=g.pos.size()
+		# Fold the fabric around the neck in closed sections. A second face
+		# also covers the reverse when seen across the far shoulder.
+		for i in 32:
+			var t:=i/31.0
+			for j in 40:
+				var back:=j>=20
+				var u:float=(39-j if back else j)/19.0
+				if sd<0:u=1.0-u
+				var inside:=Vector2(14,444) if grad else Vector2(12,466)
+				if shirt and not grad:inside=Vector2(10,473)
+				var corner:=Vector2(61,422 if grad else 430)
+				var throat:=Vector2(25,511) if grad else Vector2(1.0,492)
+				if shirt and not grad:throat=Vector2(18,502)
+				var top:=throat.lerp(Vector2(50,538),u)
+				top.x+=6.0*sin(PI*u)
+				var p:=inside.lerp(corner,u).lerp(top,t)
+				p.x+=7*u*bell((t-0.73)/0.19)
+				var z:=maxf(depth(COAT,p.x,p.y)+17.0,neckline(p.x,p.y)+7.5)
+				z=lerpf(z,14.0,smoothstep(518.0,541.0,p.y)*u)
+				z+=sin(PI*u)*(4.0+1.8*t)
+				if back:
+					z-=lerpf(3.0,17.0,smoothstep(0.12,0.6,t))
+					p.y+=1.9-4.0*t
+					p.x-=1.6
+				g.pos.append(Vector3(sd*p.x,p.y,z)*0.001)
+				var crease:=0.16*pow(absf(u*2-1),12)+0.13*t*t
+				g.tint.append(Color(cotton.lightened(0.13).darkened(0.24 if back else crease),0.44))
+		g.grid(base,40,true,true)
+
 static func drape(x:float,y:float)->float:
 	# One continuous cloth surface for jacket, pleats, lapels and tie.
 	var u:=absf(x)
@@ -286,21 +391,18 @@ static func tailoring(p:Dictionary,grad:bool,shirt:bool)->void:
 	var cotton:=Color("f9f1e7") if grad else Color("e1edf5")
 	var fastener:=Color("c7d4d5") if grad else GOLD
 	var suit:=cotton if shirt else outer
-	loft(g,([[7,147,104,0]]+COAT.slice(1)) if shirt else COAT,suit,84 if shirt else 168,84 if shirt else 144,"coat")
+	loft(g,([[7,147,104,0]]+COAT.slice(1)) if shirt else COAT,suit,84 if shirt else 150,84 if shirt else 136,"coat")
 	if not shirt:
-		cut(g,[Vector2(-3,245),Vector2(3,245),Vector2(-66,528),Vector2(66,528)],cotton,5)
-	# Open-neck business blouse, or buttoned school collar.
-	if grad:
-		cut(g,[Vector2(-1,413),Vector2(1,413),Vector2(-44,524),Vector2(44,524)],SKIN,9)
+		cut(g,[Vector2(-3,245),Vector2(3,245),Vector2(-55,482),Vector2(55,482)],cotton,5)
+	collar(g,cotton,grad,shirt)
 	for sd:float in [-1.0,1.0]:
 		if not shirt:
 			flap(g,sd,Vector2(0,243),Vector2(27,273),Vector2(58,499),Vector2(120,413),edge,9)
 			flap(g,sd,Vector2(53,435),Vector2(113,434),Vector2(58,513),Vector2(76,504),edge.lightened(0.05),10)
 			stroke(k,COAT,[[62,65,1],[76,67,1],[91,70,1],[103,73,1],[115,77,1]],edge,4,4,sd)
 			stroke(k,COAT,[[65,61,0.5],[83,64,1],[104,69,1],[116,73,0.5]],MATTE,1.6,5,sd)
-		flap(g,sd,Vector2(16,448 if grad else 476),Vector2(51,415 if grad else 428),Vector2(40 if grad else 1,523),Vector2(61,522),cotton.darkened(0.057) if shirt else cotton.lightened(0.1),15)
 		if grad:
-			stroke(k,COAT,[[0.1,438,1],[14,460,1],[35,505,1]],GOLD,1.35,14,sd)
+			stroke(k,COAT,[[0.1,438,1],[6,447,1],[11,457,1],[16,470,1],[23,486,1],[27,496,0.4]],GOLD,1.35,14,sd)
 	if grad:
 		k.sphere(MeshKit.t(Vector3(0,0.436,(depth(COAT,0,436)+18.0)*0.001)),0.006,16,12,GOLD,Vector3(0.77,1.2,0.5))
 	var seam_col:=cotton.darkened(0.22) if shirt else MATTE
@@ -315,10 +417,10 @@ static func tailoring(p:Dictionary,grad:bool,shirt:bool)->void:
 	if not grad and not shirt:
 		g=Form.Detail.new()
 		var tie:=[]
-		for row:Array in [[-211,2],[-185,21],[-161,20],[-136,18],[-111,16],[-85,15],[-60,12],[-40,11],[-24,9],[-21,15],[0,21],[13,19],[28,3]]:
+		for row:Array in [[-211,2],[-185,21],[-161,20],[-136,18],[-111,16],[-85,15],[-60,12],[-40,11],[-12,10],[-8,13],[10,18],[21,19],[29,14],[32,2]]:
 			var y:float=row[0]
-			tie.append([y,row[1],6 if y< -23 else 10,depth(COAT,0,461+y)-104+16])
-		loft(g,tie,Color("232344"),48,64)
+			tie.append([y-18,row[1],6 if y< -12 else 10,depth(COAT,0,461+y)-102+17])
+		loft(g,tie,Color("232344"),44,60)
 		p.dg_tie=g.finish()
 	g=Form.Detail.new()
 	if not shirt:
@@ -370,6 +472,7 @@ static func uniform(p:Dictionary)->void:
 static func parts(shoko:=false) -> Dictionary:
 	var p:={"head":face(shoko),"crown":bob() if shoko else crown()}
 	if not shoko:
+		p.neck=neck_mesh()
 		p.dg_hair_side=lock(-1)
 		for i in TAILS:p["dg_hair_back%d"%i]=lock(i)
 	for side:String in ["l","r"]:

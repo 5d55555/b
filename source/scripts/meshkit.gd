@@ -252,6 +252,8 @@ static func group(key: String) -> Dictionary:
 		if not (result.has("spine") and result.has("hips") and limbs.has("sh_l") and limbs.has("kn_r")):return {}
 		result.merge(limbs,true)
 	if key in HD_BODIES:
+		if key=="body_miwa" and not result.has("neck"):
+			return {}
 		var portrait:=_read_group(key+"_portrait")
 		if result.is_empty() or not portrait.has("head") or not portrait.has("crown"):
 			return {}

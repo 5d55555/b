@@ -1507,6 +1507,17 @@ static func build_player(kit: String, per_vertex: bool) -> Rig:
 		var spec:Dictionary={"dangles":[["skirt","hips",Vector3.ZERO,Vector3.ZERO,0.43,3.2,0.65,11,0.005]]} if doc else Miwa.spec()
 		var r:=_finish_rig(kit,parts,float(Kits.DEF[kit].height)/1.835,spec,"relaxed",210,per_vertex,not doc)
 		r.joints.head.scale=Vector3.ONE*1.105
+		if not doc:
+			# A cervical pivot behind the jaw. Carry the entire head assembly
+			# (including its hair roots) without rotating the collar or throat.
+			var skull:Node3D=r.joints.head
+			var pivot:=Vector3(0,0.046,-0.004)
+			skull.position+=pivot*1.105+Vector3(0,0.002,0.009)
+			for part:Node3D in skull.get_children():
+				part.position-=pivot
+			var neck:=r._mesh_node(parts.neck)
+			neck.name="Neck"
+			r.joints.spine.add_child(neck)
 		var shoulder:=Vector3(0.18,0.46,0) if doc else Vector3(0.162,0.419,-0.002)
 		r.joints.sh_l.position=shoulder
 		r.joints.sh_r.position=Vector3(-shoulder.x,shoulder.y,shoulder.z)
