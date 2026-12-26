@@ -12,6 +12,10 @@ const INK=Color("231c32",0)
 const MATTE=Color("202038")
 const GOLD=Color("e2be70")
 const FACE=[[4,4,7,68],[16,27,32,46],[40,53,55,34],[67,72,77,18],[94,82,90,8],[124,85,94,4],[158,86,93,1],[195,75,83,0],[226,51,58,0],[237,24,29,0],[240,2,4,0]]
+# Miwa only. Parameter, transverse radius, sagittal radius and centre in mm.
+# These rings advance across the underside first, then up to the lower lip.
+const CHIN:=[[4,1.2,1.1,56],[8,12,11,55],[12,21.5,21.5,51],[16,28.75,31.0,45.6],
+	[24,39,40.5,40.9],[32,47,48,37.4],[40,53,55,34],[67,72,77,18]]
 const COAT=[[-45,159,110,0],[12,154,108,0],[85,140,101,0],[157,133,98,0],[190,134,101,0],[275,154,116,4],[352,163,116,3],[401,164,104,1],[435,171,91,0],[451,177,86,0],[467,165,82,0],[486,131,78,0],[506,89,71,0],[528,47,49,0]]
 const TAILS=11
 
@@ -36,6 +40,9 @@ static func loft(g:Form.Detail, rows:Array, col:Color, n:int, m:int, mode:="",si
 		var t:=float(i)/m
 		var y:=lerpf(rows[0][0],rows.back()[0],t)
 		var r:=Form._section(rows,y)
+		var at_chin:=mode=="jaw" and y<40.0
+		if at_chin:
+			r=r.lerp(Form._section(CHIN,y),1.0-smoothstep(28.0,40.0,y))
 		for j in n:
 			var a:=TAU*j/n
 			var f:=cos(a)
@@ -50,12 +57,14 @@ static func loft(g:Form.Detail, rows:Array, col:Color, n:int, m:int, mode:="",si
 					z+=maxf(f,0)*(nose*8.3+2.6*bell(x*r.x/10)*bell((y-91)/19)+1.3*bell((y-45)/7)*bell(x*r.x/16))
 					c=col.lerp(Color("f2a09b"),0.14*bell((absf(x)*r.x-48)/19)*bell((y-79)/13)*maxf(f,0))
 					c=c.lerp(Color("f49b96"),0.17*bell((absf(x)*r.x-50)/19)*bell((y-77)/11)*maxf(f,0))
-					if mode=="jaw" and y<49.0:
-						# Soften the chin and taper the underjaw towards the ear.
+					if at_chin:
+						# Zero slope at the tip and a tangent match onto the old cheek.
 						var back:=0.5*(1-f)
-						yy+=3.4*back*bell((y-15)/18)+1.7*bell(y/9.0)
-						z+=2.5*bell((y-16.0)/13.0)*maxf(f,0)-5.0*bell((y-4.0)/6.0)
-						c=c.lerp(Color("cb8978"),0.27*back*bell((y-24.0)/17.0))
+						var rise:=maxf(0.0,1.0-(y-4.0)/20.4)
+						var under:=smoothstep(4.0,17.0,y)*(1-smoothstep(22.0,40.0,y))
+						yy+=6.8*rise*rise*rise+3.0*back*under
+						var shade:=0.27*back*under+0.13*(1.0-smoothstep(5.0,15.0,y))
+						c=c.lerp(Color("cb8978"),shade)
 				"coat","hem","arm","leg":
 					var fold:=0.0
 					if mode=="coat":z+=drape(x*r.x,y)*smoothstep(0.0,0.35,f)-hollow(y,f)
