@@ -4,6 +4,10 @@ const WEAPONS={"default":"原配武器","empty":"空 · 徒手","nanami":"七海
 const SUITS=["nanami","mai","utahime","naoya","gojo_school","yuji","miwa","miwa_grad","kashimo","ryu","choso","gojo","yuta","maki","higuruma","megumi","shoko","inumaki","angel","sukuna_yuji","sukuna_megumi","sukuna_true","yutajo","todo","toji"]
 const CHANNELS={"blue":"苍 · 最大输出","fuga":"灶 · 开","sky":"乌鹭 · 动态天空","other":"其他战斗特效"}
 var b:Battle
+var piloting:=false
+var _saved:={}
+const OBSERVER_SPEED:=6.5
+const OBSERVER_MIN_DISTANCE:=0.54
 var unlimited:=false
 var instant:=false
 var forced:=false
@@ -178,6 +182,7 @@ func change_weapon(key:String) -> void:
 	refresh()
 
 func reset() -> void:
+	if piloting:pilot(false)
 	for k in ["burn","ce","cd"]:option(k,false)
 	b.gojo.lab_burn=0
 	for k in CHANNELS:option(k,true)
@@ -265,6 +270,86 @@ func open(m:Node) -> void:
 		row.get_child(0).select(0)
 		row.get_child(1).select(0))
 	footer.add_child(reset_btn)
+	var takeover:Button=m._button("交还操控" if piloting else "接管宿傩",func():
+		pilot(not piloting)
+		m._resume())
+	reset_btn.pressed.connect(func():takeover.text="接管宿傩")
+	footer.add_child(takeover)
 	footer.add_child(m._button("继续训练",m._resume))
+	for item:Button in footer.get_children():item.custom_minimum_size.x=224
 	refresh()
 	m._show_panel("lab")
+
+
+# Store the spectator's state separately. The fighter being inspected is never
+# reposed or teleported, even in the middle of a combo or an airborne cast.
+func pilot(on:bool)->void:
+	if on==piloting or not b.training or (on and b.state!="fight"):return
+	b.hud.reset_input()
+	piloting=on
+	var sk:=b.sukuna
+	if on:
+		_saved={"view":b.view_mode,"locked":b.view_locked[Battle.View.SECOND],
+			"yaw":b.observer_yaw,"pitch":b.observer_pitch,"sk":sk.transform,
+			"heading":sk.yaw,"cam":b.cam.global_transform,"fov":b.cam.fov,
+			"visible":sk.rig.visible,"vm":b.vm.visible,"body":b.gojo.rig.visible}
+		if sk.shadow:
+			_saved.shadow=sk.shadow.visible
+			sk.shadow.visible=false
+		b.view_mode=Battle.View.SECOND
+		b.view_locked[Battle.View.SECOND]=false
+		sk.rig.visible=false
+		b.vm.visible=false
+		b.gojo.rig.visible=true
+		b._face_observer()
+		b.hud.prompt("摇杆移动，滑动转向，点「交还操控」返回",3.5)
+		pilot_step(0.0,{})
+	else:
+		sk.transform=_saved.sk
+		sk.yaw=_saved.heading
+		if sk.shadow and _saved.has("shadow"):sk.shadow.visible=_saved.shadow
+		b.view_mode=_saved.view
+		b.view_locked[Battle.View.SECOND]=_saved.locked
+		b.observer_yaw=_saved.yaw
+		b.observer_pitch=_saved.pitch
+		b.cam.global_transform=_saved.cam
+		b.cam.fov=_saved.fov
+		b.vm.visible=_saved.vm
+		b.gojo.rig.visible=_saved.body
+		sk.rig.visible=_saved.visible
+		_saved.clear()
+		b.hud.apply_kit(b.gojo.kit)
+		b.hud.prompt("已交还操控",1.1)
+		b.hud.update_battle(b,0.0)
+
+func pilot_step(dt:float,inp:Dictionary)->void:
+	if not piloting:return
+	var sk:=b.sukuna
+	var locked:bool=b.view_locked[Battle.View.SECOND]
+	if not locked:
+		var look:Vector2=inp.get("look",Vector2.ZERO)
+		b.observer_yaw-=look.x
+		b.observer_pitch=clampf(b.observer_pitch-look.y,-1.52,1.52)
+	var mv:Vector2=inp.get("move",Vector2.ZERO)
+	var f:=Vector3(sin(b.observer_yaw),0,cos(b.observer_yaw))
+	var delta:Vector3=f.cross(Vector3.UP)*mv.x-f*mv.y
+	var up:bool=inp.get("jump",false) or inp.get("jump_held",false)
+	var down:bool=inp.get("atk",false) or inp.get("atk_held",false)
+	delta.y=float(int(up)-int(down))
+	var distance:=sk.position.distance_to(b.gojo.position)
+	var pace:=lerpf(1.35,OBSERVER_SPEED,smoothstep(1.3,5.5,distance))
+	var dest:=sk.position+delta.limit_length(1.0)*pace*dt
+	var flat:=Vector3(dest.x-b.gojo.position.x,0,dest.z-b.gojo.position.z)
+	if absf(dest.y-b.gojo.position.y)<1.75 and flat.length()<OBSERVER_MIN_DISTANCE:
+		var sep:=-f if flat.is_zero_approx() else flat.normalized()
+		dest+=sep*OBSERVER_MIN_DISTANCE-flat
+	dest.y=clampf(dest.y,0.0,Gojo.FLY_MAX)
+	sk.position=b.arena.push_out(dest,sk.radius,delta.y)
+	if locked:b._face_observer()
+	sk.yaw=b.observer_yaw
+	sk.rotation.y=sk.yaw
+	var h:=cos(b.observer_pitch)
+	var dir:=Vector3(sin(sk.yaw)*h,sin(b.observer_pitch),cos(sk.yaw)*h)
+	b.cam.fov=Settings.view_fov[Battle.View.SECOND]
+	b.cam.global_transform=Transform3D(Basis.looking_at(dir,Vector3.UP),b._observer_eye())
+	b.hud.update_battle(b,dt)

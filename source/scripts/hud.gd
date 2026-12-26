@@ -478,9 +478,12 @@ func btn_col(name: String) -> Color:
 		if bb[0] == name:
 			return bb[2]
 	return Color.WHITE
+func _pilot()->bool:
+	return is_instance_valid(battle) and battle.lab!=null and battle.lab.piloting
+
 func _button_at(p: Vector2) -> String:
 	for k: String in _btn_centers:
-		if _hidden.has(k):
+		if (k not in ["jump","atk"] if _pilot() else _hidden.has(k)):
 			continue
 		if p.distance_to(_btn_centers[k]) <= float(_btn_r[k]) * TOUCH_K:
 			return k
@@ -579,6 +582,8 @@ func read_input(dt:= 1.0 / 60.0) -> Dictionary:
 		inp[a] = Input.is_action_just_pressed(a)
 	for a in ["atk", "blue", "red", "purple", "heal", "jump", "domain"]:
 		inp[a + "_held"] = Input.is_action_pressed(a)
+	# Release and re-press can arrive together on slow rendering frames.
+	inp.jump_again=inp.jump and Input.is_action_just_released("jump")
 	if blue_press:
 		inp.blue = true
 		blue_press = false
@@ -679,11 +684,12 @@ func update_battle(b: Node, dt: float) -> void:
 	_letter_bot.position = Vector2(0, vs.y - 80.0 * s * _letter)
 	var controls: bool = b.state == "fight"
 	for k in buttons:
-		(buttons[k] as TouchScreenButton).visible = controls and not b.gojo.immobile and not _hidden.has(k)
-		(_captions[k] as Label).visible = controls and not b.gojo.immobile and not _hidden.has(k)
+		var show_key:bool=controls and (k in ["jump","atk"] if _pilot() else not b.gojo.immobile and not _hidden.has(k))
+		(buttons[k] as TouchScreenButton).visible=show_key
+		(_captions[k] as Label).visible=show_key
 	pause_btn.visible = controls
 	view_button.visible = controls
-	view_button.text = ["第一人称","第三人称","第二人称"][b.view_mode]
+	view_button.text = "交还操控" if _pilot() else ["第一人称","第三人称","第二人称"][b.view_mode]
 	lock_button.visible = controls and b.view_mode!=Battle.View.FIRST
 	lock_button.text = "锁定视角" if b.view_locked[b.view_mode] else "滑动视角"
 	(_captions["pause"] as Label).visible = controls
@@ -817,9 +823,13 @@ func update_battle(b: Node, dt: float) -> void:
 	_bar_lbl["sdom"].text = ("宿傩 术式熔断 %.0f" % sk.burnout) if sk.burnout > 0.0 else "← 宿傩领域"
 	if g.is_gojo():
 		(_captions["heal"] as Label).text = "破脑" if g.burnout > 0.0 else "反转"
-		(_captions["jump"] as Label).text = "上升" if g.thrusting and g.position.y > 2.0 else "跳跃"
+	(_captions["atk"] as Label).text="下降" if _pilot() else "攻击"
+	if _pilot():
+		(_captions["jump"] as Label).text="上升"
+	elif g.can_fly():
+		(_captions["jump"] as Label).text="悬浮中" if g.flight_hold else ("上升" if g.thrusting and g.kit!="uro" else "飞行")
 	elif g.kit=="uro":
-		(_captions["jump"] as Label).text="跳跃" if g.burnout>0 else "飞行"
+		(_captions["jump"] as Label).text="跳跃"
 	elif g.kit == "kashimo":
 		(_captions["purple"] as Label).text = "电磁" if g.amber_t > 0.0 else "琥珀"
 	_status.visible = controls and g.burnout > 0.0 and g.alive and g.can_repair()
@@ -871,6 +881,11 @@ func update_battle(b: Node, dt: float) -> void:
 		strip.append(("待触发 " if g.pact.has("vm") and not g.pact.vm.active else "我方 ")+g.pact.terms+(" · 本局" if g.pact.get("permanent",false) else " %.0fs"%g.pact_time))
 	if not sk.pact.is_empty():
 		strip.append("宿傩 "+sk.pact.terms+" %.0fs"%sk.pact_time)
+	if _pilot():
+		strip=PackedStringArray(["宿傩视角    ·    %s 已定格    ·    高度 %.1f 米"%[g.display_name,sk.position.y]])
+	elif g.can_fly() and (g.flying or g.flight_hold):
+		var mode:="悬浮中，轻点下降" if g.flight_hold else ("长按上升" if g.thrusting else "轻点悬浮")
+		strip.insert(0,"%s   %.1f / %d 米"%[mode,g.position.y,Gojo.FLY_MAX])
 	_duel.text = "   ·   ".join(strip)
 	_duel.visible = b.state=="fight" and strip.size()>0
 	_duel.position = Vector2(24*s,195*s)
@@ -986,7 +1001,7 @@ func _draw_overlay() -> void:
 			_draw_clash()
 		return
 	var g: Gojo = battle.gojo
-	if g.immobile:
+	if _pilot() or g.immobile:
 		return
 	var tnow:= Time.get_ticks_msec() * 0.001
 	if battle.view_mode!=Battle.View.SECOND:
@@ -1112,7 +1127,7 @@ func _hold_frac(g: Gojo, name: String) -> float:
 			if g.repair_t >= 0.0:
 				return clampf(g.repair_t / Gojo.REPAIR_TIME, 0.0, 1.0)
 		"jump":
-			if g.thrusting and g.position.y > 2.0:
+			if (g.thrusting or g.flight_hold) and g.position.y > 2.0:
 				return clampf(g.position.y / Gojo.FLY_MAX, 0.0, 1.0)
 	return -1.0
 func _draw_crosshair(g: Gojo, tnow: float) -> void:
@@ -1186,6 +1201,10 @@ func _draw_mic(tnow: float) -> void:
 	overlay.draw_arc(c + Vector2(0, -1) * s, 6.0 * s, 0.2, PI - 0.2, 10, Color(1, 1, 1, 0.95), 1.6 * s)
 	overlay.draw_line(c + Vector2(0, 5) * s, c + Vector2(0, 9) * s, Color(1, 1, 1, 0.95), 1.6 * s)
 func _pie(c: Vector2, r: float, frac: float, col: Color) -> void:
+	# A full sector repeats its first vertex. Draw the disk directly.
+	if frac>=0.999:
+		overlay.draw_circle(c,r,col)
+		return
 	var pts:= PackedVector2Array([c])
 	var n:= maxi(3, int(32 * frac))
 	for i in n + 1:

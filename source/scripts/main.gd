@@ -38,7 +38,9 @@ func _ready() -> void:
 	_build_menus()
 	apply_quality()
 	print("TIMING startup_build_ms=%.1f" % ((Time.get_ticks_usec() - t0) / 1000.0))
-	if _args.has("tailor_test"):
+	if _args.has("flight_test"):
+		_flight_check.call_deferred()
+	elif _args.has("tailor_test"):
 		_test_tailor.call_deferred()
 	elif _args.has("miwa_test"):
 		_run_miwa_tests.call_deferred()
@@ -347,7 +349,7 @@ func _build_title() -> void:
 	v.add_child(_button("设置", func (): _open_settings("title")))
 	v.add_child(_button("操作说明", func (): _show_panel("help")))
 	var note:= Label.new()
-	note.text = "v21.3   /   新宿 × 仙台    ·    %d 名角色可选    ·    非官方同人作品" % Kits.ORDER.size()
+	note.text = "v21.4   /   新宿 × 仙台    ·    %d 名角色可选    ·    非官方同人作品" % Kits.ORDER.size()
 	note.add_theme_font_size_override("font_size", 18)
 	note.add_theme_color_override("font_color", Color(0.85, 0.85, 0.9))
 	note.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
@@ -554,9 +556,9 @@ func _show_panel(name: String) -> void:
 		p.position = (menu_root.size - p.size) * 0.5
 const HELP_PAGES:= [
 	["训练与视角", "在选角页点「训练场」，暂停后进入「训练调试」，宿傩固定在原地，血量耗尽后回满。开场可直接使用领域。\n点发言下方的人称键，依次切换第一、第三和第二人称。第二人称从宿傩眼中看自己。点右侧切换锁定或滑动，电脑按 V 和 B。设置里的「镜头设置」可选开局人称、调视野和跟随距离。\n乌鹭在领域内可隔空扭曲目标周围的天空，石流龙在领域内咒力放出必中。术式熔断时，乌鹭的天空消失，飞行和偏转停止。"],
-	["调试与换装", "训练场暂停后点「训练调试」。可切换熔断、无限咒力、无冷却与特效。服装和武器分别选，两个槽都选空时练习徒手格斗。换武器改变普攻动作与距离，技能跟随角色。"],
-	["黑闪觉醒 · v21.3","连续黑闪第 2 击起可领悟反转术式。具备咒力和生得术式、符合觉醒条件的角色，从第 4 击起另行判定领域，每击成功率 8%、16%、24%、32%、40%，此后维持 40%。觉醒后本场解锁领域，首次充满领域槽。\n京都校三轮需守住原地，毕业三轮的简易领域可随身移动。乌鹭熔断时改用点按跳跃。"],
-	["仙台 · v21.3", "选角时可切换新宿与仙台。仙台站西口有两侧楼梯，可登上步行平台。向车站反方向走可到达定禅寺通的中央绿道。\n胀相 · 穿血命中后凝聚血珠。赤鳞跃动强化近身战，超新星消耗血珠。\n乌鹭亨子 · 扭空偏转正面攻击，反弹飞来的斩击，趁势打出宇守罗弹。\n石流龙 · 近战和花岗岩爆射命中积累输出，极射贯穿建筑。\n黑沐死 · 虫群持续啃噬，烂生刀延迟孵化。每场可再生一次。"],
+	["调试与换装", "训练场暂停后点「训练调试」。点「接管宿傩」定格原角色。摇杆移动，滑动转向，上升和下降调整高度，点「交还操控」或按 V 返回。\n飞行角色长按上升至 66 米。松开后轻点悬浮，保持上升动作。再点下降，长按继续上升。\n可切换熔断、无限咒力、无冷却与特效。服装和武器分别选，两个槽都选空时练习徒手格斗。换武器改变普攻动作与距离，技能跟随角色。"],
+	["黑闪觉醒 · v21.4","连续黑闪第 2 击起可领悟反转术式。具备咒力和生得术式、符合觉醒条件的角色，从第 4 击起另行判定领域，每击成功率 8%、16%、24%、32%、40%，此后维持 40%。觉醒后本场解锁领域，首次充满领域槽。\n京都校三轮需守住原地，毕业三轮的简易领域可随身移动。乌鹭熔断时改用点按跳跃。"],
+	["仙台 · v21.4", "选角时可切换新宿与仙台。仙台站西口有两侧楼梯，可登上步行平台。向车站反方向走可到达定禅寺通的中央绿道。\n胀相 · 穿血命中后凝聚血珠。赤鳞跃动强化近身战，超新星消耗血珠。\n乌鹭亨子 · 扭空偏转正面攻击，反弹飞来的斩击，趁势打出宇守罗弹。\n石流龙 · 近战和花岗岩爆射命中积累输出，极射贯穿建筑。\n黑沐死 · 虫群持续啃噬，烂生刀延迟孵化。每场可再生一次。"],
 	["新宿决战 · v16", "五条悟与乙骨悟　长按苍蓄力，松手进入维持。向上拖动升高，向左拖动左移。轻点取消，再次原地长按则发动牵引，绕自身一圈后消散。向维持中的苍发射赫可融合成无限制的虚式「茈」。\n点「结印」切换帝释天印。领域槽与咒力足够时直接点领域就能瞬发。结印时移速和拳力下降，对拳处于劣势。宿傩会瞄准结印与咏唱的空隙。\n双方近战命中时差小于 0.1 秒会互相格挡。拳击消耗咒力，咒力不足时威力下降。黑闪让反转术式在 12 秒内增强，冷却缩短。\n无量空处命中宿傩时，使其僵直 1 秒并受到 9 秒脑伤。伏魔御厨子按咒力维持，玩家再次点领域可以收起。"],
 	["束缚 · 语音与对手", "开启语音后，依次念出三段。\n第一段「束缚」。第二段选一个代价「献出体力」「献出咒力」「舍弃领域」「舍弃反转」。第三段选一个收益「强化输出」「提升速度」「恢复咒力」。\n举例「束缚，献出体力，强化输出」。付出 12% 最大体力，换取 15 秒输出提升 24%。宿傩在 12 米内能听到立誓。双方的束缚各自生效。\n选角页点「模型设置」可切换离线、DeepSeek 或本机 Codex CLI。启用后可选择账户模型与思考强度，由宿傩根据文字战报做判断。默认低强度，模型默认对束缚持保守态度。"],
 
@@ -7272,7 +7274,7 @@ func _say_cancel() -> void:
 func _say_frame() -> void:
 	if not say_entry:
 		return
-	var allow: bool = battle and not battle.summer and battle.state=="fight" and not get_tree().paused and not replay and not hud.editing and battle.gojo.kit!="mahoraga"
+	var allow: bool = battle and not (battle.lab and battle.lab.piloting) and not battle.summer and battle.state=="fight" and not get_tree().paused and not replay and not hud.editing and battle.gojo.kit!="mahoraga"
 	say_entry.visible = allow
 	agito_entry.visible = allow and battle.gojo.kit=="sukuna_megumi"
 	if agito_entry.visible:
@@ -9106,5 +9108,127 @@ func _test_tailor()->void:
 	Sfx.shutdown()
 	await get_tree().create_timer(0.2).timeout
 	print("TAILOR DONE ",score)
+	get_tree().quit(1 if score[1] else 0)
+
+
+func _flight_check()->void:
+	var score:=[0,0]
+	var ck:=func(title:String,ok:bool):
+		score[0 if ok else 1]+=1
+		print("FLIGHT ", "PASS " if ok else "FAIL ",title)
+	Settings.ai_on=false
+	Settings.voice_on=false
+	Settings.start_view=Battle.View.THIRD
+	for key:String in ["gojo","yutajo","angel","uro","miwa","miwa_grad"]:
+		await start_battle(451,true,key,true)
+		battle.set_process(false)
+		battle.bot=null
+		_v12_run({"move":Vector2.ZERO},3)
+		var g:=battle.gojo
+		var lab:=battle.lab
+		if key in Kits.MIWA:
+			_v12_run({"jump":true,"jump_held":true},1)
+			_v12_run({"jump_held":true},11)
+			_v12_run({},1)
+			_v12_run({"jump":true},1)
+			_v12_run({},4)
+			ck.call(key+" ground jump",g.vel.y!=0 and not g.flight_hold and not g.hover and not g.can_fly())
+		else:
+			_v12_run({"jump":true,"jump_held":true},1)
+			_v12_run({"jump_held":true},512)
+			ck.call(key+" cap %.4f"%g.position.y,g.thrusting and absf(g.position.y-66)<0.001 and g.rig.active_pose=="ascend")
+			_v12_run({},18)
+			var h:=g.position.y
+			ck.call(key+" release %.4f"%h, h<66 and h>60 and g.vel.y<0)
+			_v12_run({"jump":true,"jump_held":true},1)
+			_v12_run({"jump_held":true},4)
+			_v12_run({},72)
+			ck.call(key+" hover %.4f pose "%g.position.y+g.rig.active_pose,g.flight_hold and g.rig.active_pose=="ascend" and absf(g.position.y-h)<0.001 and g.vel.y==0 and hud._captions.jump.text=="悬浮中")
+			var x0:=g.position
+			_v12_run({"move":Vector2.RIGHT},10)
+			ck.call(key+" horizontal flight",g.position.distance_to(x0)>0.1 and absf(g.position.y-h)<0.001)
+			_v12_run({"jump":true},1)
+			_v12_run({},15)
+			ck.call(key+" toggle fall",g.position.y<h and g.vel.y<0 and not g.flight_hold)
+			_v12_run({"jump":true},1)
+			_v12_run({},3)
+			h=g.position.y
+			ck.call(key+" one tick tap",g.flight_hold and g.vel.y==0)
+			_v12_run({"jump_held":true},22)
+			ck.call(key+" climb after latch",g.position.y>h and g.thrusting and not g.flight_hold)
+			_v12_run({},5)
+			_v12_run({"jump":true},1)
+			_v12_run({},8)
+			if key=="uro":
+				lab.option("burn",true)
+				_v12_run({"jump_held":true},5)
+				ck.call(key+" burnout breaks latch",g.vel.y<0 and not g.hover and not g.thrusting and not g.flight_hold and hud._captions.jump.text=="跳跃")
+			if key=="gojo":
+				var sk:=battle.sukuna
+				sk.position.y=58
+				sk.hover=true
+				sk.physics(1.0/60.0)
+				ck.call("high altitude pursuit",sk.position.y==58)
+				sk.hover=false
+				_v12_run({"jump_held":true},23)
+				_v12_run({"jump":true,"jump_again":true},1)
+				_v12_run({},3)
+				ck.call("fast re-press",g.flight_hold and g.vel.y==0)
+				battle._pin_dummy()
+		if key not in ["miwa","gojo","miwa_grad"]:continue
+		if key=="miwa":
+			battle.view_mode=Battle.View.FIRST
+		if key=="miwa_grad":
+			battle.view_mode=Battle.View.SECOND
+		_v12_run({"move":Vector2.RIGHT},1)
+		var oldview:=battle.view_mode
+		var oldcam:=battle.cam.global_transform
+		var lock0:bool=battle.view_locked[Battle.View.SECOND]
+		var player:=g.global_transform
+		var speed0:=g.vel
+		var original:=battle.sukuna.global_transform
+		var tick0:=battle.t_total
+		var original_pose:=g.rig.active_pose
+		g.cd.blink=3.0
+		var act0:=g.action_t
+		toggle_pause()
+		lab.open(self)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var row:=panels.lab.get_node("VBoxContainer/Body").get_child(-1) as HBoxContainer
+		var btn:=row.get_child(1) as Button
+		ck.call(key+" lab UI "+str(panels.lab.size),btn.text=="接管宿傩" and panels.lab.size.y<=720 and panels.lab.size.x<=1280)
+		btn.pressed.emit()
+		_v12_run({"move":Vector2(0,-1),"look":Vector2(0.012,-0.01),"jump_held":true,"blue":true},18)
+		ck.call(key+" observer movement",lab.piloting and not get_tree().paused and battle.view_mode==Battle.View.SECOND and battle.sukuna.position.distance_to(original.origin)>0.5 and battle.sukuna.position.y>0.1 and battle.cam.global_position.is_equal_approx(battle._observer_eye()) and g.rig.visible and not battle.sukuna.rig.visible and not battle.vm.visible)
+		ck.call(key+" pilot HUD",hud.view_button.text=="交还操控" and hud._captions.atk.text=="下降" and not hud.buttons.blue.visible and hud.buttons.atk.visible and hud.buttons.jump.visible)
+		var sy:=battle.sukuna.position.y
+		battle.toggle_lock()
+		_v12_run({"move":Vector2.RIGHT,"atk_held":true},9)
+		ck.call(key+" down and observer lock",battle.sukuna.position.y<sy and (-battle.cam.global_basis.z).dot(battle._observer_eye().direction_to(g.center()))>0.999)
+		ck.call(key+" clock and pose freeze",g.global_transform==player and g.vel==speed0 and g.cd.blink==3.0 and g.action_t==act0 and g.rig.active_pose==original_pose and battle.t_total==tick0)
+		if key=="miwa":
+			var tap:=InputEventScreenTouch.new()
+			tap.pressed=true
+			tap.index=4
+			tap.position=hud.view_button.get_global_rect().get_center()
+			hud._input(tap)
+		elif key=="gojo":
+			toggle_pause()
+			lab.open(self)
+			var back:Button=panels.lab.get_node("VBoxContainer/Body").get_child(-1).get_child(1)
+			back.pressed.emit()
+		else:
+			battle.cycle_view()
+		ck.call(key+" return",not lab.piloting and battle.view_mode==oldview and battle.cam.global_transform.is_equal_approx(oldcam) and battle.sukuna.global_transform.is_equal_approx(original) and battle.view_locked[Battle.View.SECOND]==lock0 and hud._captions.atk.text=="攻击")
+		_v12_run({},4)
+		ck.call(key+" resume",g.cd.blink<3 and battle.t_total>tick0)
+	hud.unbind()
+	battle.queue_free()
+	battle=null
+	await get_tree().process_frame
+	Sfx.shutdown()
+	await get_tree().create_timer(0.2).timeout
+	print("FLIGHT DONE ",score)
 	get_tree().quit(1 if score[1] else 0)
 

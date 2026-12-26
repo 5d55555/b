@@ -242,6 +242,11 @@ func domain_busy() -> bool:
 func _process(delta: float) -> void:
 	step(delta)
 func step(delta: float) -> void:
+	# Move only the observer, before any simulation, AI, recording or pose tick.
+	if training and lab and lab.piloting and state=="fight":
+		var dt_view:=minf(delta,0.1)
+		lab.pilot_step(dt_view,test_input if not test_input.is_empty() else hud.read_input(dt_view))
+		return
 	var remaining:= minf(delta, 0.15) if state!="end" else minf(delta,10.0)
 	if rec:
 		rec.advance(delta)
@@ -2915,6 +2920,9 @@ func _cutscene(dt: float) -> void:
 		hud.reset_input()
 		cut = {}
 func cycle_view() -> void:
+	if lab and lab.piloting:
+		lab.pilot(false)
+		return
 	view_mode = (view_mode+1)%3
 	if view_mode==View.SECOND:
 		_face_observer()
@@ -3421,7 +3429,7 @@ var _fly_tip:= false
 func on_takeoff(g: Gojo) -> void:
 	if not _fly_tip:
 		_fly_tip = true
-		hud.prompt("按住「跳跃」一直上升，松开就会落下", 2.2)
+		hud.prompt("长按上升，松开后轻点悬浮，再点下降", 3.4)
 	fx.ring(g.position + Vector3(0, 0.1, 0), Color(0.6, 0.85, 1.0, 0.8), 0.5, 3.0, 0.4)
 	fx.dust(g.position + Vector3(0, 0.2, 0))
 	Sfx.play("blink", 0.0, 0.7)

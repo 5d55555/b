@@ -11,7 +11,8 @@ const COOLDOWN:= {"blue": 5.0, "red": 7.0, "blink": 0.225, "heal": 5.0, "sdomain
 const BLINK_DIST:= 9.0
 const HEAL_TIME:= 0.1
 const REPAIR_TIME:= 0.1
-const FLY_MAX:= 22.0
+const FLY_MAX:= 22.0*Fighter.AIR_LIMIT_SCALE
+const AIR_TAP_TIME:=0.17
 const RISE_V:= 8.0
 const HOLD:= 0.28
 const BURNOUT:= 15.0
@@ -54,9 +55,7 @@ var burnout:= 0.0:
 				rig.sky_effect.set_enabled(burnout<=0.0)
 			if burnout>0:
 				if _rise_t>0 and vel.y>0:vel.y=0
-				_rise_t=0.0
-				thrusting = false
-				hover = false
+				_clear_flight()
 				if battle and battle.roster:
 					battle.roster.sky_left = 0.0
 					battle.roster.sky_bonus = 0.0
@@ -71,6 +70,10 @@ var chant:= {}
 var flying:= false
 var thrusting:= false
 var _rise_t:= 0.0
+var flight_hold:=false
+var _flight_down:=false
+var _flight_press:=-1.0
+var _held_before_press:=false
 var heal_t:= -1.0
 var arm_hp:= {"l": ARM_MAX, "r": ARM_MAX}
 var _last_pos:= Vector3.INF
@@ -116,6 +119,7 @@ var techs_used:= {}
 var berserk_t:= 0.0
 var dispel_t:= 0.0
 func setup(b: Node, kit_name:= "gojo") -> void:
+	hover_ceiling=FLY_MAX
 	kit = kit_name if Kits.DEF.has(kit_name) else "gojo"
 	K = Kits.DEF[kit].duplicate(true)
 	setup_common(b, Rig.build_player(kit, Settings.effective_quality() == 0))
@@ -448,7 +452,7 @@ func tick(dt: float, inp: Dictionary) -> void:
 	yaw = look_yaw
 	if not alive:
 		flying = false
-		thrusting = false
+		_clear_flight()
 		heal_t = -1.0
 		repair_t = -1.0
 		_body_release()
@@ -458,7 +462,7 @@ func tick(dt: float, inp: Dictionary) -> void:
 	hitstun = 0.0
 	stunned = 0.0
 	_atk_hold = _atk_hold + dt if inp.get("atk_held", false) else 0.0
-	if is_gojo() or (K.get("fly", false) and (kit!="uro" or burnout<=0.0)):
+	if can_fly():
 		_flight(dt, inp)
 	else:
 		_jump(dt, inp)
@@ -675,7 +679,7 @@ func _body_pose(dt: float) -> void:
 	elif heal_t >= 0.0:
 		rig.pose("heal", 40.0)
 	elif air:
-		rig.pose("ascend" if vel.y>2.0 else ("drop" if vel.y< -3.0 else "float"),21.0)
+		rig.pose("ascend" if thrusting or flight_hold or vel.y>2.0 else ("drop" if vel.y< -3.0 else "float"),21.0)
 	elif land_left>0.0:
 		rig.pose("touchdown",44.0)
 	elif aim_target != null and aim_target.dist_to(self) < 9.0:
@@ -908,23 +912,57 @@ func _control(dt: float, inp: Dictionary) -> void:
 		var step:= minf(dt, dash_t)
 		position += _dash_dir * _dash_v * step
 		dash_t -= dt
+func can_fly() -> bool:
+	return is_gojo() or (K.get("fly",false) and (kit!="uro" or burnout<=0.0))
+
+func _clear_flight() -> void:
+	flight_hold=false
+	_flight_press=-1.0
+	_held_before_press=false
+	_flight_down=false
+	_rise_t=0.0
+	thrusting=false
+	hover=false
+
 func _flight(dt: float, inp: Dictionary) -> void:
-	var held: bool = inp.get("jump_held", false) or inp.get("jump", false)
-	thrusting = held and (kit!="uro" or burnout<=0) and action not in ["clash", "victory"]
-	if thrusting:
-		if position.y >= FLY_MAX - RISE_V * dt:
-			position.y = FLY_MAX
-			vel.y = 24.0 * dt
+	var down:bool=inp.get("jump_held",false) or inp.get("jump",false)
+	var airborne:=position.y>0.05 and not supported
+	if not can_fly() or action in ["clash","victory"] or immobile or not alive:
+		if thrusting and vel.y>0:vel.y=0
+		_clear_flight()
+		flying=airborne
+		return
+	if not airborne:
+		flight_hold=false
+		_flight_press=-1.0
+	# Catch the altitude on contact. The same finger can then hold to climb.
+	elif down and (not _flight_down or inp.get("jump_again",false)):
+		_held_before_press=flight_hold
+		_flight_press=0.0
+		flight_hold=true
+	if _flight_press>=0.0:
+		if not down:
+			flight_hold=not _held_before_press
+			_flight_press=-1.0
 		else:
-			vel.y = maxf(vel.y, RISE_V) + 24.0 * dt
-		_rise_t += dt
-		if _rise_t - dt < 0.35 and _rise_t >= 0.35:
+			_flight_press+=dt
+			if _flight_press>=AIR_TAP_TIME:
+				flight_hold=false
+				_flight_press=-1.0
+	_flight_down=down
+	thrusting=down and not flight_hold
+	hover=flight_hold or thrusting
+	if thrusting:
+		vel.y=RISE_V if position.y<FLY_MAX else 0.0
+		_rise_t+=dt
+		if _rise_t-dt<0.35 and _rise_t>=0.35:
 			battle.on_takeoff(self)
 	else:
-		if _rise_t > 0.0 and vel.y > 0.0:
-			vel.y = 0.0
-		_rise_t = 0.0
-	flying = position.y > 0.05
+		if flight_hold or (_rise_t>0.0 and vel.y>0.0):
+			vel.y=0.0
+		_rise_t=0.0
+	flying=airborne or thrusting
+
 func _start_melee(step: int, bf: bool) -> void:
 	start_action("atk")
 	combo = step
@@ -1034,7 +1072,7 @@ func _kit_timers(dt: float) -> void:
 	berserk_t = maxf(0.0, berserk_t - dt)
 	dispel_t = maxf(0.0, dispel_t - dt)
 func _jump(_dt: float, inp: Dictionary) -> void:
-	thrusting = false
+	_clear_flight()
 	var grounded:= position.y <= 0.05 or supported
 	if inp.get("jump", false) and grounded and alive and action not in ["clash", "victory"]:
 		vel.y = float(K["jump"]) * (1.15 if amber_t > 0.0 else 1.0)
@@ -1520,7 +1558,7 @@ func five_minutes() -> void:
 		heal_t = -1
 		repair_t = -1
 		flying = false
-		thrusting = false
+		_clear_flight()
 		sd = 0
 		invuln = 0
 		battle.hud.announce("术式时限已到",Color("c3a8ff"),54,2.0)

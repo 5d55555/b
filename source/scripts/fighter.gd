@@ -17,6 +17,9 @@ var invuln:= 0.0
 var stunned:= 0.0
 var armor:= false
 var hover:= false
+# Includes aerial pursuit and hovering summons.
+const AIR_LIMIT_SCALE:=3.0
+var hover_ceiling:=24.0*AIR_LIMIT_SCALE
 var supported:= false
 var action:= ""
 var action_t:= 0.0
@@ -62,7 +65,7 @@ func at(t_mark: float, key:= "") -> bool:
 func physics(dt: float) -> void:
 	position += Vector3(vel.x, 0, vel.z) * dt
 	if hover:
-		position.y = clampf(position.y + vel.y * dt, 0.0, 24.0)
+		position.y = clampf(position.y + vel.y * dt, 0.0, hover_ceiling)
 	elif position.y > 0.0 or vel.y > 0.0:
 		vel.y -= 24.0 * dt
 		position.y += vel.y * dt

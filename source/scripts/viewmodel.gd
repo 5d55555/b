@@ -832,10 +832,10 @@ func update(dt: float, g: Gojo) -> void:
 		tremor = maxf(tremor, 0.002)
 	if (g.sword_t > 0.0) != sword_on:
 		set_sword(g.sword_t > 0.0)
-	if g.flying and g.action == "" and kit in ["gojo","yutajo"]:
+	if g.flying and g.action == "" and (kit in ["gojo","yutajo"] or g.flight_hold or g.thrusting):
 		L = Vector3(-0.27, -0.2, -0.36); R = Vector3(0.27, -0.2, -0.36)
 		rl = Vector3(0.15, -0.6, 0.9); rr = Vector3(0.15, 0.6, -0.9); sl = "palm"; sr = "palm"
-	if g.action == "" and moving < 0.2 and g.burnout <= 0.0:
+	if g.action == "" and moving < 0.2 and g.burnout <= 0.0 and not (g.flight_hold or g.thrusting):
 		_idle_t += dt
 	else:
 		_idle_t = 0.0
